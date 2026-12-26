@@ -59,7 +59,7 @@ func TestPages(t *testing.T) {
 		} {
 			for _, m := range regexp.MustCompile(re).FindAllString(src, -1) {
 				if why == "" {
-					if m != "{app}" && m != "{connect}" && m != "{server}" {
+					if m != "{app}" && m != "{connect}" {
 						t.Errorf("%s: %s isn't a name", slug, m)
 					}
 					continue

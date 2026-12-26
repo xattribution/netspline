@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,13 +43,14 @@ const (
 )
 
 type hostEnv struct {
-	t    *testing.T
-	cfg  Config
-	a    *App
-	now  atomic.Pointer[http.Transport] // to all three names; a new one at each start
-	tr   http.RoundTripper              // the same for whoever stays through a restart
-	stop func()
-	home string // where the LAN port really is
+	t      *testing.T
+	cfg    Config
+	a      *App
+	now    atomic.Pointer[http.Transport] // to all three names; a new one at each start
+	tr     http.RoundTripper              // the same for whoever stays through a restart
+	stop   func()
+	home   string // where the LAN port really is
+	header string // what a page sends with a change, if not today's
 
 	cf     *cloudflare                    // in front of the public port, see throughCloudflare
 	direct atomic.Pointer[http.Transport] // past it
@@ -235,7 +237,7 @@ func (b *browser) send(method, u string, body any, hdr ...string) got {
 	if form {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	} else {
-		r.Header.Set(kept.Header, "1") // the upgrade test talks to an older version with this too
+		r.Header.Set(cmp.Or(b.h.header, "X-Netspline"), "1")
 	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])

@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 type release struct {
@@ -104,7 +106,7 @@ func TestUpgrade(t *testing.T) {
 			t.Logf("what they said:\n%s", b)
 		}
 	}()
-	h := &hostEnv{t: t, tr: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+	h := &hostEnv{t: t, header: kept.Header, tr: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 		to := r.public
 		if strings.HasPrefix(addr, "home.test:") {
 			to = r.home

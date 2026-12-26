@@ -297,12 +297,12 @@ class OneContainerTest {
         signIn(nas)
         s.waitFor("Archive")
         val now = System.currentTimeMillis() / 1000
-        fun ask(id: String) = nas.db("INSERT INTO ai_shares(id,user_id,from_agent,from_name,title,created,ready,ends,ask_at,ask_hours,ask_by,ask_why) VALUES('$id',1,'ag1','Claude on kdesktop','Test report.pdf',${now - 80000},${now - 80000},${now + 5000},$now,24,'ag1','The reviewer is back tomorrow.')")
+        fun ask(id: String) = nas.db("INSERT INTO ai_shares(id,user_id,from_agent,from_name,title,created,ready,ends,ask_at,ask_hours,ask_by,ask_why) VALUES('$id',1,'ag1','Claude on Studio PC','Test report.pdf',${now - 80000},${now - 80000},${now + 5000},$now,24,'ag1','The reviewer is back tomorrow.')")
         ask("sh1")
         runBlocking { g.net.read() }
-        s.waitFor("Claude on kdesktop asks for more time.")
+        s.waitFor("Claude on Studio PC asks for more time.")
         s.shots("ai-asks")
-        s.press("Claude on kdesktop asks for more time.")
+        s.press("Claude on Studio PC asks for more time.")
         s.waitFor("The reviewer is back tomorrow.")
         s.shots("ai-ask")
         s.press("Allow 24 more hours")
@@ -315,7 +315,7 @@ class OneContainerTest {
         shadowOf(s.app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         runBlocking { com.netspline.app.work.Notices.of(g).look() }
         val nm = shadowOf(s.app.getSystemService(NotificationManager::class.java))
-        val n = nm.allNotifications.single { it.extras.getCharSequence("android.title").toString().startsWith("Claude on kdesktop asks for") }
+        val n = nm.allNotifications.single { it.extras.getCharSequence("android.title").toString().startsWith("Claude on Studio PC asks for") }
         assertEquals(listOf("Allow", "No"), n.actions.map { it.title.toString() })
         val no = shadowOf(n.actions[1].actionIntent).savedIntent
         com.netspline.app.work.AnswerReceiver().let { r -> runCatching { r.onReceive(s.app, no) } }
