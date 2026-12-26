@@ -13,14 +13,14 @@
   "userConfig": {
     "mcp_url": {
       "type": "string",
-      "title": "Netspline MCP endpoint",
-      "description": "Your Netspline's MCP address, shown under Settings → MCP and API tokens, for example https://share.example.com/mcp. On the public address, also tick Settings → Public port → Also serve MCP.",
+      "title": "Netspline address (MCP)",
+      "description": "The address that Netspline shows when you make a key under Settings, AIs, for example https://netspline.example.com/mcp.",
       "required": true
     },
     "api_token": {
       "type": "string",
-      "title": "Netspline API token",
-      "description": "A token from Settings → MCP and API tokens (it starts with brw_). Claude sees and shares exactly what the account that made it can.",
+      "title": "Netspline key",
+      "description": "A key from Settings, AIs in Netspline. It starts with brw_. Claude sees and shares exactly what the account that made it can.",
       "required": true,
       "sensitive": true
     }

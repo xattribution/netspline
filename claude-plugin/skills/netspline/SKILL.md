@@ -5,7 +5,7 @@ description: Search, browse, read, share and organize files on the user's Netspl
 
 # Netspline
 
-Netspline indexes the user's NAS. Every tool acts as the user who made the API token, narrowed by that token's settings in Netspline (which tools, which folders). A "not allowed" error or a missing tool is a boundary the user set, not a bug: say so and stop. Changing it is done in Netspline under **Settings → MCP and API tokens**.
+Netspline indexes the user's NAS. Every tool acts as the user who made the API token, narrowed by that token's settings in Netspline (which tools, which folders). A "not allowed" error or a missing tool is a boundary the user set, not a bug: say so and stop. Changing it is done in Netspline under **Settings**, **AIs**.
 
 The user approves every Netspline call in a permission prompt. Make each call count: plan the searches you need, batch independent ones, and don't call tools to double-check what a previous result already told you.
 
@@ -56,7 +56,7 @@ When the token offers them, and only when the user asked for the change:
 - `create_folder` makes a folder (`parents: true` makes missing ones on the way).
 - `write_text_file` creates a text file. Replacing one needs `overwrite: true`, and the old version goes to Recently deleted.
 - `move_item` moves or renames. It never replaces what's at the destination, and links and folder access follow the item.
-- `delete_item` moves a file or folder to Recently deleted, where it stays 30 days and can be restored in the web UI.
+- `delete_item` moves a file or folder to Recently deleted, where it stays 30 days and can be restored in Netspline.
 
 Editing also needs edit access on the folder and the folder mounted writable. A "can't change this folder" or "read-only" error means one of those is missing; say which.
 
