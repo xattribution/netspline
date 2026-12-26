@@ -83,8 +83,8 @@ NETSPLINE_SMB_PORT=4454$i
 PATH=$H/.cargo/bin:$H/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ENV
   chown "$U:$U" "$R/.env"
-  sudo -u "$U" bash -c "cd '$R' && ./config.sh --unattended --replace --url https://github.com/$REPO --token '$TOKEN' --name kdesktop-$i --labels $L --work _work" > /dev/null
+  sudo -u "$U" bash -c "cd '$R' && ./config.sh --unattended --replace --url https://github.com/$REPO --token '$TOKEN' --name $(hostname)-$i --labels $L --work _work" > /dev/null
   (cd "$R" && ./svc.sh install "$U" > /dev/null && ./svc.sh start > /dev/null)
-  echo "kdesktop-$i registered ($L) and running"
+  echo "$(hostname)-$i registered ($L) and running"
 done
 log "Done"
