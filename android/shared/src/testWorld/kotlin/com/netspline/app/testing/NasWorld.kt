@@ -54,6 +54,9 @@ class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Uni
             t
         }
 
+    /** Waits until what the web UI gets from [path] is [ok]. */
+    fun until(what: String, path: String = "/api/status", ok: (String) -> Boolean) = ConnectWorld.waitFor(what, log) { ok(web("GET", path)) }
+
     /** Another person's browser, signed in to the web UI. */
     fun person(name: String) = trusting().also { web("POST", "/api/login", """{"user":"$name","password":"$PASSWORD"}""", it) }
 

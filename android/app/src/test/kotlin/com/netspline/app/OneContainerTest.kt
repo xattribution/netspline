@@ -66,9 +66,10 @@ class OneContainerTest {
 
     private fun world() = NasWorld("Archive", "Books", "Family", "Films", "House", "Music", "Photos", "Projects") { fill(it) }.also { nas ->
         // what came after the first look at the folders is the latest
-        Thread.sleep(1500)
+        nas.until("the first look at the folders") { "\"scanning\":false" in it && "\"files\":${nas.data.walk().count { f -> f.isFile }}," in it }
         for ((i, n) in listOf("Family/Christmas/Tree.jpg", "Family/Christmas/Market.jpg", "House/Kitchen plan v4.pdf", "Photos/Old cars, Sunday.jpg").withIndex()) File(nas.data, n).let { f -> if (n.endsWith("jpg") && PICTURES.isNotEmpty()) PICTURES[(i * 7 + 2) % PICTURES.size].copyTo(f) else f.writeText("new") }
         nas.web("POST", "/api/rescan")
+        nas.until("the new files", "/api/changes?kind=added") { "Tree.jpg" in it && "Old cars, Sunday.jpg" in it }
         for (p in listOf("Photos/Canada 2026", "Family", "House")) nas.web("POST", "/api/favorites", """{"path":"$p"}""")
     }
 
@@ -106,6 +107,18 @@ class OneContainerTest {
     }
 
     private fun worker() = runBlocking { TestListenableWorkerBuilder<TransferWorker>(s.app).build().doWork() }
+
+    /** The newest files still come when the first question about them got no answer. */
+    @Test
+    fun theLatestComeLater() = world().use { nas ->
+        nas.db("ALTER TABLE changes RENAME TO held")
+        signIn(nas)
+        s.waitFor("Archive")
+        s.gone("Latest")
+        nas.db("ALTER TABLE held RENAME TO changes")
+        s.waitFor("Latest")
+        s.waitFor("Tree.jpg")
+    }
 
     @Test
     fun everyDay() = world().use { nas ->

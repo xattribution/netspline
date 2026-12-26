@@ -139,6 +139,11 @@ fun placeIcon(p: Place): ImageVector = when (p) {
 
 // ---- all devices ----
 
+/** Does [ask] until it says it went well, at most [times] times. */
+private suspend fun untilAnswered(times: Int, ask: suspend () -> Boolean) {
+    for (i in 1..times) { if (ask() || i == times) return; delay(6000) }
+}
+
 @Composable
 private fun HomePage(places: List<Place>) {
     val ctx = LocalContext.current
@@ -158,14 +163,24 @@ private fun HomePage(places: List<Place>) {
         coroutineScope {
             // one that didn't answer is asked again without a word: the way to it may just be opening
             on.forEach { p -> launch { g.net.root(p.id); while (g.net.roots.value[p.id] is Load.Failed) { delay(6000); g.net.root(p.id) } } }
+            // and so are these, or they would be missing until someone pulls the list down
             launch {
-                val since = System.currentTimeMillis() / 1000 - 30 * 86400
-                val got = g.net.each(on) { _, api -> api.changes(since, "added", limit = 40) }
-                if (on.isEmpty() || got.any { it.second != null }) recent = got.flatMap { (p, cs) -> cs.orEmpty().filter { !it.dir }.map { p.id to it } }.sortedByDescending { it.second.ts }.take(8).also { g.net.latest = it }
-                else if (recent == null) recent = emptyList()
-                pulled = false
+                untilAnswered(5) {
+                    val since = System.currentTimeMillis() / 1000 - 30 * 86400
+                    val got = g.net.each(on) { _, api -> api.changes(since, "added", limit = 40) }
+                    if (on.isEmpty() || got.any { it.second != null }) recent = got.flatMap { (p, cs) -> cs.orEmpty().filter { !it.dir }.map { p.id to it } }.sortedByDescending { it.second.ts }.take(8).also { g.net.latest = it }
+                    else if (recent == null) recent = emptyList()
+                    pulled = false
+                    got.all { it.second != null }
+                }
             }
-            launch { favorites = g.net.each(on) { _, api -> api.favorites() }.flatMap { (p, es) -> es.orEmpty().map { p.id to it } }.also { g.net.favorites = it } }
+            launch {
+                untilAnswered(5) {
+                    val got = g.net.each(on) { _, api -> api.favorites() }
+                    favorites = got.flatMap { (p, es) -> es.orEmpty().map { p.id to it } }.also { g.net.favorites = it }
+                    got.all { it.second != null }
+                }
+            }
         }
     }
     val two = LocalRoom.current.rail
