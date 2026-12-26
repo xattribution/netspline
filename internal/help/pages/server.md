@@ -1,20 +1,20 @@
 ---
 title: Set up the self-hosted server
-about: {server} is one container on your NAS or server with search, a file manager, share links and AI access. Start it, make the first login, open it to the internet, update it and back it up.
+about: Your own server is one container on your NAS or a computer at home, with search, a file manager, share links and AI access. Start it, make the first login, open it to the internet, update it and back it up.
 for: server
-words: truenas app, custom app, install via yaml, docker run, setup key, first launch, burrow setup, nginx proxy manager, reverse proxy, public port, port 47823, port 47824, certificate warning, self signed, update burrow, back up burrow, restore, downgrade, go back to an older version, verify-public, uninstall
-related: burrow-connect, server-app, burrow-settings, burrow-users
+words: truenas app, custom app, install via yaml, docker run, setup key, first launch, server setup, nginx proxy manager, reverse proxy, public port, port 47823, port 47824, certificate warning, self signed, update server, back up server, restore, downgrade, go back to an older version, verify-public, uninstall
+related: server-connect, server-app, server-settings, server-users
 ---
 
-{server} runs next to your files and never copies them. It's for people who have a NAS or a home server with Docker. It works alone. With [one more line](burrow-connect) it's also the server that {app} on your computers and phones signs in to.
+The server runs next to your files and never copies them. It's for people who have a NAS or a home server with Docker. It works alone. With [one more line](server-connect) your computers and phones sign in to it too.
 
 ## Get it running
 
 **On TrueNAS:**
 
-1. In the TrueNAS shell, run `id <username>` for the account that owns your files, and make two folders that belong to it: one for the state, one for uploads.
+1. In the TrueNAS shell, run `stat -c '%u:%g' /mnt/tank/files` with the path of your own main folder. It prints two numbers, which say who owns the files.
 2. Choose **Apps**, **Discover Apps**, the three dots, **Install via YAML**.
-3. Paste the file `deploy/truenas-app.yaml` from the source. Set `user:` to the numbers from step 1, and the three paths to your own. The app's name has to be lowercase.
+3. Paste the file `deploy/truenas-app.yaml` from the source. Two lines are marked `CHANGE`: put the two numbers in the first and your path in the second. Type `netspline` as the name.
 4. Choose **Install**, and open `https://<address of the NAS>:47823`.
 
 **On any other machine with Docker:**
@@ -23,11 +23,11 @@ related: burrow-connect, server-app, burrow-settings, burrow-users
 curl -fsSL https://raw.githubusercontent.com/xattribution/netspline/main/install.sh | sudo bash -s -- install /path/to/your/files
 ```
 
-{server} only speaks HTTPS and makes its own certificate at first, so the browser warns you. At home you can accept it once.
+The server only speaks HTTPS and makes its own certificate at first, so the browser warns you. At home you can accept it once.
 
 ## The first launch
 
-1. Type the **Setup key**. It's in the container's log: `docker logs burrow`, or **Logs** on the app's page in TrueNAS.
+1. Type the **Setup key**. It's in the container's log: `docker logs netspline`, or **Logs** on the app's page in TrueNAS.
 2. Choose a **Username** and a **Password** with at least 10 characters. This is the first admin.
 3. Under **Folders to show**, take out what nobody should find. What you leave out can't be searched, opened or shared.
 4. Choose **Finish**.
@@ -40,12 +40,12 @@ The first scan takes seconds for thousands of files and about half a minute for 
 
 ## Open it to the internet
 
-{server} has two ports, both HTTPS:
+It has two ports, both HTTPS:
 
 | Port | What it serves | Open it? |
 |---|---|---|
 | 47823 | Everything: the app in the browser, search, settings, AI access | No. Keep it at home |
-| 47824 | Links for other people. The app only if you turn it on, or under the [address for your devices](burrow-connect) | Yes, through your reverse proxy |
+| 47824 | Links for other people. The app only if you turn it on, or under the [address for your devices](server-connect) | Yes, through your reverse proxy |
 
 No proxy, or no way to open a port? [Use a Cloudflare tunnel](cloudflare-tunnel).
 
@@ -53,7 +53,7 @@ In Nginx Proxy Manager:
 
 1. Add a **Proxy Host** for your name: scheme `https`, the address of the NAS, port `47824`.
 2. Under **SSL**, request a certificate and turn on **Force SSL** and **HTTP/2**.
-3. Copy `state/tls/burrow.crt` into the proxy's data folder, so the proxy can check that it talks to your {server}.
+3. Copy `state/tls/netspline.crt` into the proxy's data folder, so the proxy can check that it talks to your server. If you set the server up with version 0.1.4 or earlier, the file is `burrow.crt`, and the lines in step 4 need `burrow` for `netspline` in both places.
 4. Under **Advanced**, paste:
 
    ```
@@ -61,19 +61,19 @@ In Nginx Proxy Manager:
    proxy_request_buffering off;
    proxy_read_timeout 3600s;
    proxy_ssl_verify on;
-   proxy_ssl_trusted_certificate /data/burrow.crt;
-   proxy_ssl_name burrow;
+   proxy_ssl_trusted_certificate /data/netspline.crt;
+   proxy_ssl_name netspline;
    proxy_ssl_server_name on;
    proxy_ssl_protocols TLSv1.3;
    ```
 
-5. Set `BURROW_TRUSTED_PROXIES` to the proxy's address and start the container again. Without it, all visitors look like one, and the limits on wrong passwords count them together. **Settings** shows the address and the line to copy as soon as someone comes through a proxy that isn't named.
+5. Set `NETSPLINE_TRUSTED_PROXIES` to the proxy's address and start the container again. Without it, all visitors look like one, and the limits on wrong passwords count them together. **Settings** shows the address and the line to copy as soon as someone comes through a proxy that isn't named.
 
 To check it from outside, run `docker run --rm ghcr.io/xattribution/netspline verify-public https://share.example.com`. It says what can be reached and what shouldn't be.
 
 ## Update it
 
-Everything {server} knows is in the state folder, so only the container is replaced. Links, devices, keys and sign-ins go on working.
+Everything the server knows is in the state folder, so only the container is replaced. Links, devices, keys and sign-ins go on working.
 
 | How you installed it | What to do |
 |---|---|
@@ -90,12 +90,12 @@ The version that runs is under **Settings**, **About**.
 Copy the whole state folder while the container is stopped. That's a full backup. Or, while it runs:
 
 ```
-docker exec burrow burrow backup /state/backups/burrow.db
+docker exec netspline netspline backup /state/backups/netspline.db
 ```
 
-On TrueNAS put `sudo docker exec $(sudo docker ps -qf name=burrow)` in front instead. The file has the settings, users, links, tokens and the log of changes. It doesn't have your files, and not everything that belongs to [your devices](burrow-connect#back-it-up). Keep it private, because password hashes are in it.
+On TrueNAS put `sudo docker exec $(sudo docker ps -qf name=netspline)` in front instead. The file has the settings, users, links, tokens and the log of changes. It doesn't have your files, and not everything that belongs to [your devices](server-connect#back-it-up). Keep it private, because password hashes are in it.
 
-To restore, stop the container, put the file in place of `burrow.db` in the state folder, delete `burrow.db-wal` and `burrow.db-shm` next to it, and start again.
+To restore, stop the container, put the file in place of `netspline.db` in the state folder, delete `netspline.db-wal` and `netspline.db-shm` next to it, and start again. A server that was set up with version 0.1.4 or earlier has `burrow.db` there instead.
 
 ## What happens behind it
 
@@ -103,16 +103,16 @@ It's one program with one SQLite file. It reads the names, sizes and dates of yo
 
 ## If something goes wrong
 
-Look at `docker logs burrow` first.
+Look at `docker logs netspline` first.
 
 | What you see | What to do |
 |---|---|
 | setup key required: it is printed in the container log | Type the key from the log. A new one is made at each start until the setup is done |
 | setup key required | The same |
-| already set up | Someone has finished the setup. Sign in, or [set a new password](burrow-users#when-a-password-is-lost-or-stolen) |
+| already set up | Someone has finished the setup. Sign in, or [set a new password](server-users#when-a-password-is-lost-or-stolen) |
 | No folders are mounted at /data yet. | The `/data` line in the settings doesn't lead to your files, or the user in `user:` can't read them |
 | couldn't open the database …: … | The state folder has to belong to the user in `user:`, on a disk with room |
 | self-signed certificate: … | It couldn't write its certificate. The same reason |
 | tls certificate: … | Your own certificate or its key can't be read, or they don't belong together |
-| set both BURROW_TLS_CERT and BURROW_TLS_KEY, or neither | As it says |
-| not available from this network | **Allowed networks** in Settings only lets some networks in. See [locked out](burrow-settings#who-may-open-the-app) |
+| set both NETSPLINE_TLS_CERT and NETSPLINE_TLS_KEY, or neither | As it says |
+| not available from this network | **Allowed networks** in Settings only lets some networks in. See [locked out](server-settings#who-may-open-the-app) |

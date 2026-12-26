@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // The list of everything the wiki has to explain is read from the code, and features.txt
@@ -171,7 +171,7 @@ func goErrors(t *testing.T) (out []string) {
 				return map[string]string{"Name": "{app}", "Connect": "{connect}"}[e.Sel.Name]
 			}
 		case *ast.CallExpr:
-			if f, ok := e.Fun.(*ast.SelectorExpr); ok && f.Sel.Name == "Sprintf" {
+			if f, ok := e.Fun.(*ast.SelectorExpr); ok && (f.Sel.Name == "Sprintf" || strings.HasPrefix(f.Sel.Name, "Words")) {
 				return reVerb.ReplaceAllString(text(e.Args[0]), dots)
 			}
 		}
@@ -182,7 +182,7 @@ func goErrors(t *testing.T) (out []string) {
 			out = append(out, s)
 		}
 	}
-	for _, g := range []string{"server/*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/burrow-connect/*.go", "desktop/*.go"} {
+	for _, g := range []string{"server/*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/netspline-connect/*.go", "desktop/*.go"} {
 		fs, _ := filepath.Glob("../../" + g)
 		for _, f := range fs {
 			if strings.HasSuffix(f, "_test.go") {
@@ -282,13 +282,13 @@ func features(t *testing.T) []feature {
 		add("error", e)
 	}
 
-	for _, m := range regexp.MustCompile(`"(BURROW_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "server/*.go", "cmd/burrow-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
+	for _, m := range regexp.MustCompile(`"(NETSPLINE_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "server/*.go", "cmd/netspline-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
 		if !strings.Contains(m[1], "_TEST") {
 			add("env", m[1])
 		}
 	}
-	for _, m := range regexp.MustCompile(`(?:get|secret|num)\("([A-Z_]+)"|"([A-Z_]{4,})": `).FindAllStringSubmatch(read(t, "cmd/burrow-connect/settings.go"), -1) {
-		add("env", "BURROW_CONNECT_"+m[1]+m[2])
+	for _, m := range regexp.MustCompile(`(?:get|secret|num)\("([A-Z_]+)"|"([A-Z_]{4,})": `).FindAllStringSubmatch(read(t, "cmd/netspline-connect/settings.go"), -1) {
+		add("env", "NETSPLINE_CONNECT_"+m[1]+m[2])
 	}
 
 	find("page", read(t, "internal/broker/server.go"), `page\("(?:GET|POST) (/[^"]*)"`)

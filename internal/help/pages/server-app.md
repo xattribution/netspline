@@ -2,11 +2,11 @@
 title: {app} on your own server, in the browser
 about: Your NAS shows the same app as your computers. Find the files of every device, let people in, take files from others, and set what only an owner sets.
 for: server
-words: web app, web ui, web interface, file manager, browser, activity, storage chart, file drop, collection, nas in the browser, server settings, people, add user, invitation, second step, two-factor, authenticator, connected nas, smb, index, scan, direct connection, stun, notifications, favorites, shared folder, receive files, upload link, paired phone, burrow phone app, settings search
-related: burrow-connect, server-signin, burrow-devices, burrow-users, burrow-settings, make-link
+words: web app, web ui, web interface, file manager, browser, activity, storage chart, file drop, collection, nas in the browser, server settings, people, add user, invitation, second step, two-factor, authenticator, connected nas, smb, index, scan, direct connection, stun, notifications, favorites, shared folder, receive files, upload link, paired phone, phone app from before, settings search
+related: server-connect, server-signin, server-devices, server-users, server-settings, make-link
 ---
 
-Open the address of your NAS or server and sign in: you see {app}, with the folders of the NAS. If it's also [the server for your devices](burrow-connect), the folders of every computer that's on are there too.
+Open the address of your NAS or server and sign in: you see {app}, with the folders of the NAS. If it's also [the server for your devices](server-connect), the folders of every computer that's on are there too.
 
 ![The first page with the folders of the NAS and of two computers, the search on top and the button New](app-home)
 
@@ -20,7 +20,7 @@ Most of it works as on a computer, and has its own pages: [open files](open-file
 | **Files** | What was added last, your favorites, and the folders of each device |
 | **Links** | Everything you share, and every link that takes files |
 | **Transfers** | What is on its way, and what has arrived |
-| **Devices** | [Your computers and phones](burrow-devices) |
+| **Devices** | [Your computers and phones](server-devices) |
 | **Activity** | What was added, changed and deleted, and who opened a link |
 | **Settings** | Everything below. The search on top looks through the settings while you're there. **Help** is at the end |
 
@@ -91,7 +91,7 @@ If a folder is mounted read-only in the container, nobody can edit it, whatever 
 
 All of this is under **Settings**, for admins.
 
-If {app} says **Other devices can't sign in to this server.**, the line in the container's settings that turns that on is wrong, or that part didn't start. The reason stands next to it. Files and links go on working, and [the messages](burrow-connect#if-something-goes-wrong) say what to do.
+If {app} says **Other devices can't sign in to this server.**, the line in the container's settings that turns that on is wrong, or that part didn't start. The reason stands next to it. Files and links go on working, and [the messages](server-connect#if-something-goes-wrong) say what to do.
 
 ### Folders
 
@@ -99,7 +99,7 @@ If {app} says **Other devices can't sign in to this server.**, the line in the c
 
 ### Folders from another NAS
 
-A NAS or computer without {app} can show its shared folders here too. Under **From another NAS**, choose **Add a folder**. In **Add a folder from another NAS**, type its address and a username there. **Find shared folders** lists what it shares. Under **More** are the port and the folder to start in. [Folders of another machine](burrow-nas) has the details. One with {app} on it needs none of this: sign in there, and it is one of your devices.
+A NAS or computer without {app} can show its shared folders here too. Under **From another NAS**, choose **Add a folder**. In **Add a folder from another NAS**, type its address and a username there. **Find shared folders** lists what it shares. Under **More** are the port and the folder to start in. [Folders of another machine](server-nas) has the details. One with {app} on it needs none of this: sign in there, and it is one of your devices.
 
 ### Storage and index
 
@@ -127,7 +127,7 @@ Paired phones can be reached without opening a port in the router. **Now** says 
 
 ### Google, Apple and email
 
-Under **Signing in**, **For everyone on this server**, admins choose [what everyone needs to sign in](server-signin#for-everyone-on-this-server). Choose **Google sign-in** or **Apple sign-in** there and follow [the steps for Google and Apple](burrow-connect#google-and-apple-for-usernames). **Email** is [the mail server](server-signin#email) for recovery emails.
+Under **Signing in**, **For everyone on this server**, admins choose [what everyone needs to sign in](server-signin#for-everyone-on-this-server). Choose **Google sign-in** or **Apple sign-in** there and follow [the steps for Google and Apple](server-connect#google-and-apple-for-usernames). **Email** is [the mail server](server-signin#email) for recovery emails.
 
 ### Name of this server
 
@@ -176,12 +176,12 @@ A phone that was paired with a code, without an account, is under **Devices**, *
 | one file after another couldn't be copied: … | The reason follows. Often the disk is full or the folder is read-only |
 | the connection to … keeps breaking off | Check that device's network, then start again |
 | … was away for too long | The device was off for more than a day. Turn it on and start again |
-| … isn't on your account any more | It was removed. [Add it again](burrow-devices) |
+| … isn't on your account any more | It was removed. [Add it again](server-devices) |
 | the other device no longer has the part that was sent | Start the copy again |
 | That copy isn't there any more. | It ended, or the NAS was restarted. Look in the target folder |
 | sign in required | You were signed out. Sign in again |
 | that file or folder isn't there any more, or you can't open it | Someone moved or deleted it, or your access changed. Go back to the folder |
-| the connection to the other Burrow broke | The other server went away. Try again when it's back |
+| the connection to the other server broke | The other server went away. Try again when it's back |
 | give the shared folder a name | Type one |
 | custom link name: 6-64 letters, digits, - or _ | Said to scripts and AIs that choose the end of a link's address |
 | that link name is taken | The same. Choose another one |
@@ -193,11 +193,11 @@ A phone that was paired with a code, without an account, is under **Devices**, *
 | shared folder not found | The same |
 | no share with that id | The same, said to an AI |
 | no shared folder with that id | The same |
-| upload folder unavailable | The folder for uploads is missing, or {server} may not write there. Check `/drop` in the container's settings |
+| upload folder unavailable | The folder for uploads is missing, or {app} may not write there. Check `/drop` in the container's settings |
 | could not pick a drop folder name | The same |
 | could not pick an upload folder name | The same |
 | could not delete the uploaded files | They may belong to another user. Delete them on the NAS |
 | that file is over the … limit | An admin can raise [the limit](#new-links) |
 | too many unfinished uploads on this link; try again later | 200 at once is the most. They go away a week after they stopped |
-| could not start the upload | The disk is full, or {server} may not write to that folder |
+| could not start the upload | The disk is full, or {app} may not write to that folder |
 | the unfinished file is gone; start again | Choose the file again |

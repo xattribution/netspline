@@ -71,7 +71,7 @@ They could read a password while someone types it on the server's page, as with 
 
 ## If your server is your own NAS
 
-When [{server} is your server](burrow-connect), one thing is different: the NAS is itself a device on your account, and can let others in. So whoever controls it, or has its state folder, can reach what you share from your computers. The rest stays true: every change to the list is signed, devices check all of it, and nobody can roll it back unseen. A password for the web UI opens the NAS from the internet and can approve devices. That's why it has [two-factor sign-in](burrow-users#two-factor-sign-in), and asks for the password again before it adds a device.
+When [your server is a NAS](server-connect), one thing is different: the NAS is itself a device on your account, and can let others in. So whoever controls it, or has its state folder, can reach what you share from your computers. The rest stays true: every change to the list is signed, devices check all of it, and nobody can roll it back unseen. A password for the web UI opens the NAS from the internet and can approve devices. That's why it has [two-factor sign-in](server-users#two-factor-sign-in), and asks for the password again before it adds a device.
 
 ## If someone has your password
 

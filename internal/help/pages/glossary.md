@@ -12,7 +12,6 @@ related: how-it-works, app-map
 | **AI key** | A key that lets one AI app into the folders you ticked. See [AI access](ai-access) |
 | **Approve** | Let a new device into your account by typing its six digits. See [Approve a new device](approve-device) |
 | **Browser** | The program you look at websites with, such as Chrome, Safari or Firefox |
-| **{server}** | The open-source program {app} is built on. On a NAS or server it runs as a container with that name |
 | **Connect server**, **{connect}** | The server that lets your devices find each other. It has no files. You can [run your own](own-connect) |
 | **Container** | A program with everything it needs, run by Docker on a NAS or server |
 | **Device** | A computer, phone, tablet, NAS or server on your account |

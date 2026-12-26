@@ -78,12 +78,12 @@ function home(w) {
 // others, so its pages are the ones people see.
 const SESSION = 'a-session-only-for-the-pictures', LINKS = 'links.example', EMAIL = 'mara.lindqvist@example.com';
 let connectBin, siteURL;
-const connect = () => connectBin ||= (execFileSync('go', ['build', '-o', path.join(TMP, 'connect'), './cmd/burrow-connect'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'connect'));
+const connect = () => connectBin ||= (execFileSync('go', ['build', '-o', path.join(TMP, 'connect'), './cmd/netspline-connect'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'connect'));
 async function site() {
   if (siteURL) return siteURL;
   const key = path.join(TMP, 'apple.p8'), port = 47931;
   fs.writeFileSync(key, crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }));
-  const c = spawn(connect(), { env: { PATH: process.env.PATH, HOME: TMP, BURROW_CONNECT_DEV: '1', BURROW_CONNECT_DATA: TMP, BURROW_CONNECT_HTTP_ADDR: `127.0.0.1:${port}`, BURROW_CONNECT_URL: `http://127.0.0.1:${port}`, BURROW_CONNECT_GOOGLE_CLIENT_ID: 'x', BURROW_CONNECT_GOOGLE_CLIENT_SECRET: 'x', BURROW_CONNECT_APPLE_SERVICES_ID: 'x', BURROW_CONNECT_APPLE_TEAM_ID: 'x', BURROW_CONNECT_APPLE_KEY_ID: 'x', BURROW_CONNECT_APPLE_KEY_FILE: key, BURROW_CONNECT_STRIPE_KEY: 'x', BURROW_CONNECT_STRIPE_WEBHOOK_SECRET: 'x', BURROW_CONNECT_STRIPE_PRICE_MONTHLY: 'x', BURROW_CONNECT_STRIPE_PRICE_YEARLY: 'x', BURROW_CONNECT_LINKS_DOMAIN: LINKS }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = spawn(connect(), { env: { PATH: process.env.PATH, HOME: TMP, NETSPLINE_CONNECT_DEV: '1', NETSPLINE_CONNECT_DATA: TMP, NETSPLINE_CONNECT_HTTP_ADDR: `127.0.0.1:${port}`, NETSPLINE_CONNECT_URL: `http://127.0.0.1:${port}`, NETSPLINE_CONNECT_GOOGLE_CLIENT_ID: 'x', NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET: 'x', NETSPLINE_CONNECT_APPLE_SERVICES_ID: 'x', NETSPLINE_CONNECT_APPLE_TEAM_ID: 'x', NETSPLINE_CONNECT_APPLE_KEY_ID: 'x', NETSPLINE_CONNECT_APPLE_KEY_FILE: key, NETSPLINE_CONNECT_STRIPE_KEY: 'x', NETSPLINE_CONNECT_STRIPE_WEBHOOK_SECRET: 'x', NETSPLINE_CONNECT_STRIPE_PRICE_MONTHLY: 'x', NETSPLINE_CONNECT_STRIPE_PRICE_YEARLY: 'x', NETSPLINE_CONNECT_LINKS_DOMAIN: LINKS }, stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   c.stdout.on('data', b => { said += b; }); c.stderr.on('data', b => { said += b; });
   process.on('exit', () => c.kill());
@@ -95,7 +95,7 @@ async function site() {
 // program builds and starts the program that has the files, with the wiki's own environment.
 let built;
 function program(args, env) {
-  built ||= (execFileSync('go', ['build', '-tags', 'nowiki', '-o', path.join(TMP, 'burrow'), './server'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'burrow'));
+  built ||= (execFileSync('go', ['build', '-tags', 'nowiki', '-o', path.join(TMP, 'netspline'), './server'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'netspline'));
   const c = spawn(built, args, { env: { PATH: process.env.PATH, HOME: TMP, TZ: process.env.TZ, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   c.said = '';
   c.stdout.on('data', b => { c.said += b; }); c.stderr.on('data', b => { c.said += b; });
@@ -119,11 +119,11 @@ async function guest(share) {
     ['Bergen harbor.jpg', 'Ferry crossing.jpg', 'Fjord at noon.jpg', 'Red cabin.jpg', 'Stave church.jpg'].forEach((n, i) => { const f = path.join(lib, n); fs.copyFileSync(path.join(TMP, 'media', `p${i}.jpg`), f); fs.utimesSync(f, t - 86400 * (90 - i), t - 86400 * (90 - i)); });
     fs.writeFileSync(path.join(lib, 'Route notes.txt'), 'Day 1  Bergen to Flåm, 170 km\nDay 2  Flåm, rest day\n');
     for (const n of ['Route notes.txt', 'Day hikes']) fs.utimesSync(path.join(lib, n), t - 86400 * 84, t - 86400 * 84);
-    const c = program([], { BURROW_DATA: path.join(dir, 'lib'), BURROW_STATE: path.join(dir, 'state'), BURROW_DROP: path.join(dir, 'drop'), BURROW_ADDR: '127.0.0.1:47932', BURROW_PUBLIC_ADDR: '127.0.0.1:47933', BURROW_TETHER_BIN: 'none', BURROW_SERVE_CONNECT: 'https://netspline.example.com' });
+    const c = program([], { NETSPLINE_DATA: path.join(dir, 'lib'), NETSPLINE_STATE: path.join(dir, 'state'), NETSPLINE_DROP: path.join(dir, 'drop'), NETSPLINE_ADDR: '127.0.0.1:47932', NETSPLINE_PUBLIC_ADDR: '127.0.0.1:47933', NETSPLINE_TETHER_BIN: 'none', NETSPLINE_SERVE_CONNECT: 'https://netspline.example.com' });
     const probe = await browser.newContext({ ignoreHTTPSErrors: true });
     const s = at.replace('http:', 'https:');
     await until('the server: ' + c.said, async () => (await probe.request.get(s + '/healthz')).ok());
-    const call = async (m, p, data) => { const r = await probe.request.fetch(s + p, { method: m, data, headers: { 'X-Burrow': '1' } }); if (!r.ok()) die(`${m} ${p}: ${await r.text()}`); return r.json(); };
+    const call = async (m, p, data) => { const r = await probe.request.fetch(s + p, { method: m, data, headers: { 'X-Netspline': '1' } }); if (!r.ok()) die(`${m} ${p}: ${await r.text()}`); return r.json(); };
     await call('POST', '/api/setup', { user: 'mara', password: 'only-for-pictures', roots: ['Photos'] });
     return { s, call };
   })();
@@ -136,11 +136,11 @@ let member;
 async function account(p) {
   const at = await site(), as = u => u.replace(/\/signin\?/, '/signin/dev?') + '&as=' + encodeURIComponent(EMAIL);
   member ||= (async () => {
-    const c = program(['app', '--shell'], { BURROW_STATE: path.join(TMP, 'member'), BURROW_CONNECT_URL: at, BURROW_TETHER_BIN: 'none', BURROW_NAME: 'Studio PC' });
+    const c = program(['app', '--shell'], { NETSPLINE_STATE: path.join(TMP, 'member'), NETSPLINE_CONNECT_URL: at, NETSPLINE_TETHER_BIN: 'none', NETSPLINE_NAME: 'Studio PC' });
     const { url } = await until('the app: ' + c.said, () => JSON.parse(c.said.split('\n').find(l => l.startsWith('{'))));
     const cx = await browser.newContext(), here = new URL(url).origin, w = await cx.newPage();
     await w.goto(url);
-    const call = async (m, q, data) => { const r = await cx.request.fetch(here + '/api/app/' + q, { method: m, data, headers: { 'X-Burrow': '1' } }); if (!r.ok()) die(`${m} ${q}: ${await r.text()}`); return r.json(); };
+    const call = async (m, q, data) => { const r = await cx.request.fetch(here + '/api/app/' + q, { method: m, data, headers: { 'X-Netspline': '1' } }); if (!r.ok()) die(`${m} ${q}: ${await r.text()}`); return r.json(); };
     await call('POST', 'signin', { provider: 'dev' });
     const st = await until('the sign-in', async () => (await call('GET', 'state')).signin?.url);
     await w.goto(as(st));
@@ -160,7 +160,7 @@ async function login(p, who, signin, open) {
   const s = await (own[who] ||= (async () => {
     const n = Object.keys(own).length, at = `http://127.0.0.1:${47940 + n}`, dir = path.join(TMP, 'login-' + who);
     fs.mkdirSync(dir);
-    const env = { PATH: process.env.PATH, HOME: TMP, BURROW_CONNECT_DATA: dir, BURROW_CONNECT_URL: at, BURROW_CONNECT_HTTP_ADDR: at.slice(7), BURROW_CONNECT_HEALTH_ADDR: `127.0.0.1:${47950 + n}`, ...(who === 'google' && { BURROW_CONNECT_PASSWORDS: '1', BURROW_CONNECT_GOOGLE_CLIENT_ID: 'x', BURROW_CONNECT_GOOGLE_CLIENT_SECRET: 'x' }) };
+    const env = { PATH: process.env.PATH, HOME: TMP, NETSPLINE_CONNECT_DATA: dir, NETSPLINE_CONNECT_URL: at, NETSPLINE_CONNECT_HTTP_ADDR: at.slice(7), NETSPLINE_CONNECT_HEALTH_ADDR: `127.0.0.1:${47950 + n}`, ...(who === 'google' && { NETSPLINE_CONNECT_PASSWORDS: '1', NETSPLINE_CONNECT_GOOGLE_CLIENT_ID: 'x', NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET: 'x' }) };
     const bin = connect(), run = (...a) => /#(\S+)/.exec(execFileSync(bin, a, { env }).toString())[1], c = spawn(bin, { env, stdio: 'ignore' });
     process.on('exit', () => c.kill());
     await until('the Connect server for logins', async () => (await fetch(at + '/healthz')).ok);
@@ -189,7 +189,7 @@ async function login(p, who, signin, open) {
 }
 
 // nas runs the program the way it runs on a NAS, with two people and links. It is its own
-// Connect server (BURROW_SERVE_CONNECT) and has real devices that joined over the network. "who": mara, an admin; "nobody": nobody is signed in;
+// Connect server (NETSPLINE_SERVE_CONNECT) and has real devices that joined over the network. "who": mara, an admin; "nobody": nobody is signed in;
 // "new": a server before its first setup. "asking" shows the computer that waits to be let in.
 const NAS = 'https://netspline.example.com', NAS_PORT = 47934, AT_HOME = 'https://127.0.0.1:47935', FRESH = 'https://127.0.0.1:47936';
 let freshUp, wayUp, nasUp, seat;
@@ -218,9 +218,9 @@ async function nas() {
   const dir = path.join(TMP, 'nas'), HOME = AT_HOME, crt = path.join(dir, 'crt.pem'), key = path.join(dir, 'key.pem'), lib = path.join(dir, 'lib');
   files(lib, ['Documents/House/Insurance.pdf', 'Documents/House/Floor plan.pdf', 'Documents/Taxes/2025 return.pdf', 'Documents/Packing list Norway.txt', 'Films/Summer 2024.mp4', 'Films/Norway from the ferry.mp4', 'Music/Road trip/01 Harbor lights.mp3', 'Photos/Norway 2026/Bergen harbor.jpg', 'Photos/Norway 2026/Ferry crossing.jpg', 'Photos/Norway 2026/Fjord at noon.jpg', 'Photos/Norway 2026/Red cabin.jpg', 'Photos/Garden/First tulips.jpg', 'Backups/', 'Drop/']);
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '30', '-subj', '/CN=pictures', '-addext', `subjectAltName=DNS:${NAS.slice(8)},IP:127.0.0.1`, '-keyout', key, '-out', crt], { stdio: 'ignore' });
-  const c = program([], { BURROW_DATA: lib, BURROW_STATE: path.join(dir, 'state'), BURROW_DROP: path.join(lib, 'Drop'), BURROW_ADDR: HOME.slice(8), BURROW_PUBLIC_ADDR: `127.0.0.1:${NAS_PORT}`, BURROW_TETHER_BIN: 'none', BURROW_TLS_CERT: crt, BURROW_TLS_KEY: key, BURROW_SERVE_CONNECT: NAS });
+  const c = program([], { NETSPLINE_DATA: lib, NETSPLINE_STATE: path.join(dir, 'state'), NETSPLINE_DROP: path.join(lib, 'Drop'), NETSPLINE_ADDR: HOME.slice(8), NETSPLINE_PUBLIC_ADDR: `127.0.0.1:${NAS_PORT}`, NETSPLINE_TETHER_BIN: 'none', NETSPLINE_TLS_CERT: crt, NETSPLINE_TLS_KEY: key, NETSPLINE_SERVE_CONNECT: NAS });
   const cx = await browser.newContext({ ignoreHTTPSErrors: true });
-  const caller = (cx, base) => async (m, q, data) => { const r = await cx.request.fetch(base + q, { method: m, data, headers: { 'X-Burrow': '1' } }); if (!r.ok()) die(`${m} ${q}: ${await r.text()}`); return r.json(); };
+  const caller = (cx, base) => async (m, q, data) => { const r = await cx.request.fetch(base + q, { method: m, data, headers: { 'X-Netspline': '1' } }); if (!r.ok()) die(`${m} ${q}: ${await r.text()}`); return r.json(); };
   await until('the NAS: ' + c.said, async () => (await cx.request.get(HOME + '/healthz')).ok());
   const call = caller(cx, HOME);
   await call('POST', '/api/setup', { user: 'mara', password: PASSWORD, public_url: 'https://share.example.com', roots: ['Documents', 'Films', 'Music', 'Photos'] });
@@ -235,7 +235,7 @@ async function nas() {
   const node = async (name, all, port) => {
     const home = path.join(dir, name.replace(/\W/g, ''));
     files(home, all);
-    const c = program(['app', '--shell'], { BURROW_STATE: path.join(home, '.state'), BURROW_CONNECT_URL: NAS, BURROW_TETHER_BIN: 'none', HTTPS_PROXY: await way(), SSL_CERT_FILE: crt, ...(port && { BURROW_ADDR: `127.0.0.1:${port}`, BURROW_LAN_URL: `https://127.0.0.1:${port}` }) });
+    const c = program(['app', '--shell'], { NETSPLINE_STATE: path.join(home, '.state'), NETSPLINE_CONNECT_URL: NAS, NETSPLINE_TETHER_BIN: 'none', HTTPS_PROXY: await way(), SSL_CERT_FILE: crt, ...(port && { NETSPLINE_ADDR: `127.0.0.1:${port}`, NETSPLINE_LAN_URL: `https://127.0.0.1:${port}` }) });
     const { url } = await until(name, () => JSON.parse(c.said.split('\n').find(l => l.startsWith('{'))));
     const cx = await browser.newContext(), w = await cx.newPage();
     await w.goto(url);
@@ -280,7 +280,7 @@ async function selfHosted(p, cfg) {
     await (freshUp ||= (async () => {
       const dir = path.join(TMP, 'fresh');
       files(path.join(dir, 'lib'), ['Documents/', 'Films/', 'Music/', 'Photos/']);
-      const c = program([], { BURROW_DATA: path.join(dir, 'lib'), BURROW_STATE: path.join(dir, 'state'), BURROW_DROP: path.join(dir, 'drop'), BURROW_ADDR: FRESH.slice(8), BURROW_PUBLIC_ADDR: 'off', BURROW_TETHER_BIN: 'none' });
+      const c = program([], { NETSPLINE_DATA: path.join(dir, 'lib'), NETSPLINE_STATE: path.join(dir, 'state'), NETSPLINE_DROP: path.join(dir, 'drop'), NETSPLINE_ADDR: FRESH.slice(8), NETSPLINE_PUBLIC_ADDR: 'off', NETSPLINE_TETHER_BIN: 'none' });
       const probe = await browser.newContext({ ignoreHTTPSErrors: true });
       await until('the new server: ' + c.said, async () => (await probe.request.get(FRESH + '/healthz')).ok());
     })());

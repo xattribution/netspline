@@ -3,10 +3,10 @@ title: Show the folders of another machine
 about: Show a Windows share or a Synology, TrueNAS or Unraid folder next to the folders of your server.
 for: server
 words: connected nas, smb, samba, cifs, windows share, network share, unraid, second machine, mount share, another server, find shares, remote library
-related: server-app, burrow-users, burrow-settings, add-nas
+related: server-app, server-users, server-settings, add-nas
 ---
 
-Your {server} can reach other machines at home and show their folders next to its own. Only admins can add one. If you want a NAS to be a **device** on your account, with {app}'s container on it, [do this instead](add-nas).
+Your server can reach other machines at home and show their folders next to its own. Only admins can add one. If you want a NAS to be a **device** on your account, with {app}'s container on it, [do this instead](add-nas).
 
 ## Connect a share
 
@@ -18,11 +18,11 @@ Your {server} can reach other machines at home and show their folders next to it
 
    ![Add a folder from another NAS, with its name, address, username, password and shared folder](web-remote)
 
-It shows up under **Files**, next to the server's own folders. Admins see it at once. Give others [access](burrow-users#folder-access) as with any folder.
+It shows up under **Files**, next to the server's own folders. Admins see it at once. Give others [access](server-users#folder-access) as with any folder.
 
 Under **More**, **Start in this folder of it** shows only a part of the share, such as `Projects/2026`. The port and the **Domain** are there too.
 
-## Another {server}
+## Another server
 
 A server that was connected with a key before goes on working, and is in the same list. New ones sign in as [a device](add-nas).
 
@@ -30,7 +30,7 @@ A server that was connected with a key before goes on working, and is in the sam
 
 ## What happens behind it
 
-{server} speaks to the share itself. Your browser and your devices only talk to {server}. Passwords and keys are kept encrypted, with a key in the state folder, and are never shown again.
+The server speaks to the share itself. Your browser and your devices only talk to the server. Passwords and keys are kept encrypted, with a key in the state folder, and are never shown again.
 
 ## Limits
 
@@ -56,11 +56,11 @@ A server that was connected with a key before goes on working, and is in the sam
 | connected, but couldn't list it: … | The user may not read that folder, or **Start in this folder of it** has a typo |
 | could not add it: … | The reason stands behind it |
 | could not read the stored connection | The file `remotes.key` in the state folder is gone or another one. Remove the connection and add it again |
-| paste an API token made on that Burrow | Said to scripts that connect another server without a key |
-| that Burrow didn't accept the token; make a new one there | It was deleted, or doesn't allow the REST API |
-| that Burrow's certificate doesn't match the fingerprint | It has a new certificate, or something else answers there. Compare the fingerprint in its log |
+| paste an API token made on that server | Said to scripts that connect another server without a key |
+| that server didn't accept the token; make a new one there | It was deleted, or doesn't allow the REST API |
+| that server's certificate doesn't match the fingerprint | It has a new certificate, or something else answers there. Compare the fingerprint in its log |
 | the certificate fingerprint should be 64 hex digits | Copy all of it |
-| the other Burrow didn't answer a range request | It's a very old version. Update it |
+| the other server didn't answer a range request | It's a very old version. Update it |
 | the connected NAS isn't answering | It's off or asleep |
 | the connected NAS it was on is gone | The connection was removed, so this can't be restored here |
 | no such connection | Someone removed it. Reload the page |

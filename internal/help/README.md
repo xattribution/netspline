@@ -53,7 +53,7 @@ What it's for. How to do it, in numbered steps with pictures. **What happens beh
 
 `## Heading` and `### Heading`, paragraphs, `1.` steps, `- ` lists, tables, ` ``` ` blocks, `> ` for a note, `**bold**` for the exact name of a button, `` `code` ``, `[[Ctrl+K]]` for keys, `[words](page)`, `[words](page#heading)`, `[words](#heading)` and `[words](https://…)`. Indent by three spaces what belongs to a step. Anything else is an error, so nothing comes out differently from what you meant.
 
-Write `{app}`, `{connect}` and `{server}` for the names. The product's name may change, and a server can have its own.
+Write `{app}`, `{connect}` and `{app}` for the names. The product's name may change, and a server can have its own.
 
 ### Words
 

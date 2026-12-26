@@ -10,7 +10,7 @@
 ai-access | AI access
 server-app | Activity
 join-code | Add your other devices
-burrow-devices | Approve this device
+server-devices | Approve this device
 approve-device | Approve this device on one you already use
 lost-devices | Are these devices all still yours?
 start-computer | Choose folders for your other devices
@@ -34,7 +34,7 @@ remove-device | This device was removed from your account
 approve-device | This device wasn't added
 transfers | Transfers
 approve-device | Type these digits on your other device
-burrow-devices | Type these digits where you approve this device
+server-devices | Type these digits where you approve this device
 trouble-reach | {app} isn't running
 
 == dialog: dialogs and questions
@@ -134,7 +134,7 @@ share-folder | Folders on this device
 ai-share | For all AIs
 server-signin | For everyone on this server
 server-app | For your devices and this app
-burrow-connect | Found by itself
+server-connect | Found by itself
 ai-share | From
 server-app | From another NAS
 tailscale | Getting a certificate
@@ -643,35 +643,35 @@ ai-tools | AIs may not change files on this device. The person can allow it on t
 ai-tools | API token required (create one in Settings)
 server-signin | Add another account for yourself under Signing in.
 server-signin | Add your … account first.
-burrow-users | An admin deletes this user on the NAS.
+server-users | An admin deletes this user on the NAS.
 ai-share | An admin has to allow this agent.
 lost-devices | Another computer or phone on this account was on in the last day. Approve this device there. If you no longer have it, delete the account on the website and sign up again; no files are lost.
 trouble-signin | Another device changed the device list first.
 trouble-signin | Another device is already approving this one.
-burrow-connect | Apple needs the services ID, the team ID, the key ID and the key
-burrow-devices | Approve this device on your NAS.
-trouble-server | BURROW_CONNECT_DEV is 1 or empty
-trouble-server#the-server-doesnt-start | BURROW_CONNECT_PASSWORDS is 1, 0 or empty
-trouble-server | BURROW_CONNECT_RELAYS must be https addresses, separated by commas
-trouble-server | BURROW_CONNECT_RELAY_SLOW_MBIT is too low to be usable
-trouble-server | BURROW_CONNECT_STUN must be host:port, separated by commas
-trouble-server | BURROW_CONNECT_TRUSTED_PROXIES: … isn't an address or network
-trouble-server | BURROW_CONNECT_… must be a number, not …
-burrow-settings | BURROW_LAN_URL must look like https://192.168.1.20:47823
-burrow-connect | BURROW_SERVE_CONNECT must look like https://connect.example.com, not …
-never: only said when a pairing code is made, which no page does any more | Burrow doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.
-burrow-users | Change your own password and two-factor sign-in under Settings.
+server-connect | Apple needs the services ID, the team ID, the key ID and the key
+server-devices | Approve this device on your NAS.
+trouble-server | NETSPLINE_CONNECT_DEV is 1 or empty
+trouble-server#the-server-doesnt-start | NETSPLINE_CONNECT_PASSWORDS is 1, 0 or empty
+trouble-server | NETSPLINE_CONNECT_RELAYS must be https addresses, separated by commas
+trouble-server | NETSPLINE_CONNECT_RELAY_SLOW_MBIT is too low to be usable
+trouble-server | NETSPLINE_CONNECT_STUN must be host:port, separated by commas
+trouble-server | NETSPLINE_CONNECT_TRUSTED_PROXIES: … isn't an address or network
+trouble-server | NETSPLINE_CONNECT_… must be a number, not …
+server-settings | NETSPLINE_LAN_URL must look like https://192.168.1.20:47823
+server-connect | NETSPLINE_SERVE_CONNECT must look like https://connect.example.com, not …
+never: only said when a pairing code is made, which no page does any more | This server doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.
+server-users | Change your own password and two-factor sign-in under Settings.
 ai-share | Choose at least one agent, and … at most.
 transfers | Choose files or folders to send
 server-signin | Choose how the connection is encrypted.
 server-signin | Confirm this another way.
-burrow-connect | Connect didn't start. Look under Settings on the home address.
+server-connect | Connect didn't start. Look under Settings on the home address.
 account-page | Delete the account on the website, or from a device that is on it.
 server-signin | Everyone on this server needs an authenticator app.
 never: only an AI gets to see it, with what to do next | GET this address
 ai-share | Give the agent a name.
-burrow-connect | Google needs both the client ID and the client secret
-trouble-server | Let's Encrypt only checks port 443. Leave the port out of BURROW_CONNECT_URL, or give a certificate with BURROW_CONNECT_TLS_CERT and BURROW_CONNECT_TLS_KEY
+server-connect | Google needs both the client ID and the client secret
+trouble-server | Let's Encrypt only checks port 443. Leave the port out of NETSPLINE_CONNECT_URL, or give a certificate with NETSPLINE_CONNECT_TLS_CERT and NETSPLINE_CONNECT_TLS_KEY
 never: programs tell each other this, people see something else | No device has opened this request yet.
 never: programs tell each other this, people see something else | No device has that address.
 transfers | Nobody is receiving with this code right now. The other computer is off, asleep or offline, or the code was turned off.
@@ -680,7 +680,7 @@ trouble-drive | Not a folder
 ai-share | One of these agents isn't there any more.
 never: only an AI gets to see it, with what to do next | One request carries 64 MiB at most. Ask for the upload command of this file again: it sends it in parts.
 ai-share | One share and one agent can't have more space than all shares together.
-burrow-devices | Only an admin can rename this NAS.
+server-devices | Only an admin can rename this NAS.
 ai-share | Only its owner can do that.
 settings | Only the desktop app can start with the computer
 never: programs tell each other this, people see something else | Only the device that asked can answer.
@@ -714,7 +714,7 @@ trouble-signin | That form came from another website.
 never: only a broken or foreign program gets to see it | That is too large.
 trouble-signin | That isn't a web address
 transfers | That isn't here any more
-burrow-connect | That isn't linked.
+server-connect | That isn't linked.
 account-page | That isn't this account's …. Nothing was deleted.
 trouble-signin | That join code was already used, has expired or belongs to another server.
 password#if-something-goes-wrong | That key isn't right, was already used or has expired.
@@ -724,7 +724,7 @@ trouble-signin | That sign-in has expired or was already used. Start again.
 password#if-something-goes-wrong | That username is taken. Choose another one.
 password#if-something-goes-wrong | That username or password isn't right.
 open-files | That's gone
-burrow-connect | The NAS is still setting up this account. Try again in a minute.
+server-connect | The NAS is still setting up this account. Try again in a minute.
 never: programs tell each other this, people see something else | The account key was replaced. Get the device list and try again.
 never: programs tell each other this, people see something else | The answer doesn't match what this device committed to.
 account-page | The billing service couldn't be reached. Try again in a minute.
@@ -739,7 +739,7 @@ trouble-signin | The new device list was refused: …
 never: programs tell each other this, people see something else | The notification isn't from Apple.
 password#if-something-goes-wrong | The password needs at least … characters.
 password#if-something-goes-wrong | The password was just changed somewhere else. Sign in again.
-burrow-users | The password was reset, so this device is being signed out.
+server-users | The password was reset, so this device is being signed out.
 account-page | The plan has ended. Devices still reach each other on the same network.
 never: programs tell each other this, people see something else | The request has no valid device keys.
 never: programs tell each other this, people see something else | The request is incomplete or malformed.
@@ -756,7 +756,7 @@ account-page | There is no yearly plan.
 trouble-signin | There is nothing here.
 account-page | There is nothing to pay on this server.
 transfers | These files are being sent already
-burrow-devices | This NAS runs the account, so it stays on it.
+server-devices | This NAS runs the account, so it stays on it.
 account-page | This account already has a plan. Change it under Manage billing.
 password#if-something-goes-wrong | This account already has a username.
 account-page | This account has no billing yet.
@@ -766,7 +766,7 @@ never: only an AI gets to see it, with what to do next | This address has ended.
 never: programs tell each other this, people see something else | This address only opens tunnels, over HTTP/1.1.
 transfers | This code doesn't say which server it is for. Ask for the link instead
 transfers | This code doesn't work any more.
-burrow-connect | This comes from the container's settings. Change it there.
+server-connect | This comes from the container's settings. Change it there.
 trouble-drive | This device can't show the drive
 never: programs tell each other this, people see something else | This device has too many event streams open.
 trouble-signin | This device is already on the account.
@@ -782,7 +782,7 @@ trouble-signin | This device's clock is wrong. Set the time and try again.
 never: only an AI gets to see it, with what to do next | This file comes in calls, not to this address.
 never: only an AI gets to see it, with what to do next | This is more than the … bytes given for this file.
 server-signin | This is your only way to sign in. Add another account first.
-burrow-connect | This is your only way to sign in. Set a password first.
+server-connect | This is your only way to sign in. Set a password first.
 trouble-signin | This isn't the kind of device that was approved.
 trouble-signin | This page is out of date. Go back, reload it and try again.
 never: programs tell each other this, people see something else | This request was already answered.
@@ -794,17 +794,17 @@ server-signin | This server can't send mail.
 ai-share | This share has ended.
 start-computer | This sign-in has expired. Start again from the app.
 trouble-signin | This sign-in link isn't complete. Start again from the app.
-burrow-users | This username is turned off on the NAS.
-burrow-connect | This way to sign in isn't set up on this server.
+server-users | This username is turned off on the NAS.
+server-connect | This way to sign in isn't set up on this server.
 never: programs tell each other this, people see something else | Those are too many codes.
-burrow-devices | Too many attempts. Wait 15 minutes.
+server-devices | Too many attempts. Wait 15 minutes.
 server-signin | Too many attempts. Wait an hour.
 server-signin | Too many codes were sent. Wait an hour.
 ai-share | Too many programs ask to connect right now. Try again in ten minutes.
 trouble-signin | Too many requests. Wait a moment and try again.
 ai-share | Too many tries. Wait 15 minutes.
 password#if-something-goes-wrong | Too many tries. Wait a minute and try again.
-burrow-connect | Two-factor sign-in is off.
+server-connect | Two-factor sign-in is off.
 server-signin | Type the address mails come from, such as nas@example.com.
 server-signin | Type the mail server's name and its port, such as smtp.example.com and 465.
 server-signin | Type the password for the mail server.
@@ -819,35 +819,35 @@ account-page | Your subscription couldn't be canceled, so nothing was deleted. T
 never: only an AI gets to see it, with what to do next | `at` is missing. The server has … bytes of this file
 never: only a broken or foreign program gets to see it | a code for receiving files is its own password
 link-people | a code for receiving files works for whoever has it; make an upload link for certain people instead
-burrow-nas | a connection can't be renamed; remove it and add it again
+server-nas | a connection can't be renamed; remove it and add it again
 never: only an AI gets to see it, with what to do next | a file sent inside calls has … at most. Share it again with its size in `bytes` and upload it with the command
 server-app | a folder can't be copied into itself
 trouble-files | a folder can't be moved into itself
-burrow-nas | a folder on this NAS already has that name
+server-nas | a folder on this NAS already has that name
 link-people | a link can be for … people at most
 server-app | a link with a password doesn't ask who is sending; sort by day instead
 never: programs tell each other this, people see something else | a piece arrived damaged
 never: only a broken or foreign program gets to see it | a placeholder without an identity
-burrow-connect | a proxy in between doesn't pass the WebSocket on
+server-connect | a proxy in between doesn't pass the WebSocket on
 never: only the program itself can cause it | a server that uses another program's users has no other way to sign in and no payments
 trouble-server#the-server-doesnt-start | a server with payments doesn't take passwords. Use Google or Apple to sign in
-trouble-server#the-server-doesnt-start | a server with payments doesn't take passwords: leave BURROW_CONNECT_PASSWORDS empty, or remove the BURROW_CONNECT_STRIPE_ settings
+trouble-server#the-server-doesnt-start | a server with payments doesn't take passwords: leave NETSPLINE_CONNECT_PASSWORDS empty, or remove the NETSPLINE_CONNECT_STRIPE_ settings
 trouble-server#the-server-doesnt-start | a server with payments needs Google or Apple to sign in
 never: only an AI gets to see it, with what to do next | a share goes to … agents at most
 never: only an AI gets to see it, with what to do next | a share has … files at most
 ai-share | a share is extended by … at most, as often as you like
 trouble-signin | account.json is damaged: …
 link-people | add the email address of someone who may open it
-burrow-users | admins only
-burrow | already set up
+server-users | admins only
+server | already set up
 ai-hub | an AI's id has 1 to 100 characters that can be seen, and no space at either end
-trouble-server | another burrow-connect seems to be running: …
-burrow-nas | another connection already has that name
+trouble-server | another netspline-connect seems to be running: …
+server-nas | another connection already has that name
 trouble-drive | another copy of the app is already running this drive
 never: programs tell each other this, people see something else | another device did it
 tailscale | another server uses this state folder
 never: sent again by itself | arrived damaged
-burrow-settings | at most 8 addresses
+server-settings | at most 8 addresses
 never: only a broken or foreign program gets to see it | bad body
 never: only a broken or foreign program gets to see it | bad id …
 never: only a broken or foreign program gets to see it | bad message
@@ -874,10 +874,10 @@ ai-tools | choose the folders on each device
 ai-tools | choose the folders on each device, 100 at most
 never: only a broken or foreign program gets to see it | chunk goes past the end of the file, or is over 64 MB
 never: only a broken or foreign program gets to see it | conflict must be rename, overwrite, skip or fail
-burrow-nas | connected, but couldn't list it: …
+server-nas | connected, but couldn't list it: …
 trouble-files | copied, but the original couldn't be deleted: …
 trouble-files | copied, but … file(s) you can't read were left where they were
-burrow-nas | could not add it: …
+server-nas | could not add it: …
 trouble-files | could not create the folder
 trouble-files | could not delete
 trouble-files | could not delete it
@@ -893,7 +893,7 @@ trouble-files | could not move it to the trash
 server-app | could not pick a drop folder name
 server-app | could not pick an upload folder name
 trouble-files | could not read the file
-burrow-nas | could not read the stored connection
+server-nas | could not read the stored connection
 trouble-files | could not record the deletion
 trouble-files | could not record the old version
 recently-deleted | could not restore it
@@ -908,18 +908,18 @@ trouble-files | could not write
 trouble-files | could not write into …
 trouble-files | could not write the file
 never: programs tell each other this, people see something else | couldn't add the agent; try again
-burrow-nas | couldn't connect to …: …
+server-nas | couldn't connect to …: …
 never: programs tell each other this, people see something else | couldn't connect; try again
 trouble-files | couldn't copy …: …
 trouble-files | couldn't decrypt: wrong key or damaged data
 trouble-server | couldn't get …'s keys: …
 trouble-files | couldn't make the folder …: …
-burrow | couldn't open the database …: …
-burrow-nas | couldn't open the share …: …
+server | couldn't open the database …: …
+server-nas | couldn't open the share …: …
 trouble-files | couldn't read … from the middle
 trouble-files | couldn't read …: …
-burrow-connect | couldn't sign out the devices of … yet: …
-burrow-users | current password is wrong
+server-connect | couldn't sign out the devices of … yet: …
+server-users | current password is wrong
 server-app | custom link name: 6-64 letters, digits, - or _
 trouble-files | device not found
 trouble-signin | device.key is damaged: …
@@ -927,19 +927,19 @@ trouble-drive | devices and shared folders are added and removed in the app
 never: programs tell each other this, people see something else | devices on your account reach each other without a token
 ai-tools | each tool is off, ask or on
 never: only an AI gets to see it, with what to do next | end_when_received needs agents in `to`: with a link alone nobody can tell who has it
-burrow-nas | enter the NAS's address
-burrow-nas | enter the NAS's address, like 192.168.1.20
-burrow-nas | enter the share's name, like Media
+server-nas | enter the NAS's address
+server-nas | enter the NAS's address, like 192.168.1.20
+server-nas | enter the share's name, like Media
 never: only a broken or foreign program gets to see it | events: status …
 never: only a broken or foreign program gets to see it | expected a multipart upload
 never: only an AI gets to see it, with what to do next | file is the number of a file in this share, from 1 to …
 never: only an AI gets to see it, with what to do next | file … needs a name
-burrow-nas | folders on a connected NAS can't be downloaded as a zip yet
+server-nas | folders on a connected NAS can't be downloaded as a zip yet
 never: only an AI gets to see it, with what to do next | give at least one file
 never: only an AI gets to see it, with what to do next | give at least one path
-burrow-nas | give it a name that works as a folder name
+server-nas | give it a name that works as a folder name
 never: only an AI gets to see it, with what to do next | give text or base64, not both
-burrow-settings | give the device a name
+server-settings | give the device a name
 never: only an AI gets to see it, with what to do next | give the share a title
 server-app | give the shared folder a name
 ai-tools | give the token a name
@@ -956,12 +956,12 @@ transfers | it is too large
 never: only between two servers, which ask again by themselves | it isn't done yet
 make-link | it isn't in a folder that device shares, or can't be shared by you
 never: only in the log | it isn't running
-burrow-connect | it needs the public port, which BURROW_PUBLIC_ADDR turns off
+server-connect | it needs the public port, which NETSPLINE_PUBLIC_ADDR turns off
 trouble-files | it was changed in the meantime
 server-app | it was changed while it was being copied
 transfers | its name is too long
-burrow-users | keep at least one active admin
-never: only a broken or foreign program gets to see it | kind must be smb or burrow
+server-users | keep at least one active admin
+never: only a broken or foreign program gets to see it | kind must be smb or …
 trouble-files | library folders can't be moved or deleted from here
 link-people | links for certain people need sign-in with Google or Apple on this server
 server-app | links to a connected NAS aren't available yet; move or copy the files here first
@@ -969,11 +969,11 @@ make-link | links to other devices need a server of your own
 trouble-drive | macOS didn't mount the drive: …
 never: only a broken or foreign program gets to see it | method not allowed
 never: only a broken or foreign program gets to see it | missing UI
-never: only a broken or foreign program gets to see it | missing X-Burrow header
+never: only a broken or foreign program gets to see it | missing X-Netspline header
 never: only a broken or foreign program gets to see it | mode must be link, drop, collection or receive
 ai-tools | modified_after must be YYYY-MM-DD
 trouble-files | names like that are hidden (Settings > Hidden names), so it can't be created here
-trouble-files | names starting with .burrow- are reserved
+trouble-files | that name is reserved for uploads in progress and deleted files
 never: only a broken or foreign program gets to see it | negative position
 never: only a broken or foreign program gets to see it | no TLS configuration
 never: only a broken or foreign program gets to see it | no certificate
@@ -987,7 +987,7 @@ trouble-server | no server found at …. Check the address, and that the server 
 never: only an AI gets to see it, with what to do next | no share with that id. IDs that begin with sh- are for …
 server-app | no share with that id…
 server-app | no shared folder with that id…
-burrow-nas | no such connection
+server-nas | no such connection
 trouble-files | no such job
 ai-tools | no such token
 trouble-files | no such upload
@@ -996,11 +996,11 @@ trouble-server | no … server found at …, something else answers there. Check
 own-logins#if-something-goes-wrong | nobody has the username … here
 transfers | nobody receives files with this code
 trouble-drive | not a folder
-burrow-users | not a library folder: …
+server-users | not a library folder: …
 never: only a broken or foreign program gets to see it | not a signed token
 never: inside the program | not all of the values are there
-burrow-users | not an IP address or range: …
-burrow-settings | not available from this network
+server-users | not an IP address or range: …
+server-settings | not available from this network
 never: in place of a small picture, which stays away | not available right now
 trouble-files | not found
 never: programs tell each other this, people see something else | not from another page
@@ -1010,7 +1010,7 @@ never: programs tell each other this, people see something else | not now
 never: the page lists it again | not on the list; list it again
 never: only a broken or foreign program gets to see it | not the device we're looking for
 never: only a broken or foreign program gets to see it | not this device's name
-burrow-connect | nothing comes through the tunnel
+server-connect | nothing comes through the tunnel
 never: said between two parts of the program | nothing to do
 never: only an AI gets to see it, with what to do next | nothing was shared. …: …
 never: only an AI gets to see it, with what to do next | nothing was shared: the content doesn't match the SHA-256 you gave. Send it again
@@ -1020,24 +1020,24 @@ never: only an AI gets to see it, with what to do next | one call takes … char
 server-app | one file after another couldn't be copied: …
 ai-tools | one of those devices isn't on the account any more
 never: inside the program | only a server that runs on someone's own NAS can carry links to other devices: it sees the files in them
-burrow-settings | only admins can do that
+server-settings | only admins can do that
 server-app | only admins can let recipients upload
-burrow-users | only an admin can do this
+server-users | only an admin can do this
 never: only an AI gets to see it, with what to do next | only the agent that made it can end it
 never: only a broken or foreign program gets to see it | outside of the file
 share-folder | part of that folder is already shared as …; stop sharing that one first
 trouble-reach | part of … is missing. Install it again.
-burrow-users | password is wrong
-burrow-users | password must be at least 10 characters
-burrow-users | password must be at most 72 characters
-burrow-users | password or code is wrong
-burrow-nas | paste an API token made on that Burrow
+server-users | password is wrong
+server-users | password must be at least 10 characters
+server-users | password must be at most 72 characters
+server-users | password or code is wrong
+server-nas | paste an API token made on that server
 trouble-files | path not available
 never: only a broken or foreign program gets to see it | paths required
 trouble-server | public address must start with https://
-burrow-settings | public address: use the form https://share.example.com
+server-settings | public address: use the form https://share.example.com
 trouble-reach | quit {app} first
-burrow-settings | reach from anywhere is off on this Burrow
+server-settings | reach from anywhere is off on this server
 never: only an AI gets to see it, with what to do next | recent_changes is only for this device…
 never: programs tell each other this, people see something else | redirect addresses are https, or http on localhost
 never: only a broken or foreign program gets to see it | replayed message
@@ -1052,16 +1052,16 @@ never: only an AI gets to see it, with what to do next | say why in one sentence
 never: only a broken or foreign program gets to see it | sealed config is too short
 trouble-files | search has too many words (12 at most)
 trouble-files | search is too long (256 characters at most)
-burrow | self-signed certificate: …
-trouble-server | set BURROW_CONNECT_URL to the public address, like https://connect.example.com
-trouble-server | set BURROW_CONNECT_… or BURROW_CONNECT_…_FILE, not both
-burrow | set both BURROW_TLS_CERT and BURROW_TLS_KEY, or neither
-trouble-server#the-server-doesnt-start | set up at least one way to sign in: Google or Apple, or leave BURROW_CONNECT_PASSWORDS empty for usernames and passwords
+server | self-signed certificate: …
+trouble-server | set NETSPLINE_CONNECT_URL to the public address, like https://connect.example.com
+trouble-server | set NETSPLINE_CONNECT_… or NETSPLINE_CONNECT_…_FILE, not both
+server | set both NETSPLINE_TLS_CERT and NETSPLINE_TLS_KEY, or neither
+trouble-server#the-server-doesnt-start | set up at least one way to sign in: Google or Apple, or leave NETSPLINE_CONNECT_PASSWORDS empty for usernames and passwords
 trouble-server#the-server-doesnt-start | set up at least one way to sign in: a username and password, Google or Apple
-burrow | setup key required
-burrow | setup key required: it is printed in the container log
+server | setup key required
+server | setup key required: it is printed in the container log
 never: only a broken or foreign program gets to see it | sha256 must be 64 hex digits
-trouble-server | share links need this server's own TLS port: set BURROW_CONNECT_ADDR, or leave BURROW_CONNECT_LINKS_DOMAIN empty. An HTTP proxy can't pass them on
+trouble-server | share links need this server's own TLS port: set NETSPLINE_CONNECT_ADDR, or leave NETSPLINE_CONNECT_LINKS_DOMAIN empty. An HTTP proxy can't pass them on
 server-app | share not found
 server-app | shared folder not found
 never: only an AI gets to see it, with what to do next | sharing doesn't work right now: the server has no place for the files. The owner sees why in {app}
@@ -1073,21 +1073,21 @@ never: programs tell each other this, people see something else | sign in to …
 trouble-server | sign-in with … has no secret
 trouble-server | sign-in with … isn't fully set up
 never: programs tell each other this, people see something else | signature algorithm … isn't accepted
-burrow-nas | signed in, but couldn't list the shares: …
+server-nas | signed in, but couldn't list the shares: …
 trouble-signin | signing in was canceled
 trouble-drive | something of the drive couldn't be removed
 trouble-files | something with that name is already there
 server-app | sort must be sender or day
-burrow-users | start setup first
+server-users | start setup first
 own-connect-settings | stop the server first
-burrow-nas | that Burrow didn't accept the token; make a new one there
-burrow-nas | that Burrow's certificate doesn't match the fingerprint
+server-nas | that server didn't accept the token; make a new one there
+server-nas | that server's certificate doesn't match the fingerprint
 never: programs tell each other this, people see something else | that address isn't on the internet
 never: programs tell each other this, people see something else | that agent was removed
 never: only an AI gets to see it, with what to do next | that base64 is damaged. Encode the part again
 trouble-drive | that change is gone
-burrow-users | that code didn't match; check the time on your phone and try the next code
-burrow-users | that code is wrong or was already used
+server-users | that code didn't match; check the time on your phone and try the next code
+server-users | that code is wrong or was already used
 join-code | that code isn't complete or has a typo
 join-code | that code was already used, has expired, or belongs to another account
 never: programs tell each other this, people see something else | that connection was removed
@@ -1108,7 +1108,7 @@ share-folder | that folder holds {app}'s own keys, so it can't be shared; choose
 share-folder | that folder is already shared as part of …
 trouble-files | that folder isn't there any more
 trouble-files | that is a folder
-trouble-files | that is more files than Burrow keeps track of; send them as a .zip
+trouble-files | that is more files than this server keeps track of; send them as a .zip
 never: only an AI gets to see it, with what to do next | that is more than the size you gave for this file
 ai-share | that is turned off on this server. Load the page again
 never: only an AI gets to see it, with what to do next | that is …, and one call takes … as base64. Send it in parts, or give `bytes` and upload it with the command
@@ -1122,35 +1122,35 @@ server-signin | that isn't an email address
 trouble-server | that isn't the .p8 key file Apple gives out
 recovery-code | that isn't this account's current recovery code
 server-app | that link name is taken
-burrow-users | that list would lock out the network you're on now; include …
+server-users | that list would lock out the network you're on now; include …
 share-folder | that name can't be used for a shared folder
-burrow-nas | that port isn't valid
+server-nas | that port isn't valid
 trouble-signin | that request can't be used; start again on the new device
 approve-device | that request is gone; start again on the new device
 never: only an AI gets to see it, with what to do next | that size can't be right
 never: only an AI gets to see it, with what to do next | that text has … characters, and one call takes …. Send it in parts: more: true, then …
 transfers | that transfer isn't here any more
-burrow-users | that username is taken
+server-users | that username is taken
 never: only an AI gets to see it, with what to do next | that would be … bytes, and you said this file has …
 never: programs tell each other this, people see something else | the ID token answers a different sign-in
 never: programs tell each other this, people see something else | the ID token has no subject
-burrow-nas | the NAS turned down that user name and password
-burrow-connect | the account of …: …
+server-nas | the NAS turned down that user name and password
+server-connect | the account of …: …
 server-signin | the address mails come from isn't one
-burrow-settings | the bridge didn't answer
-burrow-settings | the bridge is starting; try again in a minute
-burrow-settings | the bridge made no invite
-burrow-settings | the bridge stopped
+server-settings | the bridge didn't answer
+server-settings | the bridge is starting; try again in a minute
+server-settings | the bridge made no invite
+server-settings | the bridge stopped
 trouble-server | the certificate didn't load: …
-burrow-nas | the certificate fingerprint should be 64 hex digits
+server-nas | the certificate fingerprint should be 64 hex digits
 trouble-server | the certificate of … isn't trusted on this computer. Give the server a trusted one, for example from Let's Encrypt
-burrow-nas | the connected NAS isn't answering
-burrow-nas | the connected NAS it was on is gone
+server-nas | the connected NAS isn't answering
+server-nas | the connected NAS it was on is gone
 never: inside the app on a phone, or shown by it in its own words | the connection broke off
 open-files | the connection broke off before the whole file arrived
-burrow-connect | the connection can't be upgraded
+server-connect | the connection can't be upgraded
 server-app | the connection keeps breaking off
-server-app | the connection to the other Burrow broke
+server-app | the connection to the other server broke
 server-app | the connection to … keeps breaking off
 never: only an AI gets to see it, with what to do next | the copy was stopped
 trouble-server | the developer sign-in has no password, so it only runs with a public address on 127.0.0.1
@@ -1182,7 +1182,7 @@ trouble-drive | the file is still being written
 never: programs tell each other this, people see something else | the file is there already
 trouble-drive | the file isn't here any more
 ai-share | the folder for shares, …, has other files in it. Choose an empty one
-ai-share | the folder for shares, …, must be outside the library and the drop folder. Set BURROW_AI_SHARE_DIR to another one
+ai-share | the folder for shares, …, must be outside the library and the drop folder. Set NETSPLINE_AI_SHARE_DIR to another one
 trouble-drive | the folder for the drive can't be made: …
 trouble-drive | the folder for the drive can't be used: …
 trouble-drive | the folder has files that aren't on this computer yet
@@ -1190,7 +1190,7 @@ trouble-drive | the folder isn't empty
 trouble-drive | the folder isn't on this computer yet
 recently-deleted | the folder it was in is gone or out of reach; restore or recreate that first
 transfers | the folder these files go to can't be reached right now
-burrow-connect | the folder with this NAS's keys was lost
+server-connect | the folder with this NAS's keys was lost
 trouble-server | the folder … doesn't exist
 trouble-drive | the home folder can't be found: …
 never: only in the log, when the database is damaged | the linked accounts: …
@@ -1201,11 +1201,11 @@ server-signin | the mail server doesn't offer STARTTLS on this port
 server-signin | the mail server doesn't speak TLS on this port
 server-signin | the mail server said: … …
 server-signin | the mail server's certificate isn't valid for that name
-burrow-devices | the name comes from BURROW_NAME in the container's settings; change it there
+server-devices | the name comes from NETSPLINE_NAME in the container's settings; change it there
 approve-device | the new device didn't answer; check that {app} is open there
 trouble-signin | the new device's answer doesn't match its request, so it wasn't approved
 never: only an AI gets to see it, with what to do next | the note is over the limit of 1,000 characters
-burrow-nas | the other Burrow didn't answer a range request
+server-nas | the other server didn't answer a range request
 server-app | the other device gave an answer that makes no sense
 server-app | the other device no longer has the part that was sent
 never: only an AI gets to see it, with what to do next | the owner allows sharing with connected agents only
@@ -1250,12 +1250,12 @@ trouble-signin | there is nothing to answer right now
 trouble-signin | there is nothing to check right now
 never: only an AI gets to see it, with what to do next | there is nothing with that ID for you. It may have ended. … shows what you have
 trouble-files | there isn't enough free space on this computer
-burrow-connect | this Burrow is on an account at … already. Remove it there on another device first
-burrow-connect | this Burrow is told to join another server's account. Remove BURROW_JOIN to use its own
+server-connect | this server is on an account at … already. Remove it there on another device first
+server-connect | this server is told to join another server's account. Remove NETSPLINE_JOIN to use its own
 never: only the program itself can cause it | this Connect server doesn't run inside another program
 trouble-drive | this Mac can't mount network folders, which the drive needs
-burrow-connect | this NAS is still setting up your account; try again in a minute
-burrow-users | this account is turned off
+server-connect | this NAS is still setting up your account; try again in a minute
+server-users | this account is turned off
 never: programs tell each other this, people see something else | this address only opens lines
 never: programs tell each other this, people see something else | this address only opens lines, over HTTP/1.1
 ai-hub | this agent is turned off, or waits until it is allowed in …. Tell the person
@@ -1266,7 +1266,7 @@ transfers | this code has taken as much as it may
 never: programs tell each other this, people see something else | this code is wrong, used or too old
 transfers | this code was turned off
 trouble-server | this copy of the app has no server of its own
-trouble-server | this copy of the app has no server yet. Choose Use my own server, or set BURROW_CONNECT_URL for a container
+trouble-server | this copy of the app has no server yet. Choose Use my own server, or set NETSPLINE_CONNECT_URL for a container
 trouble-signin | this device approved it already
 ai-share | this device has no drop-off
 trouble-signin | this device is already on an account
@@ -1285,7 +1285,7 @@ trouble-files | this folder is a separate mount; it can't be moved or deleted fr
 trouble-drive | this folder is mounted read-only
 trouble-drive | this folder is read-only
 never: the page sends them one at a time then | this folder takes files one at a time
-burrow-devices | this has to be done on a page of this server
+server-devices | this has to be done on a page of this server
 trouble-drive | this is a file, not a folder
 trouble-drive | this is a folder, not a file
 ai-tools | this key can't read a device called …; list_devices shows the ones it can
@@ -1300,7 +1300,7 @@ ai-share | this program's registration isn't from this server. Remove the connec
 never: programs tell each other this, people see something else | this refresh token is wrong or too old. Sign in again
 ai-share | this request is over. Start again in the program that asked
 transfers | this server doesn't keep files with that name
-own-logins#if-something-goes-wrong | this server doesn't take passwords. BURROW_CONNECT_PASSWORDS=1 turns them on
+own-logins#if-something-goes-wrong | this server doesn't take passwords. NETSPLINE_CONNECT_PASSWORDS=1 turns them on
 tailscale | this server has another name
 ai-share | this share has ended
 never: only an AI gets to see it, with what to do next | this share has ended, or the file is gone
@@ -1309,28 +1309,28 @@ drive | this system has no FUSE, which the drive needs
 ai-tools | this token is for MCP only (Settings > MCP and API tokens)
 transfers | this transfer was stopped
 trouble-drive | this user isn't allowed to use FUSE, which the drive needs
-burrow-users | this username is turned off
+server-users | this username is turned off
 approve-device | those digits don't match either, so the request was turned down; start again on the new device
 approve-device | those digits don't match the ones on the new device
-burrow-nas | those two folders are on different mounts; move it from the NAS instead
-burrow | tls certificate: …
+server-nas | those two folders are on different mounts; move it from the NAS instead
+server | tls certificate: …
 never: inside the program | too late
 never: inside the program | too many
 trouble-files | too many at once (1000 at most)
-burrow-users | too many attempts; wait 15 minutes
-burrow-users | too many attempts; wait a few minutes
-burrow-users | too many codes tried; wait 15 minutes
+server-users | too many attempts; wait 15 minutes
+server-users | too many attempts; wait a few minutes
+server-users | too many codes tried; wait 15 minutes
 server-app | too many copies are under way; let some finish first
 link-people | too many emails wait to be sent
 trouble-files | too many files with that name
-burrow-users | too many folder grants (200 max)
+server-users | too many folder grants (200 max)
 never: only said for a pairing code, which no page shows any more | too many pairing codes open; close one or wait ten minutes
 transfers | too many tries; wait 15 minutes
 server-app | too many unfinished uploads on this link; try again later
 trouble-files | too many unfinished uploads; finish or cancel some first
 never: only a broken or foreign program gets to see it | too much for one request: 1 MB at most
 never: only an AI gets to see it, with what to do next | two files are called …. Give them different names
-burrow-users | two-factor sign-in is already on
+server-users | two-factor sign-in is already on
 trouble-server | type only the server's name, like connect.example.com
 server-app | type the helper as a name and a port, like stun.example.com:3478
 trouble-server | unknown option …
@@ -1339,22 +1339,22 @@ server-app | upload folder unavailable
 trouble-files | upload interrupted
 trouble-files | upload state is damaged; start again
 trouble-files | use zip for folders
-burrow-users | user not found
-burrow-users | username: 1-64 characters, no spaces, slashes, colons or @
+server-users | user not found
+server-users | username: 1-64 characters, no spaces, slashes, colons or @
 trouble-reach | what answered isn't that device, so nothing was sent
 never: only an AI gets to see it, with what to do next | what arrived doesn't match the SHA-256 you gave. The file starts over at 0
-burrow-connect | what was saved can't be read any more. Enter it again
+server-connect | what was saved can't be read any more. Enter it again
 never: only an AI gets to see it, with what to do next | with this part the file has … of its … bytes. Send all of the rest, or more: true with a part of it
 server-signin | without encryption only a mail server on your own network can be used
 trouble-server | write the public address in lower case
 never: only a broken or foreign program gets to see it | wrong arguments
 transfers | wrong code
-burrow-users | wrong username or password
+server-users | wrong username or password
 ai-tools | you aren't allowed to use …. The person can allow it in …. Tell them, and don't look for another way
 ai-tools | you can only read on …
 ai-tools | you can't change that folder on …. list_devices shows the ones you can
 trouble-files | you can't change this folder
-burrow-users | you can't delete yourself
+server-users | you can't delete yourself
 link-people | you emailed too many links today; make it without emailing it
 ai-tools | you have no drop-off here. The person can allow it in …. Tell them, and don't look for another way
 ai-share | you have … agents, which is the limit. Remove one first
@@ -1377,14 +1377,14 @@ trouble-server | … already exists
 trouble-server | … also needs …
 trouble-server | … answered … … to the code
 ai-share | … asked to be answered at an address that isn't its own, so this was stopped
-burrow-connect | … can sign in already. If they lost their way in, set a new password.
+server-connect | … can sign in already. If they lost their way in, set a new password.
 transfers | … can't be opened
 never: only an AI gets to see it, with what to do next | … couldn't be copied, so nothing was shared: …
-burrow-connect | … doesn't accept that client ID with that secret.
+server-connect | … doesn't accept that client ID with that secret.
 ai-tools | … doesn't let AIs change files. The person can allow it on that device, on its page about AIs
 ai-tools | … has an older version that doesn't let AIs change files. The person can update it
 never: only an AI gets to see it, with what to do next | … has no input called …
-burrow-connect | … has no other way to sign in than …. Set a password for them first.
+server-connect | … has no other way to sign in than …. Set a password for them first.
 never: only an AI gets to see it, with what to do next | … has nobody in it but you
 never: only an AI gets to see it, with what to do next | … has to be a whole number
 never: only an AI gets to see it, with what to do next | … has to be a whole number, 0 or more
@@ -1394,7 +1394,7 @@ ai-tools | … isn't a folder you can see
 link-people | … isn't an email address
 server-app | … isn't on your account any more
 never: only the program itself can cause it | … isn't the server in this process
-burrow-connect | … only works at …. Open that address first.
+server-connect | … only works at …. Open that address first.
 server-app | … was away for too long
 never: only an AI gets to see it, with what to do next | … was changed while it was being copied, so nothing was shared. Try again
 never: only an AI gets to see it, with what to do next | …. IDs in the drop-off begin with sh-…
@@ -1406,69 +1406,69 @@ trouble-signin | …: this device's clock is off
 trouble-drive | …: … … still in …
 
 == env: environment variables
-burrow-settings | BURROW_ACME_URL
-burrow-settings | BURROW_ADDR
-ai-share | BURROW_AI_SHARE_DIR
-own-connect-settings | BURROW_CONNECT_ACME_DIRECTORY
-own-connect-settings | BURROW_CONNECT_ACME_EMAIL
-own-connect-settings | BURROW_CONNECT_ADDR
-own-connect-settings | BURROW_CONNECT_APPLE_KEY_FILE
-own-connect-settings | BURROW_CONNECT_APPLE_KEY_ID
-own-connect-settings | BURROW_CONNECT_APPLE_SERVICES_ID
-own-connect-settings | BURROW_CONNECT_APPLE_TEAM_ID
-own-connect-settings | BURROW_CONNECT_CONTACT
-own-connect-settings | BURROW_CONNECT_DATA
-own-connect-settings | BURROW_CONNECT_DEV
-own-connect-settings | BURROW_CONNECT_DOWNLOADS_FILE
-own-connect-settings | BURROW_CONNECT_GOOGLE_CLIENT_ID
-own-connect-settings | BURROW_CONNECT_GOOGLE_CLIENT_SECRET
-own-connect-settings | BURROW_CONNECT_HEALTH_ADDR
-own-connect-settings | BURROW_CONNECT_HTTP_ADDR
-own-connect-settings | BURROW_CONNECT_IMAGE
-own-connect-settings | BURROW_CONNECT_LEGAL_DATE
-own-connect-settings | BURROW_CONNECT_LINKS_DOMAIN
-own-connect-settings | BURROW_CONNECT_NAME
-own-connect-settings | BURROW_CONNECT_OPERATOR
-own-connect-settings#signing-in | BURROW_CONNECT_PASSWORDS
-own-connect-settings | BURROW_CONNECT_PRICE_MONTHLY_TEXT
-own-connect-settings | BURROW_CONNECT_PRICE_YEARLY_TEXT
-own-connect-settings | BURROW_CONNECT_PROGRAMS
-own-connect-settings | BURROW_CONNECT_RELAYS
-own-connect-settings | BURROW_CONNECT_RELAY_GB
-own-connect-settings | BURROW_CONNECT_RELAY_SLOW_MBIT
-own-connect-settings | BURROW_CONNECT_SOURCE_URL
-own-connect-settings | BURROW_CONNECT_STRIPE_KEY
-own-connect-settings | BURROW_CONNECT_STRIPE_PRICE_MONTHLY
-own-connect-settings | BURROW_CONNECT_STRIPE_PRICE_YEARLY
-own-connect-settings | BURROW_CONNECT_STRIPE_TAX
-own-connect-settings | BURROW_CONNECT_STRIPE_WEBHOOK_SECRET
-own-connect-settings | BURROW_CONNECT_STUN
-own-connect-settings | BURROW_CONNECT_STUN_ADDR
-own-connect-settings | BURROW_CONNECT_TLS_CERT
-own-connect-settings | BURROW_CONNECT_TLS_KEY
-own-connect-settings | BURROW_CONNECT_TRUSTED_PROXIES
-own-connect-settings | BURROW_CONNECT_URL
-burrow-settings | BURROW_DATA
-burrow-settings | BURROW_DRIVE_TRACE
-burrow-settings | BURROW_DROP
-burrow-settings | BURROW_JOIN
-burrow-settings | BURROW_LAN_URL
-burrow-settings | BURROW_NAME
-burrow-settings | BURROW_PUBLIC_ADDR
-burrow-settings | BURROW_SCAN_HOURS
-burrow-settings | BURROW_SEND_PROGRAMS
-burrow-connect | BURROW_SERVE_CONNECT
-burrow-settings | BURROW_STATE
-tailscale | BURROW_TAILSCALE_KEY
-burrow-settings | BURROW_TETHER_BIN
-burrow-settings | BURROW_TETHER_LOCAL
-burrow-settings | BURROW_TETHER_LOG
-burrow-settings | BURROW_TETHER_PORT
-burrow-settings | BURROW_TLS_CERT
-burrow-settings | BURROW_TLS_KEY
-burrow-settings | BURROW_TLS_PQ_ONLY
-burrow-settings | BURROW_TRUSTED_PROXIES
-burrow-settings | BURROW_WATCH
+server-settings | NETSPLINE_ACME_URL
+server-settings | NETSPLINE_ADDR
+ai-share | NETSPLINE_AI_SHARE_DIR
+own-connect-settings | NETSPLINE_CONNECT_ACME_DIRECTORY
+own-connect-settings | NETSPLINE_CONNECT_ACME_EMAIL
+own-connect-settings | NETSPLINE_CONNECT_ADDR
+own-connect-settings | NETSPLINE_CONNECT_APPLE_KEY_FILE
+own-connect-settings | NETSPLINE_CONNECT_APPLE_KEY_ID
+own-connect-settings | NETSPLINE_CONNECT_APPLE_SERVICES_ID
+own-connect-settings | NETSPLINE_CONNECT_APPLE_TEAM_ID
+own-connect-settings | NETSPLINE_CONNECT_CONTACT
+own-connect-settings | NETSPLINE_CONNECT_DATA
+own-connect-settings | NETSPLINE_CONNECT_DEV
+own-connect-settings | NETSPLINE_CONNECT_DOWNLOADS_FILE
+own-connect-settings | NETSPLINE_CONNECT_GOOGLE_CLIENT_ID
+own-connect-settings | NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET
+own-connect-settings | NETSPLINE_CONNECT_HEALTH_ADDR
+own-connect-settings | NETSPLINE_CONNECT_HTTP_ADDR
+own-connect-settings | NETSPLINE_CONNECT_IMAGE
+own-connect-settings | NETSPLINE_CONNECT_LEGAL_DATE
+own-connect-settings | NETSPLINE_CONNECT_LINKS_DOMAIN
+own-connect-settings | NETSPLINE_CONNECT_NAME
+own-connect-settings | NETSPLINE_CONNECT_OPERATOR
+own-connect-settings#signing-in | NETSPLINE_CONNECT_PASSWORDS
+own-connect-settings | NETSPLINE_CONNECT_PRICE_MONTHLY_TEXT
+own-connect-settings | NETSPLINE_CONNECT_PRICE_YEARLY_TEXT
+own-connect-settings | NETSPLINE_CONNECT_PROGRAMS
+own-connect-settings | NETSPLINE_CONNECT_RELAYS
+own-connect-settings | NETSPLINE_CONNECT_RELAY_GB
+own-connect-settings | NETSPLINE_CONNECT_RELAY_SLOW_MBIT
+own-connect-settings | NETSPLINE_CONNECT_SOURCE_URL
+own-connect-settings | NETSPLINE_CONNECT_STRIPE_KEY
+own-connect-settings | NETSPLINE_CONNECT_STRIPE_PRICE_MONTHLY
+own-connect-settings | NETSPLINE_CONNECT_STRIPE_PRICE_YEARLY
+own-connect-settings | NETSPLINE_CONNECT_STRIPE_TAX
+own-connect-settings | NETSPLINE_CONNECT_STRIPE_WEBHOOK_SECRET
+own-connect-settings | NETSPLINE_CONNECT_STUN
+own-connect-settings | NETSPLINE_CONNECT_STUN_ADDR
+own-connect-settings | NETSPLINE_CONNECT_TLS_CERT
+own-connect-settings | NETSPLINE_CONNECT_TLS_KEY
+own-connect-settings | NETSPLINE_CONNECT_TRUSTED_PROXIES
+own-connect-settings | NETSPLINE_CONNECT_URL
+server-settings | NETSPLINE_DATA
+server-settings | NETSPLINE_DRIVE_TRACE
+server-settings | NETSPLINE_DROP
+server-settings | NETSPLINE_JOIN
+server-settings | NETSPLINE_LAN_URL
+server-settings | NETSPLINE_NAME
+server-settings | NETSPLINE_PUBLIC_ADDR
+server-settings | NETSPLINE_SCAN_HOURS
+server-settings | NETSPLINE_SEND_PROGRAMS
+server-connect | NETSPLINE_SERVE_CONNECT
+server-settings | NETSPLINE_STATE
+tailscale | NETSPLINE_TAILSCALE_KEY
+server-settings | NETSPLINE_TETHER_BIN
+server-settings | NETSPLINE_TETHER_LOCAL
+server-settings | NETSPLINE_TETHER_LOG
+server-settings | NETSPLINE_TETHER_PORT
+server-settings | NETSPLINE_TLS_CERT
+server-settings | NETSPLINE_TLS_KEY
+server-settings | NETSPLINE_TLS_PQ_ONLY
+server-settings | NETSPLINE_TRUSTED_PROXIES
+server-settings | NETSPLINE_WATCH
 
 == page: pages of the Connect server
 own-connect | /
@@ -1507,14 +1507,14 @@ never: programs talk to it, not people | DELETE /api/device/me
 never: programs talk to it, not people | DELETE /api/devices/pair/{id}
 never: programs talk to it, not people | DELETE /api/devices/{id}
 api | DELETE /api/favorites
-burrow-nas | DELETE /api/remotes/{id}
+server-nas | DELETE /api/remotes/{id}
 api | DELETE /api/shares/{id}
 api | DELETE /api/shares/{id}/items
 server-app | DELETE /api/shares/{id}/uploads
 api | DELETE /api/tokens/{id}
 api | DELETE /api/trash/{id}
 api | DELETE /api/uploads/{id}
-burrow-users | DELETE /api/users/{id}
+server-users | DELETE /api/users/{id}
 ai-access | GET /api/app/ai-change
 api | GET /api/app/autostart
 api | GET /api/app/browse
@@ -1539,11 +1539,11 @@ never: only the server asks this of a device | GET /api/link/{what}
 api | GET /api/ls
 api | GET /api/raw
 api | GET /api/receives
-burrow-nas | GET /api/remotes
-burrow-settings | GET /api/roots/available
+server-nas | GET /api/remotes
+server-settings | GET /api/roots/available
 api | GET /api/search
 api | GET /api/send/{action}
-burrow-settings | GET /api/settings
+server-settings | GET /api/settings
 api | GET /api/shares
 api | GET /api/shares/people
 api | GET /api/shares/{id}/events
@@ -1554,31 +1554,31 @@ api | GET /api/shares/{id}/sends
 server-app | GET /api/shares/{id}/upload-state
 server-app | GET /api/state
 server-app | GET /api/stats
-burrow-settings | GET /api/status
+server-settings | GET /api/status
 api | GET /api/sync/changed
 api | GET /api/sync/hash
 api | GET /api/sync/list
-burrow-settings | GET /api/tether
+server-settings | GET /api/tether
 api | GET /api/thumb
 api | GET /api/tokens
 api | GET /api/tokens/tools
 api | GET /api/tokens/{id}/activity
 api | GET /api/trash
 api | GET /api/uploads/{id}
-burrow-users | GET /api/users
+server-users | GET /api/users
 api | GET /api/zip
 never: programs talk to it, not people | GET /healthz
 never: programs talk to it, not people | GET /open
 api | PATCH /api/app/device
 never: programs talk to it, not people | PATCH /api/device/me
 never: programs talk to it, not people | PATCH /api/devices/{id}
-burrow-nas | PATCH /api/remotes/{id}
+server-nas | PATCH /api/remotes/{id}
 api | PATCH /api/shares/{id}
 api | PATCH /api/tokens/{id}
-burrow-users | PATCH /api/users/{id}
-burrow-users | POST /api/2fa/disable
-burrow-users | POST /api/2fa/enable
-burrow-users | POST /api/2fa/start
+server-users | PATCH /api/users/{id}
+server-users | POST /api/2fa/disable
+server-users | POST /api/2fa/enable
+server-users | POST /api/2fa/start
 api | POST /api/app/approval
 api | POST /api/app/autostart
 api | POST /api/app/check
@@ -1616,15 +1616,15 @@ api | POST /api/favorites
 api | POST /api/fs/delete
 api | POST /api/fs/mkdir
 api | POST /api/fs/move
-burrow-users | POST /api/login
-burrow-users | POST /api/logout
-burrow-users | POST /api/password
+server-users | POST /api/login
+server-users | POST /api/logout
+server-users | POST /api/password
 api | POST /api/receives/{id}/transfers/{t}
-burrow-nas | POST /api/remotes
-burrow-nas | POST /api/remotes/shares
-burrow-settings | POST /api/rescan
+server-nas | POST /api/remotes
+server-nas | POST /api/remotes/shares
+server-settings | POST /api/rescan
 api | POST /api/send/{action}
-burrow-settings | POST /api/setup
+server-settings | POST /api/setup
 api | POST /api/shares
 never: only the phone app asks this | POST /api/shares/{id}/have
 api | POST /api/shares/{id}/items
@@ -1635,12 +1635,12 @@ api | POST /api/tokens
 api | POST /api/trash/{id}/restore
 api | POST /api/uploads
 api | POST /api/uploads/{id}/finish
-burrow-users | POST /api/users
+server-users | POST /api/users
 never: programs talk to it, not people | POST /ticket
 ai-access | PUT /api/app/ai-change
 api | PUT /api/app/server
 api | PUT /api/send/{action}
-burrow-settings | PUT /api/settings
+server-settings | PUT /api/settings
 api | PUT /api/shares/{id}/send/{action}
 api | PUT /api/uploads
 api | PUT /api/uploads/{id}

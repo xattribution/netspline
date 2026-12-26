@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 func built(t *testing.T) *wiki {
@@ -194,7 +194,7 @@ func TestServed(t *testing.T) {
 		if m := inline.FindString(b); m != "" {
 			t.Errorf("%s: the security policy blocks %q", at, m)
 		}
-		if strings.Contains(b, product.Name) || strings.Contains(b, "{app}") {
+		if strings.Contains(strings.ReplaceAll(b, "X-Netspline:", ""), product.Name) || strings.Contains(b, "{app}") {
 			t.Errorf("%s doesn't use the name of the place it is served from", at)
 		}
 		for _, m := range ref.FindAllStringSubmatch(b, -1) {

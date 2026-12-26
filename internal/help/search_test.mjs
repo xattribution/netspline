@@ -31,13 +31,13 @@ first('forgot password', 'start-computer#if-you-forgot-your-password');
 first('sign in with google', 'start-computer');
 for (const [q, want] of Object.entries({
   username: 'password', 'make a login': 'password', 'i got an invite link': 'password', 'wrong password': 'password', 'change my password': 'password#change-your-password',
-  'setup key': 'own-logins#the-first-login', 'first login': 'own-logins#the-first-login', 'invite someone': 'own-logins#invite-someone', 'reset password for someone': 'own-logins#set-a-new-password-for-someone', 'burrow-connect invite': 'own-logins', BURROW_CONNECT_PASSWORDS: 'own-logins', 'stop using google': 'password',
+  'setup key': 'own-logins#the-first-login', 'first login': 'own-logins#the-first-login', 'invite someone': 'own-logins#invite-someone', 'reset password for someone': 'own-logins#set-a-new-password-for-someone', 'netspline-connect invite': 'own-logins', NETSPLINE_CONNECT_PASSWORDS: 'own-logins', 'stop using google': 'password',
   'That username or password isn\u2019t right.': 'password', 'That key isn\u2019t right, was already used or has expired.': 'password', 'windows protected your pc': 'start-computer', notarized: 'start-computer',
 })) first(q, want);
 for (const [q, want] of Object.entries({
-  'install via yaml': 'burrow', 'setup key is in the container log': 'burrow', BURROW_SERVE_CONNECT: 'burrow-connect', 'websockets support': 'burrow-connect', 'web ui': 'server-app', 'approve in browser': 'burrow-devices', 'file drop link': 'server-app#take-files-from-someone',
-  'folder access': 'burrow-users#folder-access', 'authenticator app': 'burrow-users', 'locked out of my account': 'burrow-users', 'find shares': 'burrow-nas', BURROW_TRUSTED_PROXIES: 'burrow-settings', 'home address': 'burrow-settings', 'hidden names': 'burrow-settings',
-  'This username is turned off on the NAS.': 'burrow-users', 'it needs the public port, which BURROW_PUBLIC_ADDR turns off': 'burrow-connect',
+  'install via yaml': 'server', 'setup key is in the container log': 'server', NETSPLINE_SERVE_CONNECT: 'server-connect', 'websockets support': 'server-connect', 'web ui': 'server-app', 'approve in browser': 'server-devices', 'file drop link': 'server-app#take-files-from-someone',
+  'folder access': 'server-users#folder-access', 'authenticator app': 'server-users', 'locked out of my account': 'server-users', 'find shares': 'server-nas', NETSPLINE_TRUSTED_PROXIES: 'server-settings', 'home address': 'server-settings', 'hidden names': 'server-settings',
+  'This username is turned off on the NAS.': 'server-users', 'it needs the public port, which NETSPLINE_PUBLIC_ADDR turns off': 'server-connect',
 })) first(q, want);
 first('netwrok drive', 'drive');
 first('recvery code', 'recovery-code');
@@ -48,7 +48,7 @@ for (const [q, want] of Object.entries({
   NAS: 'add-nas', synology: 'add-nas', 'docker compose': 'add-nas', 'home screen': 'app-map', 'restore a file': 'recently-deleted', undelete: 'recently-deleted', trash: 'recently-deleted',
   'lost my phone': 'lost-devices', stolen: 'lost-devices', 'log out': 'sign-out', 'delete account': 'account-page', price: 'plan', 'data limit': 'plan', 'dark mode': 'settings', autostart: 'settings',
   'photo backup': 'phone-app#back-up-this-phone', 'camera upload': 'phone-app', 'sd card': 'phone-app', 'share sheet': 'phone-share', 'update app': 'questions', 'android': 'start-android',
-  'own server': 'own-connect', nginx: 'own-connect', stripe: 'own-connect-settings', BURROW_CONNECT_RELAY_GB: 'own-connect-settings', 'is it safe': 'how-it-works', 'end to end': 'security', 'post quantum': 'security',
+  'own server': 'own-connect', nginx: 'own-connect', stripe: 'own-connect-settings', NETSPLINE_CONNECT_RELAY_GB: 'own-connect-settings', 'is it safe': 'how-it-works', 'end to end': 'security', 'post quantum': 'security',
   offline: 'trouble-reach', slow: 'trouble-reach', 'link not working': 'trouble-links', 'rename': 'remove-device', 'move file': 'change-files', 'create folder': 'change-files', upload: 'upload', 'drag and drop': 'upload',
   'find file': 'search', 'preview': 'open-files', 'play video': 'open-files', 'who downloaded': 'manage-links', hotkeys: 'shortcuts', 'read_text_file': 'ai-tools', 'llms.txt': 'ai-agents', glossary: 'glossary', 'rest api': 'api',
   'pending changes': 'drive-changes', 'join code': 'join-code', 'remove device': 'remove-device', 'received a link': 'open-link', 'same network': 'devices', 'cancel subscription': 'plan',

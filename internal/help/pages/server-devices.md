@@ -3,10 +3,10 @@ title: Add devices in the browser
 about: On your own NAS you let a new computer or phone in from any browser. Sign in on it and choose Add this device, or use a code. Also how to remove a device.
 for: server, computer, android
 words: add device, approve in browser, approve in a browser, six digits, join code, qr code, wants to join, let it in, new phone, new laptop, remove device, lost phone, stolen laptop, revoke, password again, enter your password, downloads, get the app, rename nas
-related: server-app, burrow-connect, approve-device, join-code, remove-device, start-android
+related: server-app, server-connect, approve-device, join-code, remove-device, start-android
 ---
 
-This is for a {server} that is [the server for your devices](burrow-connect). There are two ways to add one. For both, the new device needs {app} first.
+This is for a server that is [the server for your devices](server-connect). There are two ways to add one. For both, the new device needs {app} first.
 
 ## Sign in on the new device
 
@@ -107,7 +107,7 @@ What could lock someone out, such as changing people or how you sign in, asks fo
 | This NAS runs the account, so it stays on it. | The NAS can't be taken off |
 | Your account runs on it. | {app} on the phone says this about the NAS. You can't remove it there either |
 | Only an admin can rename this NAS. | Ask one |
-| the name comes from BURROW_NAME in the container's settings; change it there | As it says |
+| the name comes from NETSPLINE_NAME in the container's settings; change it there | As it says |
 | this has to be done on a page of this server | Something else than the server's own page tried it. Do it on that page, opened at the address in your browser's bar |
 | Too many attempts. Wait 15 minutes. | There were too many wrong passwords |
-| No downloads show under **Add device** | The person who runs the server can list them with [BURROW_CONNECT_DOWNLOADS_FILE](own-connect-settings) |
+| No downloads show under **Add device** | The person who runs the server can list them with [NETSPLINE_CONNECT_DOWNLOADS_FILE](own-connect-settings) |

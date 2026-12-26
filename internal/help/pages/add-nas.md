@@ -6,7 +6,7 @@ words: nas, synology, truenas, qnap, unraid, docker, docker compose, container, 
 related: join-code, devices, trouble-reach
 ---
 
-It becomes one more device on the account you have. If it should be your own server too, with a file manager in the browser, set up [{server}](burrow-connect) instead.
+It becomes one more device on the account you have. If it should be your own server too, with a file manager in the browser, [set it up as one](server-connect) instead.
 
 You need a NAS or server that runs Docker on a 64-bit Intel, AMD or ARM processor, and a computer with {app}. Nothing has to be opened on your router.
 
@@ -42,15 +42,15 @@ You need a NAS or server that runs Docker on a 64-bit Intel, AMD or ARM processo
 
 Within a minute the NAS shows up under **Devices**, with the folders you listed.
 
-> **Do this within an hour.** The file holds a [join code](join-code) that works once and for an hour. After the NAS has joined, delete the line `BURROW_JOIN`: it isn't needed again.
+> **Do this within an hour.** The file holds a [join code](join-code) that works once and for an hour. After the NAS has joined, delete the line `NETSPLINE_JOIN`: it isn't needed again.
 
 ## Make it faster at home
 
 Add two lines under `environment:`, with the NAS's own address, then run `docker compose up -d` again:
 
 ```
-BURROW_NAME: Attic NAS
-BURROW_LAN_URL: https://192.168.1.20:47823
+NETSPLINE_NAME: Attic NAS
+NETSPLINE_LAN_URL: https://192.168.1.20:47823
 ```
 
 The first is the name your devices show. With the second they connect straight to it at home. Without it, a container only knows its inner address, so they may take the longer way through {connect}.
@@ -63,7 +63,7 @@ In the folder with `compose.yaml`, run `docker compose pull && docker compose up
 
 ## What happens behind it
 
-The container runs {server}, the open-source program {app} is built on. It joins your account with the code, keeps its key in `state`, and holds a connection to {connect} open, so your devices find it from anywhere.
+The container runs the same program as your computers. It joins your account with the code, keeps its key in `state`, and holds a connection to {connect} open, so your devices find it from anywhere.
 
 Everything mounted under `/data` when it first joins is shared with all your devices. So mount what you want to share and nothing else.
 
@@ -76,12 +76,12 @@ Everything mounted under `/data` when it first joins is shared with all your dev
 
 ## If something goes wrong
 
-Look at `docker logs burrow` first. It names the problem.
+Look at `docker logs netspline` first. It names the problem.
 
 | What you see | What to do |
 |---|---|
-| The NAS doesn't show up | The code may be too old. Make a new setup file, replace the line `BURROW_JOIN`, and run `docker compose up -d --force-recreate` |
+| The NAS doesn't show up | The code may be too old. Make a new setup file, replace the line `NETSPLINE_JOIN`, and run `docker compose up -d --force-recreate` |
 | Permission denied on `/state` | The folder `state` has to belong to the user in `user:` |
 | Folders are there, but empty or not readable | That user may not read them. Change `user:`, not the files |
 | Port 47823 is in use | Another copy may be running. `docker ps -a` lists them |
-| It's there at home and slow | Set `BURROW_LAN_URL` as above |
+| It's there at home and slow | Set `NETSPLINE_LAN_URL` as above |

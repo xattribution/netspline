@@ -2,11 +2,11 @@
 title: People and two-factor sign-in
 about: Give everyone a username of their own on your server, decide which folders they may open, set a new password for someone, and turn on two-factor sign-in.
 for: server
-words: add user, family, wife, kids, new user, permissions, folder access, grant, no access, read only user, admin, role, turn off account, disable user, delete user, burrow password, locked out, change password, two factor, totp, authenticator app, recovery codes, sign out everywhere, burrow reset-password, someone has my password
-related: server-app, server-signin, burrow-devices, burrow-settings, password
+words: add user, family, wife, kids, new user, permissions, folder access, grant, no access, read only user, admin, role, turn off account, disable user, delete user, server password, locked out, change password, two factor, totp, authenticator app, recovery codes, sign out everywhere, netspline reset-password, someone has my password
+related: server-app, server-signin, server-devices, server-settings, password
 ---
 
-Each person signs in with a username. They have their own links, favorites, keys for AIs and, if this is [the server for your devices](burrow-connect), their own computers. Nobody sees another person's devices, not even an admin.
+Each person signs in with a username. They have their own links, favorites, keys for AIs and, if this is [the server for your devices](server-connect), their own computers. Nobody sees another person's devices, not even an admin.
 
 ## Add someone
 
@@ -33,7 +33,7 @@ Each line counts for the folder and everything in it. If two fit, the more exact
 
 ## Change your own password
 
-Under **Settings**, **Signing in**, next to **Password**, choose **Change**. Type the current one and the new one. Other browsers are signed out. Your computers and phones stay signed in: remove one you don't trust under [Devices](burrow-devices#remove-a-device).
+Under **Settings**, **Signing in**, next to **Password**, choose **Change**. Type the current one and the new one. Other browsers are signed out. Your computers and phones stay signed in: remove one you don't trust under [Devices](server-devices#remove-a-device).
 
 ## When a password is lost or stolen
 
@@ -43,17 +43,17 @@ An admin can do this for anyone else:
 2. Next to **Password**, choose **Set a new one**.
 3. Type it and choose **Set password**.
 
-**This signs the person out everywhere.** Browsers, keys, paired phones and open codes end, and their computers and phones are taken off the account. So it's also what to do if someone else got the password or a device. They sign in again on each device and [approve it](burrow-devices). No files are touched.
+**This signs the person out everywhere.** Browsers, keys, paired phones and open codes end, and their computers and phones are taken off the account. So it's also what to do if someone else got the password or a device. They sign in again on each device and [approve it](server-devices). No files are touched.
 
 **Forgot your own?** If the sign-in page has **Forgot password?**, [it mails you a link](server-signin#recovery-email).
 
 **Nobody can sign in any more?** Run this on the NAS:
 
 ```
-docker exec burrow burrow reset-password mara
+docker exec netspline netspline reset-password mara
 ```
 
-On TrueNAS use `sudo docker exec $(sudo docker ps -qf name=burrow)` in front. It prints a new password for that username and does the same as above. It also turns off two-factor sign-in, and turns passwords on again if [they were off](server-signin#without-a-password). If no admin is left, add `--admin` at the end.
+On TrueNAS use `sudo docker exec $(sudo docker ps -qf name=netspline)` in front. It prints a new password for that username and does the same as above. It also turns off two-factor sign-in, and turns passwords on again if [they were off](server-signin#without-a-password). If no admin is left, add `--admin` at the end.
 
 ## Two-factor sign-in
 
@@ -115,5 +115,5 @@ A new password for someone puts a mark in the database. Until their devices are 
 | not a library folder: … | Check the spelling, and that the folder is on under **Settings**, **Folders** |
 | admins only | Ask an admin |
 | only an admin can do this | The same |
-| not an IP address or range: … | For [Allowed networks](burrow-settings#who-may-open-the-app). Write `192.168.1.0/24` or one address |
+| not an IP address or range: … | For [Allowed networks](server-settings#who-may-open-the-app). Write `192.168.1.0/24` or one address |
 | that list would lock out the network you're on now; include … | Add the address it names |

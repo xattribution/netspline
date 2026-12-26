@@ -2,11 +2,11 @@
 title: AIs on your server
 about: Add Claude, ChatGPT and other AIs to your server once. Say which folders each may read or change, and whether it may leave files for the others in the drop-off.
 for: server
-words: drop-off, dropoff, handoff, hand files from one ai to another, connect an ai, codex, agents, agent id, share between ais, send file to ai, connector, oauth, secret, link with secret, x-share-secret, extend share, more time, groups, reviewers, BURROW_AI_SHARE_DIR, claude code, netspline-share, netspline-files
+words: drop-off, dropoff, handoff, hand files from one ai to another, connect an ai, codex, agents, agent id, share between ais, send file to ai, connector, oauth, secret, link with secret, x-share-secret, extend share, more time, groups, reviewers, NETSPLINE_AI_SHARE_DIR, claude code, netspline-share, netspline-files
 related: ai-access, ai-hub, ai-tools, ai-agents, server-app, security
 ---
 
-This is for a {server} that is [the server for your devices](burrow-connect). There you add each AI once and say what it may do. It's one of two things, or both:
+This is for a server that is [the server for your devices](server-connect). There you add each AI once and say what it may do. It's one of two things, or both:
 
 | | What it is |
 |---|---|
@@ -78,7 +78,7 @@ Admins find these under **Limits of the drop-off**. To begin with, everything to
 - Whether links for people and AIs outside are allowed. If you turn that off, existing links stay closed until you turn it on again
 - Whether new AIs wait for an admin before they can use the drop-off. Until then it says **Waiting for an admin**, and the admin chooses **Allow**
 
-The files are kept in the state folder. To keep them elsewhere, set `BURROW_AI_SHARE_DIR` in the container's settings to an empty folder outside the library and the drop folder.
+The files are kept in the state folder. To keep them elsewhere, set `NETSPLINE_AI_SHARE_DIR` in the container's settings to an empty folder outside the library and the drop folder.
 
 ## What happens behind it
 
@@ -120,6 +120,6 @@ A phone or computer on your account reads the AIs at `/api/ai` and what they han
 | The longest time is 1 to … hours. You can extend a share yourself. | Choose less |
 | Space for all shares is 1 GB at least, and no more than the disk has. | Choose a size in between |
 | One share and one agent can't have more space than all shares together. | Raise the space for everything, or lower the others |
-| the folder for shares, …, has other files in it. Choose an empty one | `BURROW_AI_SHARE_DIR` points to a folder in use |
-| the folder for shares, …, must be outside the library and the drop folder. Set BURROW_AI_SHARE_DIR to another one | As it says |
+| the folder for shares, …, has other files in it. Choose an empty one | `NETSPLINE_AI_SHARE_DIR` points to a folder in use |
+| the folder for shares, …, must be outside the library and the drop folder. Set NETSPLINE_AI_SHARE_DIR to another one | As it says |
 | this share has ended | Ask for a new one |

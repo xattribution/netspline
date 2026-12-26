@@ -60,14 +60,14 @@ own-logins
 own-connect-settings
 
 # The self-hosted server
-burrow
+server
 cloudflare-tunnel
-burrow-connect
+server-connect
 tailscale
-burrow-devices
-burrow-users
-burrow-nas
-burrow-settings
+server-devices
+server-users
+server-nas
+server-settings
 
 # How it works
 how-it-works

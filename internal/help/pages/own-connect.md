@@ -8,7 +8,7 @@ related: own-logins, own-connect-settings, trouble-server, security, add-nas
 
 {connect} is the server in the middle. It signs people in, keeps each account's signed list of devices, and passes sealed data along when two devices have no direct way. It never holds files, and it can't read what it passes on.
 
-**Do you have a NAS with {server}, or want one?** Then you need no separate server: [one line](burrow-connect) turns it into both. This page is for a server without your files, such as a rented one.
+**Do you have a NAS with {app}, or want one?** Then you need no separate server: [one line](server-connect) turns it into both. This page is for a server without your files, such as a rented one.
 
 You can use the one {app} comes with, if it has one, or run your own. Everything works the same. The apps are the same too.
 
@@ -47,11 +47,11 @@ Then:
 
    ```
    git clone https://github.com/xattribution/netspline.git
-   cd burrow/deploy/connect
+   cd netspline/deploy/connect
    cp .env.example .env && chmod 600 .env && mkdir -p secrets
    ```
 
-3. In `.env`, set `BURROW_CONNECT_URL=https://connect.example.com`, and `BURROW_CONNECT_LINKS_DOMAIN=example-links.net` if you want links. [All settings](own-connect-settings) has the rest.
+3. In `.env`, set `NETSPLINE_CONNECT_URL=https://connect.example.com`, and `NETSPLINE_CONNECT_LINKS_DOMAIN=example-links.net` if you want links. [All settings](own-connect-settings) has the rest.
 4. Check and start:
 
    ```
@@ -68,16 +68,16 @@ Then:
 
 ### Sign-in with Google
 
-Only if you want it. To keep usernames and passwords next to it, also set [`BURROW_CONNECT_PASSWORDS=1`](own-logins#turn-passwords-on-or-off).
+Only if you want it. To keep usernames and passwords next to it, also set [`NETSPLINE_CONNECT_PASSWORDS=1`](own-logins#turn-passwords-on-or-off).
 
 1. In the Google Cloud console, make a project and set up the consent screen as **External**. The only permission it needs is the email address.
 2. Under **Clients**, make one of type **Web application**. The redirect address is `https://connect.example.com/signin/google/callback`.
-3. Put its ID and secret into `BURROW_CONNECT_GOOGLE_CLIENT_ID` and `BURROW_CONNECT_GOOGLE_CLIENT_SECRET`.
+3. Put its ID and secret into `NETSPLINE_CONNECT_GOOGLE_CLIENT_ID` and `NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET`.
 4. Publish the app under **Audience**. Until then only the test users you list can sign in.
 
 ### Sign-in with Apple
 
-This needs a paid Apple Developer membership. Make an App ID with **Sign in with Apple**, a Services ID with the return address `https://connect.example.com/signin/apple/callback`, and a key. Fill in the four `BURROW_CONNECT_APPLE_…` settings and save the key file as `secrets/apple.p8`.
+This needs a paid Apple Developer membership. Make an App ID with **Sign in with Apple**, a Services ID with the return address `https://connect.example.com/signin/apple/callback`, and a key. Fill in the four `NETSPLINE_CONNECT_APPLE_…` settings and save the key file as `secrets/apple.p8`.
 
 Google and Apple make two separate accounts, even with the same email address. A [username](password#add-a-username-to-the-account-you-have) can be added to either.
 
@@ -87,7 +87,7 @@ Google and Apple make two separate accounts, even with the same email address. A
 |---|---|---|
 | The server has port 443 itself | works | work |
 | A proxy that passes TCP on by name to port 47833 | works | work |
-| An HTTP proxy, with `BURROW_CONNECT_HTTP_ADDR` | works | **don't work** |
+| An HTTP proxy, with `NETSPLINE_CONNECT_HTTP_ADDR` | works | **don't work** |
 
 Links need the visitor's encrypted connection to arrive unopened, and an HTTP proxy opens it. The proxy has to keep the `Host` header, allow WebSockets or upgrades, not buffer, and wait at least ten minutes. The file `deploy/connect/README.md` in the source has the exact lines for nginx and Nginx Proxy Manager, and a file for TrueNAS.
 
@@ -97,12 +97,12 @@ Run these in `deploy/connect`:
 
 | Task | Command |
 |---|---|
-| Back up | `umask 077; docker compose exec -T connect /burrow-connect backup - > connect-$(date +%F).db` |
+| Back up | `umask 077; docker compose exec -T connect /netspline-connect backup - > connect-$(date +%F).db` |
 | Update | `git pull && docker compose build && docker compose up -d` |
 | Read the log | `docker compose logs -f` |
-| Let one more person make a login | `docker compose exec connect /burrow-connect invite` |
-| Set a new password for someone | `docker compose exec connect /burrow-connect reset-password <username>` |
-| Stop someone's links after a complaint | `docker compose exec connect /burrow-connect block-host <hostname>` |
+| Let one more person make a login | `docker compose exec connect /netspline-connect invite` |
+| Set a new password for someone | `docker compose exec connect /netspline-connect reset-password <username>` |
+| Stop someone's links after a complaint | `docker compose exec connect /netspline-connect block-host <hostname>` |
 
 To restore, stop it with `docker compose down`, run `docker compose run --rm -T connect restore - < connect-<date>.db`, and start it again. The database it replaces is kept as `connect.db.before-restore`.
 

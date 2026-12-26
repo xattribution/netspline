@@ -24,7 +24,7 @@ Not now. There's one for Android phones and tablets. On an iPhone or iPad (iOS) 
 
 ## Can my family use it?
 
-Yes, on one account: your wife, husband, children, or roommates. Everyone whose device is on it can open, change and delete files in every folder shared there, so share only what the whole household may see. To hide a folder from them, don't share it. An account can't have multiple users, each with their own rights. On your own server, everyone can have [a login of their own](own-logins#invite-someone), with devices nobody else sees. On [a NAS that is your server](burrow-connect), you also choose [which folders each person may open](burrow-users#folder-access). For a friend, or anyone else, [make a link](make-link).
+Yes, on one account: your wife, husband, children, or roommates. Everyone whose device is on it can open, change and delete files in every folder shared there, so share only what the whole household may see. To hide a folder from them, don't share it. An account can't have multiple users, each with their own rights. On your own server, everyone can have [a login of their own](own-logins#invite-someone), with devices nobody else sees. On [a NAS that is your server](server-connect), you also choose [which folders each person may open](server-users#folder-access). For a friend, or anyone else, [make a link](make-link).
 
 ## Can someone send me files, or upload to my folder?
 
@@ -52,11 +52,11 @@ No. Your devices connect outward, over HTTPS on port 443. There's no port forwar
 
 ## Does it work with a VPN or Tailscale?
 
-Yes. If two devices reach each other through one, {app} uses that way and shows it as **Tailscale** or **VPN**. At home it takes the home network all the same, and if the VPN is slower than {connect}, it takes that. If a VPN blocks devices in your home from each other, they take [another way](devices#what-the-connection-means). A NAS that runs {server} can also [join your Tailscale network by itself](tailscale).
+Yes. If two devices reach each other through one, {app} uses that way and shows it as **Tailscale** or **VPN**. At home it takes the home network all the same, and if the VPN is slower than {connect}, it takes that. If a VPN blocks devices in your home from each other, they take [another way](devices#what-the-connection-means). A NAS that runs {app} can also [join your Tailscale network by itself](tailscale).
 
 ## Is there two-factor sign-in (2FA)?
 
-Turn it on at Google or Apple: that's where you sign in. {app} adds its own step. A new device also needs [approval on a device you have](approve-device), so a stolen password alone doesn't open your files. A username and password on your own {connect} server have no second factor, only that approval. If [your server is a NAS](burrow-users#two-factor-sign-in), they do.
+Turn it on at Google or Apple: that's where you sign in. {app} adds its own step. A new device also needs [approval on a device you have](approve-device), so a stolen password alone doesn't open your files. A username and password on your own {connect} server have no second factor, only that approval. If [your server is a NAS](server-users#two-factor-sign-in), they do.
 
 ## Can I log in with a username or email address and a password?
 

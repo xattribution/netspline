@@ -3,10 +3,10 @@ title: Ways to sign in to your server
 about: Several Google and Apple accounts for one person, an authenticator app for everyone, no more passwords, and an email address that gets you back in.
 for: server
 words: second google account, link google, link apple, add google account, remove google, two accounts, mandatory second step, everyone needs it, turn off password, passwordless, only google, disable passwords, recovery email, reset by email, lost password, smtp, mail server, email settings, gmail app password, starttls, send a test, session age claims, pin, confirm changes, asks for password again, stop asking for password, ok only
-related: server-app, burrow-connect, burrow-users, trouble-signin
+related: server-app, server-connect, server-users, trouble-signin
 ---
 
-All of this is for a {server} that is [the server for your devices](burrow-connect), under **Settings**. If you change nothing, everyone signs in as before.
+All of this is for a server that is [the server for your devices](server-connect), under **Settings**. If you change nothing, everyone signs in as before.
 
 ## Several accounts
 
@@ -31,11 +31,11 @@ If you use an authenticator app, each account has a switch **… is enough witho
 
 **Without a password you can only sign in at** the address with `https` and a name: Google can't send anyone back to the address at home. To go back, choose **Password too** and type a new one.
 
-**Locked out?** With a recovery email, choose **Forgot password?**. Otherwise [set a password in the container](burrow-users#when-a-password-is-lost-or-stolen). That turns passwords on again.
+**Locked out?** With a recovery email, choose **Forgot password?**. Otherwise [set a password in the container](server-users#when-a-password-is-lost-or-stolen). That turns passwords on again.
 
 ## Confirming changes
 
-Some changes could lock you out or hand everything over: how you and others sign in, people and their folders, the recovery email, the mail server, and opening the app under every address. If you signed in more than ten minutes ago, {server} asks you to confirm them. Under **Signing in**, **Confirming changes to sign-in, people and email**, **Confirm with** says how:
+Some changes could lock you out or hand everything over: how you and others sign in, people and their folders, the recovery email, the mail server, and opening the app under every address. If you signed in more than ten minutes ago, {app} asks you to confirm them. Under **Signing in**, **Confirming changes to sign-in, people and email**, **Confirm with** says how:
 
 | Choice | What it asks for |
 |---|---|
@@ -76,17 +76,17 @@ Admins see this part under **Signing in**.
 - **Google and Apple sign-ins count:** with it on, someone who comes in with Google or Apple needs no authenticator app. A person who uses one is still asked for the code, unless they chose otherwise.
 - **Others confirm with:** what people who aren't admins need at least for [confirming changes](#confirming-changes). **What they choose** leaves it to them, **A PIN or stronger** rules out OK only, and **How they sign in** rules out a PIN as well. Nobody is asked for less than they chose.
 - **Everyone signs in with:** **Only Google and Apple** deletes every password. It's possible once everyone who has a password has also linked an account. New people then get an invitation. If someone lost their account, open them under **People** and choose **New invitation** beside **Lost their account**. It asks **New invitation for …?** first, because it ends their sessions and takes their devices off.
-- **Google sign-in** and **Apple sign-in** hold [the keys from Google and Apple](burrow-connect#google-and-apple-for-usernames).
+- **Google sign-in** and **Apple sign-in** hold [the keys from Google and Apple](server-connect#google-and-apple-for-usernames).
 
 Tokens and devices that are on an account already go on as before. They don't sign in with a password.
 
 ## Email
 
-{server} sends no email until you name a mail server. Most mail providers have one. Some want an app password made for it.
+{app} sends no email until you name a mail server. Most mail providers have one. Some want an app password made for it.
 
 1. Open **Settings**, **Email**.
 2. Fill in the **Mail server**, its **Port**, the **Username** and **Password** for it, and under **Mails come from** the address people see.
-3. Choose **Save**. {server} signs in to the mail server first, and only keeps what works. It answers **Email is on**.
+3. Choose **Save**. {app} signs in to the mail server first, and only keeps what works. It answers **Email is on**.
 4. Choose **Send a test**. It answers **Sent to …**.
 
    ![Settings, Email: the mail server, how it is encrypted, the username and the address mails come from](signin-email)
@@ -97,12 +97,12 @@ Choose **TLS** (port 465) or **STARTTLS** (port 587). **None, at home only** is 
 
 Links and codes are stored as a hash. A code works five times at most, and requests are limited for each username and each address. A new password from an admin ends the linked accounts and the recovery email of that person.
 
-An older version of {server} opens the same database. It knows the accounts, but not the recovery email or what everyone has to do. A password that was deleted stays deleted there.
+An older version of {app} opens the same database. It knows the accounts, but not the recovery email or what everyone has to do. A password that was deleted stays deleted there.
 
 ## Limits
 
 - Google and Apple can't be reached from the address at home.
-- If the server runs without the line `BURROW_SERVE_CONNECT`, nothing on this page is there, and an authenticator app isn't required.
+- If the server runs without the line `NETSPLINE_SERVE_CONNECT`, nothing on this page is there, and an authenticator app isn't required.
 
 ## If something goes wrong
 

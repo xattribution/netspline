@@ -2,6 +2,6 @@
 // and the search field, which needs scripts.
 document.documentElement.classList.add('js');
 try {
-  const t = localStorage.getItem('burrow.theme');
+  const t = localStorage.getItem('burrow.theme'); // as the app saves it, in util.js
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
 } catch { /* storage can be off; the system's setting applies */ }

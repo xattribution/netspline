@@ -1,14 +1,14 @@
 ---
 title: The server in your Tailscale network
-about: One button makes your {server} a machine of its own in your Tailscale network. Then you open it from anywhere without a port forward or a proxy, and your devices take that way by themselves.
+about: One button makes your server a machine of its own in your Tailscale network. Then you open it from anywhere without a port forward or a proxy, and your devices take that way by themselves.
 for: server, computer, android
-words: tailscale, tailnet, ts.net, vpn, wireguard, tsnet, magicdns, https certificates, auth key, tskey, funnel, private network, no port forward, without cloudflare, without domain, BURROW_TAILSCALE_KEY, node key expired, machine removed, headscale
-related: burrow-connect, burrow-devices, devices, trouble-reach
+words: tailscale, tailnet, ts.net, vpn, wireguard, tsnet, magicdns, https certificates, auth key, tskey, funnel, private network, no port forward, without cloudflare, without domain, NETSPLINE_TAILSCALE_KEY, node key expired, machine removed, headscale
+related: server-connect, server-devices, devices, trouble-reach
 ---
 
-[Tailscale](https://tailscale.com) is a private network between your own machines. {server} can join it by itself. The NAS doesn't need Tailscale for that, and nothing else on the NAS becomes reachable through it.
+[Tailscale](https://tailscale.com) is a private network between your own machines. {app} can join it by itself. The NAS doesn't need Tailscale for that, and nothing else on the NAS becomes reachable through it.
 
-It is off until you turn it on. It needs a {server} that is also [the server for your devices](burrow-connect), and only admins see it.
+It is off until you turn it on. It needs a server that is also [the server for your devices](server-connect), and only admins see it.
 
 ## Connect it
 
@@ -47,14 +47,14 @@ If you leave it on, admins are told 30 days, 7 days and 1 day before, on the pag
 - **AIs** that run on a machine in your network connect at that address. Claude and ChatGPT in the browser can't reach it.
 - **Links** keep the address for everyone, wherever you make them.
 
-If the NAS has Tailscale of its own and your devices reach {server} through it already, they keep that way, because it is a little quicker.
+If the NAS has Tailscale of its own and your devices reach {app} through it already, they keep that way, because it is a little quicker.
 
 ## A server with no public address
 
 You can do without a domain and a proxy. Put the Tailscale address into the container's settings:
 
 ```
-BURROW_SERVE_CONNECT: https://netspline.tail1234.ts.net
+NETSPLINE_SERVE_CONNECT: https://netspline.tail1234.ts.net
 ```
 
 You find the part after the first dot in Tailscale under **DNS**. Then connect as above, from the address at home. If Tailscale gave the server another name, the page says which one to write there. What is different then:
@@ -68,7 +68,7 @@ You find the part after the first dot in Tailscale under **DNS**. Then connect a
 Make a key in Tailscale under **Settings**, **Keys**, and put it into the container's settings:
 
 ```
-BURROW_TAILSCALE_KEY: tskey-auth-…
+NETSPLINE_TAILSCALE_KEY: tskey-auth-…
 ```
 
 The server connects when it starts. It needs the key once, so take the line out afterwards. If someone chose **Turn off**, it stays off. **Connect** always opens Tailscale's page and leaves the key aside.
@@ -79,23 +79,23 @@ The server connects when it starts. It needs the key once, so take the line out 
 
 ## What happens behind it
 
-Tailscale's own program library runs inside {server}, without rights on the NAS: no network interface, no `/dev/net/tun`. Tailscale learns the machine's name, its addresses and when it is online, as from any other machine. It doesn't see your files, and {server} sends it no logs. Its Funnel, which would open the machine to the internet, is never turned on.
+Tailscale's own program library runs inside {app}, without rights on the NAS: no network interface, no `/dev/net/tun`. Tailscale learns the machine's name, its addresses and when it is online, as from any other machine. It doesn't see your files, and {app} sends it no logs. Its Funnel, which would open the machine to the internet, is never turned on.
 
 Two ports answer in the network. 443 is the address for browsers, with Tailscale's certificate. 47824 is for your devices, which insist on the server's own certificate as they do everywhere. If you rename the machine in Tailscale, the server takes the new name for its address and for links it has there; links made before stop working.
 
-The machine's key is in `tailscale` in the state folder, for the server's user only. It isn't in what `burrow backup` writes.
+The machine's key is in `tailscale` in the state folder, for the server's user only. It isn't in what `netspline backup` writes.
 
 ## If something goes wrong
 
 | Message | What to do |
 |---|---|
 | Tailscale doesn't answer. This server keeps trying. | The server has no way to the internet, or a firewall is in between |
-| Tailscale refused this server: … | The key in `BURROW_TAILSCALE_KEY` is wrong, used up or too old. Choose **Connect** and sign in, or make a new one and start the container again |
+| Tailscale refused this server: … | The key in `NETSPLINE_TAILSCALE_KEY` is wrong, used up or too old. Choose **Connect** and sign in, or make a new one and start the container again |
 | Tailscale has no certificate for this server yet: … | It tries again every ten minutes |
 | Tailscale itself can't be reached right now. Devices that are connected stay connected. | Nothing to do. It connects again by itself |
 | Tailscale didn't answer, so … is still on its list. Delete it there. | Choose **Open Tailscale** and delete the machine |
 | Tailscale didn't start: another server uses this state folder | Two containers have the same state folder. Stop one, and this one connects by itself |
 | Tailscale didn't start: … | Check that the state folder can be written to and isn't full |
-| BURROW_SERVE_CONNECT in the container's settings says …. Change it to …. | Do that and start the container again. Devices that signed in at the old name have to sign in again, so it is better to keep the name |
+| NETSPLINE_SERVE_CONNECT in the container's settings says …. Change it to …. | Do that and start the container again. Devices that signed in at the old name have to sign in again, so it is better to keep the name |
 | this server has another name | The address leads here, but with a name the server doesn't have. Use the one in Settings |
-| Opens only in your Tailscale network. | The link has the Tailscale address. For people outside, give the server [a public address](burrow#open-it-to-the-internet) |
+| Opens only in your Tailscale network. | The link has the Tailscale address. For people outside, give the server [a public address](server#open-it-to-the-internet) |
