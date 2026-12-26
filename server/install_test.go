@@ -31,7 +31,8 @@ case "$*" in
   *"burrow version") echo v1.2.3-0123456789012345678901234567890123456789;;
   *"burrow backup"*) echo db > "$NETSPLINE_DIR/state/$(basename "$5")";;
 esac`,
-		"curl": `while [ $# -gt 1 ]; do [ "$1" = -o ] && echo "image: \${NETSPLINE_TAG:-latest}" > "$2"; shift; done`,
+		"curl": `[ -n "$REAL" ] && real=../deploy/compose.yaml
+while [ $# -gt 1 ]; do [ "$1" = -o ] && echo "image: \${NETSPLINE_TAG:-latest}" > "$2" && [ -n "$real" ] && cp $real "$2"; shift; done`,
 		"cp": `[ -n "$FAIL" ] && case "cp $*" in *"$FAIL"*) echo half > "$2"; exit 1;; esac
 exec /bin/cp "$@"`,
 		"chown": "", "sleep": "", "id": `[ "$1" = -un ] && echo root || echo 0`,
@@ -133,5 +134,25 @@ func TestRestoreIntoTheDatabaseInUse(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(x.dir, "state/burrow.db")); err == nil {
 		t.Fatal("two databases")
+	}
+}
+
+// An install from 0.1.4 that gets an address and then goes back: the older version reads only
+// BURROW_ settings, and the service has to stay the one in a compose.override.yaml.
+func TestOlderInstallCanGoBackWithItsAddress(t *testing.T) {
+	x := newInstaller(t)
+	t.Setenv("REAL", "1")
+	_ = os.RemoveAll(filepath.Join(x.dir, "compose.yaml"))
+	if out, _, ok := x.run("", "update"); !ok {
+		t.Fatal(out)
+	}
+	if out, _, ok := x.run("", "address", "https://nas.test"); !ok || !strings.Contains(readFile(t, filepath.Join(x.dir, ".env")), "ADDRESS=https://nas.test") {
+		t.Fatal(out)
+	}
+	c := readFile(t, filepath.Join(x.dir, "compose.yaml"))
+	for _, want := range []string{"\n  burrow:\n", "container_name: burrow\n", "\n      BURROW_SERVE_CONNECT: ${ADDRESS:-}", "\n      BURROW_TRUSTED_PROXIES: ", "${NETSPLINE_TAG:-latest}"} {
+		if !strings.Contains(c, want) {
+			t.Errorf("no %q in\n%s", want, c)
+		}
 	}
 }

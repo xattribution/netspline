@@ -443,6 +443,7 @@ await test('without accounts: every page of Settings, a person, a key for an AI'
   await m.at('/#/settings'); const rows = m.locator('.set-index a.row'); await rows.first().waitFor();
   const names = (await rows.locator('.row-label').allTextContents()); assert.deepEqual(names, ['Signing in', 'Appearance', 'Notifications', 'People', 'AIs', 'Allowed networks', 'Folders', 'Storage and index', 'New links', 'Addresses', 'About']);
   for (const h of ['sign-in', 'people', 'networks', 'folders', 'storage', 'links', 'address', 'about']) { await m.at('/#/settings/' + h); await m.locator('.set-page .content > *').first().waitFor(); }
+  assert.equal(await m.getByRole('link', { name: 'Source code' }).getAttribute('href'), 'https://github.com/xattribution/netspline');
   for (const h of ['transfers', 'activity', 'trash', 'devices']) { await m.at('/#/' + h); await m.locator('main h1').waitFor(); await wait(200); }
   assert.equal(await m.getByText('Trouble').count() + await m.locator('.notice').count(), 0);
   await m.at('/#/settings/people'); await m.btn('Add person').click(); await m.getByLabel('Username').fill('greta'); await m.getByLabel('Password').fill(PASS); await m.locator('.panel').getByRole('button', { name: 'Add person' }).click(); await m.getByRole('heading', { name: 'greta' }).waitFor();

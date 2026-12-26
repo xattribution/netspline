@@ -25,7 +25,8 @@ NAME=netspline
 [ ! -f "$DIR/.env" ] || grep -q '^  netspline:' "$DIR/compose.yaml" 2>/dev/null || NAME=burrow
 fetch_compose() { # fetch_compose FILE
   curl -fsSL "$REPO_RAW/deploy/compose.yaml" -o "$1"
-  [ "$NAME" = netspline ] || sed -i.tmp -e "s/^  netspline:/  $NAME:/" -e "s/container_name: netspline/container_name: $NAME/" "$1"
+  # its settings keep the names that every version reads, because this install can go back to 0.1.4
+  [ "$NAME" = netspline ] || sed -i.tmp -e "s/^  netspline:/  $NAME:/" -e "s/container_name: netspline/container_name: $NAME/" -e "s/^      NETSPLINE_/      BURROW_/" "$1"
   rm -f "$1.tmp"
 }
 # Every compose.yaml this script handed out before it started keeping .compose.upstream.yaml,

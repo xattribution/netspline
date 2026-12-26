@@ -721,6 +721,8 @@ await test('settings: drive, folders, appearance, recovery code, sign out', { ha
   await until(() => w.auto === true, 'starting with the computer is on');
   await p.getByRole('link', { name: 'Manage' }).click();
   await until(() => w.opened === 'https://connect.example/account', 'web pages open in the browser');
+  await p.getByRole('link', { name: 'Open source code' }).click();
+  await until(() => w.opened === 'https://github.com/xattribution/netspline', 'the source code opens');
   await p.getByRole('radio', { name: 'Dark' }).check();
   assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(22, 24, 28)');
   await p.reload();
