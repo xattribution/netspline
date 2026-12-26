@@ -15,6 +15,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"netspline/internal/kept"
 )
 
 // How a scope offers a tool. A tool missing from a scope is off, so tools added in
@@ -45,7 +47,7 @@ type TokenScope struct {
 	Change []string `json:"change"`
 	API    bool     `json:"api"` // also accepted by the REST API
 	// Access gives the REST API read, share or edit without offering any MCP tool:
-	// for tokens one Burrow uses to reach another. Only Burrow itself sets it.
+	// for tokens one server uses to reach another. Only Netspline itself sets it.
 	Access []string `json:"access,omitempty"`
 	// Devices are other devices of the account an AI may read through this one, with
 	// the folders on each (aidevices.go).
@@ -97,7 +99,7 @@ func parseScope(s string) TokenScope {
 
 // noFolder stands in the database for no folder at all. Versions that don't know NoneHere
 // would read an empty list as every folder. Nothing can have this name (validName).
-const noFolder = ".burrow-none"
+const noFolder = kept.Hidden + "none"
 
 // stored is the scope as it is kept in the database.
 func (sc TokenScope) stored() string {

@@ -159,7 +159,7 @@ type Entry struct {
 	Ext    string `json:"ext,omitempty"`
 	Shared int    `json:"shared,omitempty"` // number of active share links on this path
 	Fav    bool   `json:"fav,omitempty"`
-	Remote string `json:"remote,omitempty"` // the top of a connected NAS: smb or burrow
+	Remote string `json:"remote,omitempty"` // the top of a connected NAS: smb or kept.Remote
 }
 
 // listDir reads a directory straight from disk so browsing is always current.

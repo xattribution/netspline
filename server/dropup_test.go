@@ -208,7 +208,7 @@ func TestDropUploadRules(t *testing.T) {
 // The 20 GB that used to be stored with any link default goes away once; a limit
 // chosen after that is kept, even the same number.
 func TestOldUploadLimitForgotten(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "burrow.db")
+	p := databaseFile(t.TempDir())
 	open := func() *Store {
 		st, err := openStore(p)
 		if err != nil {

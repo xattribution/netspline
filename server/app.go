@@ -1,13 +1,12 @@
 package main
 
-// `burrow app`: the consumer edition, a program on someone's own computer. The same server as on
+// `netspline app`: the consumer edition, a program on someone's own computer. The same server as on
 // a NAS, with three differences: folders are shared one by one from anywhere on the
 // disk, the app is a window on a loopback address, and the network port only answers
 // paired and account devices and share links.
 
 import (
 	"bufio"
-	"burrow/internal/broker"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -17,6 +16,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"netspline/internal/broker"
+	"netspline/internal/kept"
+	"netspline/internal/setting"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -26,14 +28,14 @@ import (
 	"syscall"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 const appPort = "47825"
 
 // appStateDir is where the app keeps its keys and database.
 func appStateDir() (string, error) {
-	if v := env("BURROW_STATE", ""); v != "" {
+	if v := env("NETSPLINE_STATE", ""); v != "" {
 		return filepath.Abs(v)
 	}
 	var base string
@@ -56,7 +58,7 @@ type appRun struct {
 	PID    int    `json:"pid"`
 }
 
-// runningApp finds the Burrow that is already running. Another user could sit on its
+// runningApp finds the Netspline that is already running. Another user could sit on its
 // port after a crash, so it has to prove it knows the secret; ours is never sent.
 func runningApp(state string) (appRun, bool) {
 	var r appRun
@@ -77,10 +79,10 @@ func (r appRun) alive() bool {
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
-	return hmacEqual(string(b), "burrow app "+proof(r.Secret, "alive", n))
+	return hmacEqual(string(b), kept.Alive+" "+proof(r.Secret, "alive", n))
 }
 
-// ask gets an address from the running Burrow that opens it once.
+// ask gets an address from the running server that opens it once.
 func (r appRun) ask(where string) (string, error) {
 	if !r.alive() {
 		return "", errors.New(product.Name + " stopped")
@@ -91,8 +93,8 @@ func (r appRun) ask(where string) (string, error) {
 		return "", err
 	}
 	n := randToken(24)
-	req.Header.Set("X-Burrow-Nonce", n)
-	req.Header.Set("X-Burrow-Proof", proof(r.Secret, "ticket", n))
+	req.Header.Set(kept.Header+"-Nonce", n)
+	req.Header.Set(kept.Header+"-Proof", proof(r.Secret, "ticket", n))
 	resp, err := runClient.Do(req)
 	if err != nil {
 		return "", err
@@ -105,7 +107,7 @@ func (r appRun) ask(where string) (string, error) {
 	return out.URL, nil
 }
 
-// standIn answers the desktop shell on behalf of a Burrow that was started some other
+// standIn answers the desktop shell on behalf of a server that was started some other
 // way, until that one ends or the shell does.
 func standIn(r appRun, say func(any)) error {
 	u, err := r.ask("")
@@ -143,9 +145,9 @@ func standIn(r appRun, say func(any)) error {
 	}
 }
 
-// appMain runs `burrow app [--shell] [--open]`. With --shell it prints one line of
+// appMain runs `netspline app [--shell] [--open]`. With --shell it prints one line of
 // JSON with the address to show, then lives as long as its stdin: the desktop shell
-// holds the other end, so closing the shell for good also stops Burrow. Lines the
+// holds the other end, so closing the shell for good also stops Netspline. Lines the
 // shell sends, like {"cmd":"url","go":"devices"}, are answered on stdout.
 func appMain(args []string) error {
 	shell, open := false, false
@@ -293,7 +295,7 @@ func (c *acct) driveWanted() bool {
 	return c.phase == phaseReady && c.s.Drive
 }
 
-// node is a running Burrow without main's listeners.
+// node is a running server without main's listeners.
 type node struct {
 	a       *App
 	st      *Store
@@ -308,7 +310,7 @@ func startNode(ctx context.Context, cfg Config, kind string, listen bool) (*node
 	if cfg.App {
 		cache = 4 << 10
 	}
-	st, err := openStoreWith(filepath.Join(cfg.StateDir, "burrow.db"), cache)
+	st, err := openStoreWith(databaseFile(cfg.StateDir), cache)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
@@ -372,8 +374,8 @@ func (a *App) shareMounts() {
 	a.idx.Rescan()
 }
 
-// joinOnStart signs a server in with the join code in BURROW_JOIN, once. If
-// nobody set this Burrow up before, every top folder of the library is shared, now
+// joinOnStart signs a server in with the join code in NETSPLINE_JOIN, once. If
+// nobody set this server up before, every top folder of the library is shared, now
 // and after each start: mounting it into the container is the choice.
 func (a *App) joinOnStart(ctx context.Context) error {
 	c, err := newAcct(a, "nas")
@@ -383,7 +385,7 @@ func (a *App) joinOnStart(ctx context.Context) error {
 	if err := a.settingsFromEnv(); err != nil {
 		return err
 	}
-	if n := env("BURROW_NAME", ""); n != "" {
+	if n := env("NETSPLINE_NAME", ""); n != "" {
 		c.s.Name = trunc(n, 60)
 	}
 	a.acct = c
@@ -392,7 +394,7 @@ func (a *App) joinOnStart(ctx context.Context) error {
 		c.start()
 		return nil
 	}
-	code := env("BURROW_JOIN", "")
+	code := env("NETSPLINE_JOIN", "")
 	if code == "" || c.phase == phaseRemoved {
 		return nil
 	}
@@ -423,10 +425,10 @@ func (a *App) joinOnStart(ctx context.Context) error {
 // settingsFromEnv is what a server on an account takes from the container's settings,
 // whether it is on someone else's or runs its own (connecthost.go).
 func (a *App) settingsFromEnv() error {
-	if v := env("BURROW_LAN_URL", ""); v != "" {
+	if v := env("NETSPLINE_LAN_URL", ""); v != "" {
 		us, err := parseHomeURLs(v)
 		if err != nil || len(us) == 0 || len(us) > homeMost {
-			return errors.New("BURROW_LAN_URL must look like https://192.168.1.20:47823")
+			return errors.New(setting.Words("NETSPLINE_LAN_URL must look like https://192.168.1.20:47823"))
 		}
 		if len(us) > 1 || a.st.get("lan_url") != us[0] { // else more may have been added in Settings
 			a.setHomeURLs(us)

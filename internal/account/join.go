@@ -5,6 +5,8 @@ import (
 	"crypto/subtle"
 	"encoding/binary"
 	"fmt"
+
+	"netspline/internal/kept"
 )
 
 // Approving a new device by comparing six digits.
@@ -31,7 +33,7 @@ import (
 
 func Commit(p Public, rN []byte) []byte {
 	h := sha256.New()
-	h.Write([]byte("burrow-account-v1 commit\x00"))
+	h.Write([]byte(kept.Account + "commit\x00"))
 	h.Write(p.bytes())
 	h.Write(rN)
 	return h.Sum(nil)
@@ -44,7 +46,7 @@ func CheckCommit(commit []byte, p Public, rN []byte) bool {
 // SAS is the six digits both devices show.
 func SAS(account, head string, p Public, rN, rM []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "burrow-account-v1 sas\x00%s\x00%s\x00", account, head)
+	fmt.Fprintf(h, kept.Account+"sas\x00%s\x00%s\x00", account, head)
 	h.Write(p.bytes())
 	h.Write(rN)
 	h.Write(rM)

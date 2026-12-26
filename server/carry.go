@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
 )
 
 // A link to another device has "@<device>/" before its path. No folder here is called that,

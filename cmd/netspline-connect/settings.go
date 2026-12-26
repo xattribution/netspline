@@ -12,8 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/site"
+	"netspline/internal/broker"
+	"netspline/internal/broker/site"
+	"netspline/internal/setting"
 )
 
 const (
@@ -32,7 +33,7 @@ type settings struct {
 }
 
 func dbPath(env func(string) string) string {
-	d := env("BURROW_CONNECT_DATA")
+	d := setting.From(env)("NETSPLINE_CONNECT_DATA")
 	if d == "" {
 		d = "/data"
 	}
@@ -43,19 +44,25 @@ func dbPath(env func(string) string) string {
 // doesn't take one restart per mistake.
 func load(env func(string) string) (*settings, error) {
 	var bad []string
-	get := func(k string) string { return strings.TrimSpace(env("BURROW_CONNECT_" + k)) }
+	get := func(k string) string { return setting.From(env)("NETSPLINE_CONNECT_" + k) }
 	// a secret may come from a file instead, as Docker secrets do
 	secret := func(k string) string {
 		v, f := get(k), get(k+"_FILE")
+		switch newV, newF := env("NETSPLINE_CONNECT_"+k), env("NETSPLINE_CONNECT_"+k+"_FILE"); { // a line with today's name counts, as everywhere
+		case newV == "" && newF != "":
+			v = ""
+		case newV != "" && newF == "":
+			f = ""
+		}
 		if f == "" {
 			return v
 		}
 		if v != "" {
-			bad = append(bad, fmt.Sprintf("set BURROW_CONNECT_%s or BURROW_CONNECT_%s_FILE, not both", k, k))
+			bad = append(bad, fmt.Sprintf("set NETSPLINE_CONNECT_%s or NETSPLINE_CONNECT_%s_FILE, not both", k, k))
 		}
 		b, err := os.ReadFile(f)
 		if err != nil {
-			bad = append(bad, fmt.Sprintf("BURROW_CONNECT_%s_FILE: %v", k, err))
+			bad = append(bad, fmt.Sprintf("NETSPLINE_CONNECT_%s_FILE: %v", k, err))
 		}
 		return strings.TrimSpace(string(b))
 	}
@@ -66,7 +73,7 @@ func load(env func(string) string) (*settings, error) {
 		}
 		f, err := strconv.ParseFloat(v, 64)
 		if err != nil || !(f >= 0 && f <= 1e6) {
-			bad = append(bad, fmt.Sprintf("BURROW_CONNECT_%s must be a number, not %q", k, v))
+			bad = append(bad, fmt.Sprintf("NETSPLINE_CONNECT_%s must be a number, not %q", k, v))
 		}
 		return f
 	}
@@ -75,7 +82,7 @@ func load(env func(string) string) (*settings, error) {
 		n := 0
 		for k, v := range vals {
 			if v == "" {
-				missing = append(missing, "BURROW_CONNECT_"+k)
+				missing = append(missing, "NETSPLINE_CONNECT_"+k)
 			} else {
 				n++
 			}
@@ -98,7 +105,7 @@ func load(env func(string) string) (*settings, error) {
 	s.Programs = get("PROGRAMS")
 	for _, r := range strings.FieldsFunc(get("RELAYS"), func(c rune) bool { return c == ',' || c == ' ' }) {
 		if u, err := url.Parse(r); err != nil || u.Scheme != "https" || u.Host == "" {
-			bad = append(bad, "BURROW_CONNECT_RELAYS must be https addresses, separated by commas")
+			bad = append(bad, "NETSPLINE_CONNECT_RELAYS must be https addresses, separated by commas")
 			break
 		}
 		s.Relays = append(s.Relays, r)
@@ -109,7 +116,7 @@ func load(env func(string) string) (*settings, error) {
 	s.STUN = strings.FieldsFunc(get("STUN"), func(c rune) bool { return c == ',' || c == ' ' })
 	for _, x := range s.STUN {
 		if _, _, err := net.SplitHostPort(x); err != nil {
-			bad = append(bad, "BURROW_CONNECT_STUN must be host:port, separated by commas")
+			bad = append(bad, "NETSPLINE_CONNECT_STUN must be host:port, separated by commas")
 			break
 		}
 	}
@@ -118,7 +125,7 @@ func load(env func(string) string) (*settings, error) {
 	case "1":
 		s.Dev = true
 	default:
-		bad = append(bad, "BURROW_CONNECT_DEV is 1 or empty")
+		bad = append(bad, "NETSPLINE_CONNECT_DEV is 1 or empty")
 	}
 
 	if s.Dev {
@@ -132,14 +139,14 @@ func load(env func(string) string) (*settings, error) {
 		s.addr = defaultAddr
 	}
 	if s.URL == "" {
-		bad = append(bad, "set BURROW_CONNECT_URL to the public address, like https://connect.example.com")
+		bad = append(bad, "set NETSPLINE_CONNECT_URL to the public address, like https://connect.example.com")
 	}
 	group("your own certificate", map[string]string{"TLS_CERT": s.cert, "TLS_KEY": s.key})
 	if s.LinksDomain != "" && s.addr == "" && !s.Dev {
-		bad = append(bad, "share links need this server's own TLS port: set BURROW_CONNECT_ADDR, or leave BURROW_CONNECT_LINKS_DOMAIN empty. An HTTP proxy can't pass them on")
+		bad = append(bad, "share links need this server's own TLS port: set NETSPLINE_CONNECT_ADDR, or leave NETSPLINE_CONNECT_LINKS_DOMAIN empty. An HTTP proxy can't pass them on")
 	}
 	if u, err := url.Parse(s.URL); err == nil && s.addr != "" && s.cert == "" && u.Port() != "" && u.Port() != "443" {
-		bad = append(bad, "Let's Encrypt only checks port 443. Leave the port out of BURROW_CONNECT_URL, or give a certificate with BURROW_CONNECT_TLS_CERT and BURROW_CONNECT_TLS_KEY")
+		bad = append(bad, "Let's Encrypt only checks port 443. Leave the port out of NETSPLINE_CONNECT_URL, or give a certificate with NETSPLINE_CONNECT_TLS_CERT and NETSPLINE_CONNECT_TLS_KEY")
 	}
 
 	google := map[string]string{"GOOGLE_CLIENT_ID": get("GOOGLE_CLIENT_ID"), "GOOGLE_CLIENT_SECRET": secret("GOOGLE_CLIENT_SECRET")}
@@ -156,7 +163,7 @@ func load(env func(string) string) (*settings, error) {
 			}
 		}
 		if err != nil {
-			bad = append(bad, "BURROW_CONNECT_APPLE_KEY_FILE: "+err.Error())
+			bad = append(bad, "NETSPLINE_CONNECT_APPLE_KEY_FILE: "+err.Error())
 		}
 	}
 	stripe := map[string]string{"STRIPE_KEY": secret("STRIPE_KEY"), "STRIPE_WEBHOOK_SECRET": secret("STRIPE_WEBHOOK_SECRET"), "STRIPE_PRICE_MONTHLY": get("STRIPE_PRICE_MONTHLY"), "STRIPE_PRICE_YEARLY": get("STRIPE_PRICE_YEARLY")}
@@ -171,16 +178,16 @@ func load(env func(string) string) (*settings, error) {
 	case "0":
 	case "1":
 		if s.Passwords = true; s.Stripe != nil {
-			bad = append(bad, "a server with payments doesn't take passwords: leave BURROW_CONNECT_PASSWORDS empty, or remove the BURROW_CONNECT_STRIPE_ settings")
+			bad = append(bad, "a server with payments doesn't take passwords: leave NETSPLINE_CONNECT_PASSWORDS empty, or remove the NETSPLINE_CONNECT_STRIPE_ settings")
 		}
 	default:
-		bad = append(bad, "BURROW_CONNECT_PASSWORDS is 1, 0 or empty")
+		bad = append(bad, "NETSPLINE_CONNECT_PASSWORDS is 1, 0 or empty")
 	}
 	s.Limits = broker.DefaultLimits()
 	s.Limits.MonthlyRelay = int64(num("RELAY_GB", relayGB) * 1e9)
 	s.Limits.SlowRate = int64(num("RELAY_SLOW_MBIT", 5) * 1e6 / 8)
 	if s.Limits.MonthlyRelay > 0 && s.Limits.SlowRate < 10_000 {
-		bad = append(bad, "BURROW_CONNECT_RELAY_SLOW_MBIT is too low to be usable")
+		bad = append(bad, "NETSPLINE_CONNECT_RELAY_SLOW_MBIT is too low to be usable")
 	}
 	for _, p := range strings.FieldsFunc(get("TRUSTED_PROXIES"), func(r rune) bool { return r == ',' || r == ' ' }) {
 		n, err := netip.ParsePrefix(p)
@@ -188,7 +195,7 @@ func load(env func(string) string) (*settings, error) {
 			n, err = netip.PrefixFrom(a, a.BitLen()), nil
 		}
 		if err != nil {
-			bad = append(bad, fmt.Sprintf("BURROW_CONNECT_TRUSTED_PROXIES: %q isn't an address or network", p))
+			bad = append(bad, fmt.Sprintf("NETSPLINE_CONNECT_TRUSTED_PROXIES: %q isn't an address or network", p))
 			continue
 		}
 		s.Proxies = append(s.Proxies, n)
@@ -210,7 +217,7 @@ func load(env func(string) string) (*settings, error) {
 			err = json.Unmarshal(b, &d)
 		}
 		if err != nil {
-			bad = append(bad, "BURROW_CONNECT_DOWNLOADS_FILE: "+err.Error())
+			bad = append(bad, "NETSPLINE_CONNECT_DOWNLOADS_FILE: "+err.Error())
 		} else {
 			s.Site.Downloads = d
 		}
@@ -219,11 +226,11 @@ func load(env func(string) string) (*settings, error) {
 		if s.Stripe != nil {
 			bad = append(bad, "a server with payments needs Google or Apple to sign in")
 		} else {
-			bad = append(bad, "set up at least one way to sign in: Google or Apple, or leave BURROW_CONNECT_PASSWORDS empty for usernames and passwords")
+			bad = append(bad, "set up at least one way to sign in: Google or Apple, or leave NETSPLINE_CONNECT_PASSWORDS empty for usernames and passwords")
 		}
 	}
 	if len(bad) > 0 {
-		return nil, errors.New("the settings need work:\n  - " + strings.Join(bad, "\n  - "))
+		return nil, errors.New(setting.WordsFrom("the settings need work:\n  - "+strings.Join(bad, "\n  - "), env))
 	}
 	if err := s.Config.Validate(); err != nil {
 		return nil, err
@@ -253,10 +260,10 @@ func (s *settings) notes() []string {
 		out = append(out, "developer sign-in is on: anyone on this machine can sign in as anyone")
 	}
 	if len(s.STUN) == 0 && s.stunAddr == "off" {
-		out = append(out, "direct connections for people who send files are off: BURROW_CONNECT_STUN_ADDR")
+		out = append(out, "direct connections for people who send files are off: NETSPLINE_CONNECT_STUN_ADDR")
 	}
 	if s.LinksDomain == "" {
-		out = append(out, "share links are off: BURROW_CONNECT_LINKS_DOMAIN isn't set")
+		out = append(out, "share links are off: NETSPLINE_CONNECT_LINKS_DOMAIN isn't set")
 	}
 	if s.Stripe == nil {
 		out = append(out, "no Stripe keys, so no plans and no payments: every account is free on this server")

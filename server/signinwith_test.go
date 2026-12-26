@@ -1,6 +1,6 @@
 package main
 
-// Google and Apple in front of a Burrow that is its own Connect server, with a stand-in for
+// Google and Apple in front of a server that is its own Connect server, with a stand-in for
 // both, and the attacks on it.
 
 import (
@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 type withEnv struct {
@@ -31,16 +31,16 @@ type withEnv struct {
 
 func newWithEnv(t *testing.T) *withEnv {
 	i := standInIssuer(t)
-	t.Setenv("BURROW_CONNECT_GOOGLE_CLIENT_ID", "gclient")
-	t.Setenv("BURROW_CONNECT_GOOGLE_CLIENT_SECRET", "secret")
+	t.Setenv("NETSPLINE_CONNECT_GOOGLE_CLIENT_ID", "gclient")
+	t.Setenv("NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET", "secret")
 	key := filepath.Join(t.TempDir(), "apple.p8")
 	if err := os.WriteFile(key, []byte(appleKeyFile()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BURROW_CONNECT_APPLE_SERVICES_ID", "aclient")
-	t.Setenv("BURROW_CONNECT_APPLE_TEAM_ID", "TEAM")
-	t.Setenv("BURROW_CONNECT_APPLE_KEY_ID", "KEY")
-	t.Setenv("BURROW_CONNECT_APPLE_KEY_FILE", key)
+	t.Setenv("NETSPLINE_CONNECT_APPLE_SERVICES_ID", "aclient")
+	t.Setenv("NETSPLINE_CONNECT_APPLE_TEAM_ID", "TEAM")
+	t.Setenv("NETSPLINE_CONNECT_APPLE_KEY_ID", "KEY")
+	t.Setenv("NETSPLINE_CONNECT_APPLE_KEY_FILE", key)
 	return &withEnv{newHostEnv(t, "Music"), i}
 }
 
@@ -676,7 +676,7 @@ func TestHostedGoogleOlderVersion(t *testing.T) {
 		e.link(e.browser("203.0.113.9").login(netURL, u.Name), "google", u.Name+"-g")
 	}
 	e.stop()
-	st, err := openStore(filepath.Join(e.cfg.StateDir, "burrow.db"))
+	st, err := openStore(databaseFile(e.cfg.StateDir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -743,7 +743,7 @@ func TestHostedProviderSettings(t *testing.T) {
 	b.want(409, "DELETE", netURL+"/api/signin/linked/google", nil) // Apple is off, so it doesn't count
 
 	// the container's lines come first, and a mistake in them doesn't stop anything
-	t.Setenv("BURROW_CONNECT_GOOGLE_CLIENT_ID", "from-env")
+	t.Setenv("NETSPLINE_CONNECT_GOOGLE_CLIENT_ID", "from-env")
 	e.restart()
 	ps = nil
 	b.want(200, "GET", netURL+"/api/signin/providers", nil).into(t, &ps)
@@ -753,7 +753,7 @@ func TestHostedProviderSettings(t *testing.T) {
 	put(400, "google", map[string]string{"client_id": "gclient", "secret": "secret"})
 	f := filepath.Join(t.TempDir(), "s")
 	_ = os.WriteFile(f, []byte("secret\n"), 0o600)
-	t.Setenv("BURROW_CONNECT_GOOGLE_CLIENT_SECRET_FILE", f)
+	t.Setenv("NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET_FILE", f)
 	e.restart()
 	x := e.browser("203.0.113.10")
 	e.through(x, "google", "login", "ben-g", nil)

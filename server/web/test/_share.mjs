@@ -3,7 +3,7 @@
 //
 //   node server/web/test/_share.mjs [name part]
 //
-// Builds Burrow with go, or uses the program in BURROW_BIN. Needs Playwright with Chromium.
+// Builds Netspline with go, or uses the program in NETSPLINE_BIN. Needs Playwright with Chromium.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http2 from 'node:http2';
@@ -18,34 +18,34 @@ import { execSync, spawn } from 'node:child_process';
 const need = createRequire(import.meta.url);
 let pw;
 try { pw = need('playwright'); } catch { pw = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : execSync('npm root -g').toString().trim() + '/')('playwright'); }
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // Burrow's own certificate, on this machine only
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // Netspline's own certificate, on this machine only
 process.removeAllListeners('warning');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'burrow-share-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'netspline-share-'));
 const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
-const bin = process.env.BURROW_BIN || path.join(tmp, 'burrow');
-if (!process.env.BURROW_BIN) execSync(`go build -o ${bin} ./server`, { cwd: root, stdio: 'inherit' });
+const bin = process.env.NETSPLINE_BIN || path.join(tmp, 'netspline');
+if (!process.env.NETSPLINE_BIN) execSync(`go build -o ${bin} ./server`, { cwd: root, stdio: 'inherit' });
 const pick = process.argv[2] || '';
 let failed = 0, ran = 0, nr = 0;
 
 export const until = async (fn, what, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await fn()) return; await new Promise(r => setTimeout(r, 50)); } assert.fail('never happened: ' + (typeof what === 'function' ? what() : what)); };
 
-class Burrow {
+class Netspline {
   constructor(dir) { this.dir = dir; this.port = 10000 + 2 * Math.floor(Math.random() * 11000); /* below what the system gives to outgoing connections */ this.url = `https://127.0.0.1:${this.port}`; }
   async start() {
     for (const d of ['data/DOCS', 'drop', 'state']) fs.mkdirSync(path.join(this.dir, d), { recursive: true });
     fs.mkdirSync(path.join(this.dir, 'programs'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'programs', 'netspline-send.exe'), 'x');
-    const env = { ...process.env, BURROW_SEND_PROGRAMS: this.dir + '/programs', BURROW_DATA: this.dir + '/data', BURROW_DROP: this.dir + '/drop', BURROW_STATE: this.dir + '/state', BURROW_ADDR: `127.0.0.1:${this.port}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${this.port + 1}` };
+    const env = { ...process.env, NETSPLINE_SEND_PROGRAMS: this.dir + '/programs', NETSPLINE_DATA: this.dir + '/data', NETSPLINE_DROP: this.dir + '/drop', NETSPLINE_STATE: this.dir + '/state', NETSPLINE_ADDR: `127.0.0.1:${this.port}`, NETSPLINE_PUBLIC_ADDR: `127.0.0.1:${this.port + 1}` };
     this.log = '';
     this.p = spawn(bin, [], { env });
     for (const s of [this.p.stdout, this.p.stderr]) s.on('data', b => { this.log += b; });
-    await until(() => fetch(this.url + '/healthz').then(r => r.ok, () => false), () => 'Burrow started: ' + this.log);
+    await until(() => fetch(this.url + '/healthz').then(r => r.ok, () => false), () => 'server started: ' + this.log);
   }
   async setup() {
     const r = await this.api('POST', '/api/setup', { user: 'admin', password: 'longenough1', roots: ['DOCS'] });
     assert.equal(r.status, 200, await r.clone().text());
     this.cookie = r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   }
-  api(method, p, body) { return fetch(this.url + p, { method, headers: { 'X-Burrow': '1', 'Content-Type': 'application/json', Cookie: this.cookie || '' }, body: body && JSON.stringify(body) }); }
+  api(method, p, body) { return fetch(this.url + p, { method, headers: { 'X-Netspline': '1', 'Content-Type': 'application/json', Cookie: this.cookie || '' }, body: body && JSON.stringify(body) }); }
   async link(o) { const s = await (await this.api('POST', '/api/shares', { mode: 'drop', label: 'In', ...o })).json(); assert.ok(s.id, JSON.stringify(s)); return s; }
   stop(sig = 'SIGTERM') { return new Promise(res => { if (this.p.exitCode != null || this.p.signalCode) res(); else { this.p.on('exit', res); this.p.kill(sig); } }); }
 }
@@ -71,7 +71,7 @@ async function test(name, { link = {}, size = [1100, 900], ...opt } = {}, fn) {
   if (!name.includes(pick)) return;
   ran++;
   browser ||= await pw.chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const dir = path.join(tmp, 't' + ++nr), src = path.join(dir, 'src'), b = new Burrow(path.join(dir, 'b')), errors = [];
+  const dir = path.join(tmp, 't' + ++nr), src = path.join(dir, 'src'), b = new Netspline(path.join(dir, 'b')), errors = [];
   fs.mkdirSync(src, { recursive: true });
   let cx;
   try {
@@ -97,7 +97,7 @@ const sentAll = p => p.getByText(/^Sent .* The receiver has all of it/).waitFor(
 const rnd = n => crypto.randomBytes(n);
 const M = 1 << 20;
 
-// A proxy in front of Burrow, to do to the requests what networks do.
+// A proxy in front of Netspline, to do to the requests what networks do.
 async function between(b, { max = 0, buffer = false, rate = 0 } = {}) {
   const key = path.join(tmp, 'key.pem'), cert = path.join(tmp, 'cert.pem');
   if (!fs.existsSync(key)) execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${key} -out ${cert} -days 2 -subj /CN=x 2>/dev/null`);

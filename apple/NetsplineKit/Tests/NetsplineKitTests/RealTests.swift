@@ -173,7 +173,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
     /// Who tries to get a device in, or into someone else's.
     @Test(.timeLimit(.minutes(2)), .enabled(if: env["NETSPLINE_NODE"] != nil)) func nobodyElseGetsIn() async throws {
         let one = try Inside(.init(state: tmp.appending(path: "A"), outbox: tmp.appending(path: "A-out"), name: "A", version: "test"), keys: Pocket())
-        let two = Program(URL(filePath: env["NETSPLINE_NODE"]!), environment: ["BURROW_STATE": tmp.appending(path: "B").path, "BURROW_ADDR": "127.0.0.1:0"]) { _, _ in false }
+        let two = Program(URL(filePath: env["NETSPLINE_NODE"]!), environment: ["NETSPLINE_STATE": tmp.appending(path: "B").path, "NETSPLINE_ADDR": "127.0.0.1:0"]) { _, _ in false }
         defer { one.stop(); two.stop() }
         let a = Netspline(one), b = Netspline(two), mara = Person(server: server), eve = Person(server: server)
         try await mara.call("POST", "/api/login", ["user": "mara", "password": env["NETSPLINE_PASSWORD"]!])
@@ -182,7 +182,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
 
         // a browser that was left signed in
         let sql = Process()
-        (sql.executableURL, sql.arguments) = (URL(filePath: "/usr/bin/sqlite3"), [env["NS_DIR"]! + "/state/burrow.db", ".timeout 5000", "UPDATE sessions SET created=created-3600, expires=expires-3600"])
+        (sql.executableURL, sql.arguments) = (URL(filePath: "/usr/bin/sqlite3"), [env["NS_DIR"]! + "/state/netspline.db", ".timeout 5000", "UPDATE sessions SET created=created-3600, expires=expires-3600"])
         try sql.run()
         sql.waitUntilExit()
         var page = try await a.signIn(with: "password")
@@ -239,7 +239,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
 
     @Test(.timeLimit(.minutes(3)), .enabled(if: env["NETSPLINE_NODE"] != nil)) func nextToTheApp() async throws {
         let state = tmp.appending(path: "node").path
-        let p = Program(URL(filePath: env["NETSPLINE_NODE"]!), environment: ["BURROW_STATE": state, "BURROW_ADDR": "127.0.0.1:0"]) { what, on in what == "autostart" && on != false }
+        let p = Program(URL(filePath: env["NETSPLINE_NODE"]!), environment: ["NETSPLINE_STATE": state, "NETSPLINE_ADDR": "127.0.0.1:0"]) { what, on in what == "autostart" && on != false }
         defer { p.stop() }
         let n = Netspline(p)
         #expect(try await n.state().phase == .welcome)

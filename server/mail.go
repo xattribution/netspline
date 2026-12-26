@@ -29,7 +29,7 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 const (
@@ -51,7 +51,7 @@ type mailConf struct {
 	From     string `json:"from"`
 }
 
-// mailer is nil unless this Burrow runs the Connect server.
+// mailer is nil unless this server runs the Connect server.
 type mailer struct {
 	a     *App
 	mu    sync.Mutex

@@ -1,6 +1,6 @@
 package main
 
-// burrow verify-public: checks a deployment from the outside, the way a visitor
+// netspline verify-public: checks a deployment from the outside, the way a visitor
 // or an attacker on the internet would see it. Run it from any machine:
 //
 //	docker run --rm ghcr.io/xattribution/netspline verify-public https://share.example.com [share link]
@@ -161,7 +161,7 @@ func (v *verifier) checkSurface(u *url.URL) {
 	if resp.Header.Get("Strict-Transport-Security") != "" {
 		v.report("PASS", "HSTS is on")
 	} else {
-		v.report("WARN", "no Strict-Transport-Security header; turn on HSTS in the proxy or update Burrow")
+		v.report("WARN", "no Strict-Transport-Security header; turn on HSTS in the proxy or update Netspline")
 	}
 	uiOpen := false
 	for _, p := range []string{"/", "/api/state", "/api/ls?path=", "/api/users", "/app/main.js", "/healthz"} {

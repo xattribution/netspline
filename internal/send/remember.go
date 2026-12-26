@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // What the small program was sending, so that opening it again after a restart can offer

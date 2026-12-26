@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 // TestDriveChanges: the drive hears which folder changed, and after a restart only what

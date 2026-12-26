@@ -13,6 +13,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"html"
@@ -28,7 +29,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
+	"netspline/internal/kept"
 )
 
 // pw is the password of the time a row was written, as in recovery_emails: after a reset
@@ -48,7 +50,7 @@ const (
 	pinTries = 5
 	okayFor  = 5 * time.Minute
 	leastKey = "asking least" // what an admin wants of people who aren't admins: "", pin or proof
-	okHeader = "X-Burrow-OK"
+	okHeader = "X-Netspline-OK"
 )
 
 var pinOK = regexp.MustCompile(`^[0-9]{4,8}$`)
@@ -94,7 +96,7 @@ func (a *App) asksOK(w http.ResponseWriter, r *http.Request, title, text string)
 			delete(o.m, k)
 		}
 	}
-	if tok := r.Header.Get(okHeader); tok != "" {
+	if tok := cmp.Or(r.Header.Get(okHeader), r.Header.Get(kept.Header+"-OK")); tok != "" {
 		v, ok := o.m[tok]
 		delete(o.m, tok) // once, whatever comes of it
 		if ok && hmacEqual(v.about, about) {
@@ -118,7 +120,7 @@ func refuse(w http.ResponseWriter, out map[string]any) {
 	_ = jsonEncode(w, out)
 }
 
-// fromHere: a browser says which page a call comes from. The header X-Burrow already keeps
+// fromHere: a browser says which page a call comes from. The header X-Netspline already keeps
 // other sites out; this also holds for one that shares this server's domain.
 func (a *App) fromHere(w http.ResponseWriter, r *http.Request) bool {
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {

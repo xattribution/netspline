@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 func (b *browser) linkedKey(email string) string {
@@ -283,7 +285,7 @@ func (b *browser) id() string {
 	b.h.t.Helper()
 	u, _ := url.Parse(netURL)
 	for _, c := range b.c.Jar.Cookies(u) {
-		if c.Name == "__Host-burrow_login" {
+		if c.Name == "__Host-"+kept.Cookie+"login" {
 			return b.h.a.strs(`SELECT user_id FROM sessions WHERE id=?`, sha(c.Value))[0]
 		}
 	}
@@ -648,7 +650,7 @@ func TestResetInTheContainer(t *testing.T) {
 func runMain(t *testing.T, c Config, args ...string) string {
 	t.Helper()
 	x := exec.Command(os.Args[0], "-test.run=^TestAsProgram$")
-	x.Env = append(os.Environ(), "BURROW_TEST_ARGS="+strings.Join(args, " "), "BURROW_STATE="+c.StateDir, "BURROW_DATA="+c.DataDir, "BURROW_DROP="+c.DropDir)
+	x.Env = append(os.Environ(), "NETSPLINE_TEST_ARGS="+strings.Join(args, " "), "NETSPLINE_STATE="+c.StateDir, "NETSPLINE_DATA="+c.DataDir, "NETSPLINE_DROP="+c.DropDir)
 	out, err := x.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %v\n%s", args, err, out)
@@ -657,10 +659,10 @@ func runMain(t *testing.T, c Config, args ...string) string {
 }
 
 func TestAsProgram(t *testing.T) {
-	args := os.Getenv("BURROW_TEST_ARGS")
+	args := os.Getenv("NETSPLINE_TEST_ARGS")
 	if args == "" {
 		t.Skip("for runMain")
 	}
-	os.Args = append([]string{"burrow"}, strings.Fields(args)...)
+	os.Args = append([]string{"netspline"}, strings.Fields(args)...)
 	main()
 }

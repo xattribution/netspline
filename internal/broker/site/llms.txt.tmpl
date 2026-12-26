@@ -4,7 +4,7 @@
 
 Connect server: {{.Origin}}
 
-The server part of {{.Name}} is the open-source program `burrow`. That's why the container, its image and its settings have that name.
+The server part of {{.Name}} is the open-source program `netspline`. The container, its image and its settings have that name.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ Get these from the person. Don't guess any of them.
 1. **A join code.** On a computer or phone that already has {{.Name}}, they choose to add a device and create a join code. It starts with `BJ-` and continues with `@` and an account ID. If they use their own Connect server, it ends with `#` and the server's address. Use the whole text. It adds one device, once, until it expires.
 2. **The folders to share**, as exact paths on the server. Everything you mount under `/data` is shared with all devices on the person's account as soon as the server joins, so mount only what they named.
 3. **Read-only or read-write**, for each folder. If they don't say, mount read-only (`:ro`).
-4. **Where {{.Name}} may keep its own data**, for example `/srv/burrow/state`. This must be on a local disk that survives a restart, not inside a shared folder.
+4. **Where {{.Name}} may keep its own data**, for example `/srv/netspline/state`. This must be on a local disk that survives a restart, not inside a shared folder.
 5. **The server's address on the home network**, for example `192.168.1.20`. With it, devices at home connect to it directly. Without it they may have to go the long way around.
 
 A join code is a secret, like a password. Don't put it in a repository, a log, a ticket, a chat summary, or on a command line that a shell will save.
@@ -29,40 +29,40 @@ Prefer this. It survives restarts and is easy to update.
 2. Create the folders and the file for the code. The state folder must belong to that same user:
 
 ```sh
-sudo mkdir -p /srv/burrow/state /srv/burrow/drop
-sudo chown -R 1000:1000 /srv/burrow/state /srv/burrow/drop
-sudo install -m 600 /dev/null /srv/burrow/join.env
+sudo mkdir -p /srv/netspline/state /srv/netspline/drop
+sudo chown -R 1000:1000 /srv/netspline/state /srv/netspline/drop
+sudo install -m 600 /dev/null /srv/netspline/join.env
 ```
 
-3. Have the person put the code in `/srv/burrow/join.env` themselves, or write it with an editor or file tool, not with `echo`:
+3. Have the person put the code in `/srv/netspline/join.env` themselves, or write it with an editor or file tool, not with `echo`:
 
 ```
-BURROW_JOIN=BJ-...
+NETSPLINE_JOIN=BJ-...
 ```
 
 (The person's app can also show a setup file with the code already in it. Move the code from there to `join.env`.)
 
-4. Write `/srv/burrow/compose.yaml`. Add one line under `volumes` for each folder. The name after `/data/` is what the person sees:
+4. Write `/srv/netspline/compose.yaml`. Add one line under `volumes` for each folder. The name after `/data/` is what the person sees:
 
 ```yaml
 services:
-  burrow:
+  netspline:
     image: {{.Image}}
-    container_name: burrow
+    container_name: netspline
     hostname: nas
     restart: unless-stopped
     user: "1000:1000"
     ports:
       - "47823:47823"
     environment:
-      BURROW_NAME: NAS                             # what the person sees
-      BURROW_LAN_URL: https://192.168.1.20:47823   # this server's own address
+      NETSPLINE_NAME: NAS                             # what the person sees
+      NETSPLINE_LAN_URL: https://192.168.1.20:47823   # this server's own address
     env_file:
       - path: join.env
         required: false
     volumes:
-      - /srv/burrow/state:/state
-      - /srv/burrow/drop:/drop
+      - /srv/netspline/state:/state
+      - /srv/netspline/drop:/drop
       - /mnt/tank/photos:/data/Photos:ro
       - /mnt/tank/documents:/data/Documents:ro
 ```
@@ -70,7 +70,7 @@ services:
 5. Start it:
 
 ```sh
-cd /srv/burrow && sudo docker compose up -d
+cd /srv/netspline && sudo docker compose up -d
 ```
 
 `required: false` needs Docker Compose 2.24 or newer. On an older one, write `env_file: join.env` and remove those lines in the last step below.
@@ -80,12 +80,12 @@ cd /srv/burrow && sudo docker compose up -d
 The same thing without Compose:
 
 ```sh
-sudo docker run -d --name burrow --hostname nas --restart unless-stopped \
+sudo docker run -d --name netspline --hostname nas --restart unless-stopped \
   --user 1000:1000 -p 47823:47823 \
-  -e BURROW_NAME=NAS -e BURROW_LAN_URL=https://192.168.1.20:47823 \
-  --env-file /srv/burrow/join.env \
-  -v /srv/burrow/state:/state \
-  -v /srv/burrow/drop:/drop \
+  -e NETSPLINE_NAME=NAS -e NETSPLINE_LAN_URL=https://192.168.1.20:47823 \
+  --env-file /srv/netspline/join.env \
+  -v /srv/netspline/state:/state \
+  -v /srv/netspline/drop:/drop \
   -v /mnt/tank/photos:/data/Photos:ro \
   -v /mnt/tank/documents:/data/Documents:ro \
   {{.Image}}
@@ -97,13 +97,13 @@ Docker keeps the variables of a container made this way for as long as the conta
 
 Run all of these and read the results. Don't report success until the last one is confirmed.
 
-1. `sudo docker ps --filter name=burrow` shows the container as `Up`, and not restarting.
-2. `sudo docker exec burrow burrow healthcheck` ends with exit code 0.
-3. `sudo docker logs --tail 50 burrow` has no line that says `could not join`, and no error about the Connect server or a folder.
-4. `sudo docker exec burrow ls /data/Photos` lists files, for each folder. If it says "Permission denied", the user in `user:` can't read the folder. Fix the user, not the permissions of the files.
+1. `sudo docker ps --filter name=netspline` shows the container as `Up`, and not restarting.
+2. `sudo docker exec netspline netspline healthcheck` ends with exit code 0.
+3. `sudo docker logs --tail 50 netspline` has no line that says `could not join`, and no error about the Connect server or a folder.
+4. `sudo docker exec netspline ls /data/Photos` lists files, for each folder. If it says "Permission denied", the user in `user:` can't read the folder. Fix the user, not the permissions of the files.
 5. Ask the person to open {{.Name}} on their computer or phone. The server should be in the list of devices as on, with the folders you mounted. Ask them to open one file.
 
-Then delete the code: `sudo rm /srv/burrow/join.env`. The server stays on the account, because its identity is in the state folder.
+Then delete the code: `sudo rm /srv/netspline/join.env`. The server stays on the account, because its identity is in the state folder.
 
 ## If something fails
 
@@ -118,7 +118,7 @@ Then delete the code: `sudo rm /srv/burrow/join.env`. The server stays on the ac
 ## Update
 
 ```sh
-cd /srv/burrow && sudo docker compose pull && sudo docker compose up -d
+cd /srv/netspline && sudo docker compose pull && sudo docker compose up -d
 ```
 
 The state folder keeps everything. Run the checks again afterward.
@@ -142,10 +142,10 @@ To remove a folder, delete its line under `volumes` and run `sudo docker compose
 
 ## Self-host the Connect server
 
-The Connect server signs people in, keeps the signed list of devices, helps devices find each other, and passes sealed data along when there's no direct way. It never holds files. Running your own is free. On a computer or phone, choose "Use my own server" on the first screen and type its address. A container uses it when `BURROW_CONNECT_URL=https://your-server` is set. A join code made on that server carries the address, so devices added with one need nothing else.
+The Connect server signs people in, keeps the signed list of devices, helps devices find each other, and passes sealed data along when there's no direct way. It never holds files. Running your own is free. On a computer or phone, choose "Use my own server" on the first screen and type its address. A container uses it when `NETSPLINE_CONNECT_URL=https://your-server` is set. A join code made on that server carries the address, so devices added with one need nothing else.
 
 {{if .SourceURL}}Follow `deploy/connect/README.md` in the source: {{.SourceURL}}
-{{else}}Follow `deploy/connect/README.md` in the `burrow` source code.
+{{else}}Follow `deploy/connect/README.md` in the `netspline` source code.
 {{end}}
 Ask the person for these before you start:
 

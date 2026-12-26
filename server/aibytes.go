@@ -21,7 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // ---- tickets ----

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/product"
+	"netspline/internal/drive"
+	"netspline/internal/product"
 )
 
 type driveMount struct {
@@ -89,7 +89,7 @@ func (d *driveMount) Set(on bool) error {
 	return nil
 }
 
-// Stop is for when Burrow ends: the choice to have a drive stays.
+// Stop is for when Netspline ends: the choice to have a drive stays.
 func (d *driveMount) Stop() {
 	d.op.Lock()
 	defer d.op.Unlock()
@@ -131,7 +131,7 @@ func (d *driveMount) Settle(id, action, dir string) error {
 	return errors.New("bad request")
 }
 
-// removeDrive takes the drive away while Burrow isn't running, for the uninstaller.
+// removeDrive takes the drive away while Netspline isn't running, for the uninstaller.
 // It is mounted once more, with every device offline, because only that takes back
 // everything the last time left. Edits that were never sent stay as files.
 func removeDrive(state string) error {

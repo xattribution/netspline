@@ -17,9 +17,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/channel"
-	"burrow/internal/direct"
-	"burrow/internal/receive"
+	"netspline/internal/channel"
+	"netspline/internal/direct"
+	"netspline/internal/receive"
 )
 
 const (
@@ -177,7 +177,7 @@ func (c *client) try(ctx context.Context, w *way, path string, length int64, wri
 	}
 	req.ContentLength = length
 	req.Header.Set("Content-Type", "application/octet-stream")
-	req.Header.Set("User-Agent", "burrow-send")
+	req.Header.Set("User-Agent", "netspline-send")
 	resp, err := w.hc.Do(req)
 	if err != nil {
 		return fail(err)

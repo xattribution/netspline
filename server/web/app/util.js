@@ -170,17 +170,17 @@ export const setAway = t => { away = t; };
 
 export async function api(path, opts = {}) {
   const { method = 'GET', body, signal, ok } = opts;
-  const o = { method, signal, headers: { 'X-Burrow': '1', ...(ok && { 'X-Burrow-OK': ok }) } };
+  const o = { method, signal, headers: { 'X-Netspline': '1', ...(ok && { 'X-Netspline-OK': ok }) } };
   if (body !== undefined) { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; }
   let r;
   try { r = await fetch(path, o); } catch (e) {
     if (e.name === 'AbortError') throw e;
-    dispatchEvent(new Event('burrow-down'));
+    dispatchEvent(new Event('netspline-down'));
     throw new ApiError(away, 0);
   }
   let data = null;
   try { data = await r.json(); } catch { /* an empty answer */ }
-  if (r.status === 401 && !opts.guess) dispatchEvent(new Event('burrow-locked')); // guess: a wrong password is no lost session
+  if (r.status === 401 && !opts.guess) dispatchEvent(new Event('netspline-locked')); // guess: a wrong password is no lost session
   // what outlasts a session asks once more: for an OK to this very call, or who sits here.
   // asked: the page has just asked the same thing itself
   if (r.status === 403 && (data?.code === 'password' || data?.code === 'ok') && !opts.sure && again) {
@@ -195,10 +195,13 @@ export async function api(path, opts = {}) {
 export const post = (p, body = {}, opts = {}) => api(p, { method: 'POST', body, ...opts });
 export const peerURL = (dev, path, q) => `/api/peer/${encodeURIComponent(dev)}/api/${path}` + (q ? '?' + new URLSearchParams(q) : '');
 
+// the name before Netspline: what a browser has saved under it stays (theme.js reads one of these too)
+export const SAVED = 'burrow.';
+
 export function store(key, val) {
   try {
-    if (val === undefined) return JSON.parse(localStorage.getItem('burrow.' + key));
-    if (val === null) localStorage.removeItem('burrow.' + key); else localStorage.setItem('burrow.' + key, JSON.stringify(val));
+    if (val === undefined) return JSON.parse(localStorage.getItem(SAVED + key));
+    if (val === null) localStorage.removeItem(SAVED + key); else localStorage.setItem(SAVED + key, JSON.stringify(val));
   } catch { /* storage can be off */ }
   return null;
 }

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 func (a *ai) tools() map[string]mcpTool {

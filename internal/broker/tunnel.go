@@ -14,8 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/edge"
-	"burrow/internal/ws"
+	"netspline/internal/edge"
+	"netspline/internal/kept"
+	"netspline/internal/ws"
 
 	"github.com/hashicorp/yamux"
 )
@@ -26,7 +27,7 @@ import (
 // it opens the streams. The connection is a WebSocket, which every proxy that passes on
 // any kind of upgrade knows, or the plain one of the first apps.
 
-const tunnelProto = "burrow-tunnel/1"
+const tunnelProto = kept.Tunnel
 
 type tunnel struct {
 	device, account string
@@ -444,9 +445,9 @@ func (s *Server) relay(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	p := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.Out.URL.Scheme, pr.Out.URL.Host = "http", c.id+".burrow"
+			pr.Out.URL.Scheme, pr.Out.URL.Host = "http", c.id+".device"
 			pr.Out.URL.Path, pr.Out.URL.RawPath = rest, ""
-			pr.Out.Host = "burrow"
+			pr.Out.Host = kept.Host
 		},
 		Transport: t.tr, FlushInterval: -1, ErrorLog: log.New(io.Discard, "", 0),
 		ModifyResponse: func(res *http.Response) error {

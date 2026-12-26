@@ -12,7 +12,7 @@ func TestAppsCarryNoWiki(t *testing.T) {
 	if err != nil {
 		t.Skip("no go here: ", err)
 	}
-	if strings.Contains(string(out), "burrow/internal/help") {
+	if strings.Contains(string(out), "netspline/internal/help") {
 		t.Error("something brings the wiki into the apps")
 	}
 }

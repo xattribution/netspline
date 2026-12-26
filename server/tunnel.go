@@ -21,9 +21,10 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/product"
-	"burrow/internal/ws"
+	"netspline/internal/account"
+	"netspline/internal/kept"
+	"netspline/internal/product"
+	"netspline/internal/ws"
 
 	"github.com/hashicorp/yamux"
 	"golang.org/x/crypto/acme"
@@ -157,7 +158,7 @@ func (c *acct) dialUpgrade(ctx context.Context, me *account.Identity, srv string
 		key, patience = ws.Offer(req), 10*time.Second // there is another way to try
 	} else {
 		req.Header.Set("Connection", "Upgrade")
-		req.Header.Set("Upgrade", "burrow-tunnel/1")
+		req.Header.Set("Upgrade", kept.Tunnel)
 	}
 	me.SignRequest(req, nil, false)
 	hc := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{
@@ -363,7 +364,7 @@ func (c *acct) shareTLS() *tls.Config {
 			}
 			return nil
 		}}
-	if u := env("BURROW_ACME_URL", ""); u != "" {
+	if u := env("NETSPLINE_ACME_URL", ""); u != "" {
 		m.Client = &acme.Client{DirectoryURL: u}
 	}
 	return &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: m.GetCertificate, NextProtos: []string{"h2", "http/1.1", acme.ALPNProto}}

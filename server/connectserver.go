@@ -20,8 +20,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/product"
+	"netspline/internal/account"
+	"netspline/internal/product"
 )
 
 var serverRE = regexp.MustCompile(`^(https?)://([a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:]+\])(?::([0-9]{1,5}))?$`)
@@ -71,7 +71,7 @@ func setServer(s string) string {
 // buildServer is the server this build signs in to by itself, or "".
 func buildServer() string { return setServer(connectURL) }
 
-var errNoServer = errors.New("this copy of the app has no server yet. Choose Use my own server, or set BURROW_CONNECT_URL for a container")
+var errNoServer = errors.New("this copy of the app has no server yet. Choose Use my own server, or set NETSPLINE_CONNECT_URL for a container")
 
 func (c *acct) server() string {
 	c.mu.Lock()
@@ -90,7 +90,7 @@ func (c *acct) serverLocked() string {
 	case c.s.Chosen != "":
 		return c.s.Chosen
 	}
-	return setServer(env("BURROW_CONNECT_URL", connectURL))
+	return setServer(env("NETSPLINE_CONNECT_URL", connectURL))
 }
 
 // serverFor is the account's server while this device is on it as me, else "". Work for an
@@ -148,7 +148,7 @@ func (c *acct) keepServer(ctx context.Context, srv string, offers []string) erro
 	}
 	was := c.s
 	c.s.Chosen, c.s.Offers = "", nil
-	if srv != buildServer() || c.serverLocked() != srv { // BURROW_CONNECT_URL may name another
+	if srv != buildServer() || c.serverLocked() != srv { // NETSPLINE_CONNECT_URL may name another
 		c.s.Chosen, c.s.Offers = srv, offers
 	}
 	if err := c.save(); err != nil {

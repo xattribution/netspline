@@ -1,6 +1,6 @@
 package main
 
-// A Burrow that is its own Connect server, as it runs in the container: the LAN port and
+// A server that is its own Connect server, as it runs in the container: the LAN port and
 // the public port with TLS, browsers that sign in with a password, and whole devices that
 // come in through the public port only.
 
@@ -27,8 +27,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -55,7 +56,7 @@ type hostEnv struct {
 
 func newHostEnv(t *testing.T, folders ...string) *hostEnv {
 	t.Helper()
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	dir := t.TempDir()
 	h := &hostEnv{t: t, cfg: Config{Addr: "home", PublicAddr: "public", StateDir: filepath.Join(dir, "state"), DataDir: filepath.Join(dir, "data"), DropDir: filepath.Join(dir, "drop"), ScanInterval: time.Hour, TrustedProxies: []string{"127.0.0.1"}}}
 	h.tr = roundTrip(func(r *http.Request) (*http.Response, error) { return h.now.Load().RoundTrip(r) })
@@ -87,7 +88,7 @@ func (h *hostEnv) write(rel, body string) {
 // start is main() without the signals.
 func (h *hostEnv) start() {
 	h.t.Helper()
-	st, err := openStore(filepath.Join(h.cfg.StateDir, "burrow.db"))
+	st, err := openStore(databaseFile(h.cfg.StateDir))
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func (h *hostEnv) start() {
 	tr := way(public)
 	h.direct.Store(tr)
 	if throughCloudflare.Load() {
-		cf := newCloudflare(h.t, public, filepath.Join(h.cfg.StateDir, "tls", "burrow.crt"), "nas.test", "share.test")
+		cf := newCloudflare(h.t, public, filepath.Join(h.cfg.StateDir, "tls", "netspline.crt"), "nas.test", "share.test")
 		h.cf, tr = cf, way(cf.addr, cf.pin)
 		tr.ForceAttemptHTTP2 = true
 	}
@@ -234,7 +235,7 @@ func (b *browser) send(method, u string, body any, hdr ...string) got {
 	if form {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	} else {
-		r.Header.Set("X-Burrow", "1")
+		r.Header.Set(kept.Header, "1") // the upgrade test talks to an older version with this too
 	}
 	for i := 0; i+1 < len(hdr); i += 2 {
 		r.Header.Set(hdr[i], hdr[i+1])
@@ -640,15 +641,15 @@ func TestSigninFromOutside(t *testing.T) {
 		return out
 	}
 	home := h.browser("192.168.5.7").login(homeURL, "ben")
-	sess := cookies(home, homeURL)["burrow_session"]
-	if sess == "" || cookies(b, netURL)["__Host-burrow_login"] == "" || cookies(b, netURL)["burrow_session"] != "" {
+	sess := cookies(home, homeURL)[kept.Cookie+"session"]
+	if sess == "" || cookies(b, netURL)["__Host-"+kept.Cookie+"login"] == "" || cookies(b, netURL)[kept.Cookie+"session"] != "" {
 		t.Fatal(cookies(home, homeURL), cookies(b, netURL))
 	}
 	planted := h.browser("203.0.113.50")
-	if g := planted.send("GET", netURL+"/api/ls?path=", nil, "Cookie", "burrow_session="+sess); g.code != 401 {
+	if g := planted.send("GET", netURL+"/api/ls?path=", nil, "Cookie", kept.Cookie+"session="+sess); g.code != 401 {
 		t.Fatal("a planted session is taken:", g.code)
 	}
-	if g := planted.send("GET", homeURL+"/api/ls?path=", nil, "Cookie", "burrow_session="+sess); g.code != 200 {
+	if g := planted.send("GET", homeURL+"/api/ls?path=", nil, "Cookie", kept.Cookie+"session="+sess); g.code != 200 {
 		t.Fatal("the session doesn't work at home any more:", g.code)
 	}
 	home.want(200, "POST", homeURL+"/api/logout", nil)
@@ -1151,7 +1152,7 @@ func TestHostedUserLifecycle(t *testing.T) {
 func TestPersonNotReused(t *testing.T) {
 	h := newHostEnv(t, "Music")
 	h.user("ben", true)
-	db, older := filepath.Join(h.cfg.StateDir, "burrow.db"), filepath.Join(t.TempDir(), "older.db")
+	db, older := databaseFile(h.cfg.StateDir), filepath.Join(t.TempDir(), "older.db")
 	if _, err := h.a.st.db.Exec(`VACUUM INTO ?`, older); err != nil {
 		t.Fatal(err)
 	}
@@ -1279,7 +1280,7 @@ func testServerMoves(t *testing.T) {
 	// from a version that kept no names, straight to the other one
 	h.a.st.exec(`DELETE FROM settings WHERE k='connect_names'`)
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", shareURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", shareURL)
 	h.start()
 	web := works(shareURL)
 	x := h.browser("198.51.100.8")
@@ -1318,7 +1319,7 @@ func testServerMoves(t *testing.T) {
 	}
 
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	h.start()
 	works(netURL)
 	if g := h.browser("198.51.100.7").want(404, "GET", shareURL+"/", nil); strings.Contains(g.body, "app") {
@@ -1411,11 +1412,11 @@ func TestHostingFailsSoft(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Setenv("BURROW_SERVE_CONNECT", "ftp://what is this")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "ftp://what is this")
 	check("bad address", "must look like")
-	t.Setenv("BURROW_SERVE_CONNECT", "http://nas.test")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "http://nas.test")
 	check("no TLS", "must look like")
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	h.cfg.PublicAddr = ""
 	check("no public port", "public port")
 	h.cfg.PublicAddr = "public"
@@ -1425,9 +1426,9 @@ func TestHostingFailsSoft(t *testing.T) {
 	}
 	check("a damaged database", "")
 	_ = os.WriteFile(db, good, 0o600)
-	t.Setenv("BURROW_JOIN", "BJ-nonsense")
-	check("told to join", "BURROW_JOIN")
-	t.Setenv("BURROW_JOIN", "")
+	t.Setenv("NETSPLINE_JOIN", "BJ-nonsense")
+	check("told to join", "NETSPLINE_JOIN")
+	t.Setenv("NETSPLINE_JOIN", "")
 	other := account.NewIdentity()
 	r, _, err := account.Start("abc", other, "nas")
 	if err != nil {
@@ -1483,11 +1484,11 @@ func TestOldPairedPhone(t *testing.T) {
 	}
 	home.want(200, "PATCH", homeURL+"/api/devices/"+fmt.Sprint(phone.info["device_id"]), map[string]string{"name": "My phone"})
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", "")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "")
 	h.start()
 	check("without the line", homeURL, shareURL)
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	h.start()
 	check("with it again", homeURL, shareURL, netURL)
 	h.a.revokeDevices(ben.ID)

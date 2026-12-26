@@ -20,16 +20,16 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/localfs"
+	"netspline/internal/drive"
+	"netspline/internal/drive/localfs"
 )
 
 // The drive as other programs see it: really mounted, and used from a second process
-// that knows nothing of Burrow. The second process matters on Windows, which treats
+// that knows nothing of Netspline. The second process matters on Windows, which treats
 // the drive's own process as the one that keeps the files in sync, and it keeps a
 // hanging system call from hanging the test.
 
-const childEnv = "BURROW_DRIVE_TEST_CHILD"
+const childEnv = "NETSPLINE_DRIVE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(childEnv) != "" {
@@ -324,7 +324,7 @@ func mountWith(t *testing.T, change func(*drive.Options)) *mounted {
 	t.Helper()
 	m := drive.NewMounter()
 	if err := m.Available(); err != nil {
-		if os.Getenv("BURROW_REQUIRE_DRIVE") != "" {
+		if os.Getenv("NETSPLINE_REQUIRE_DRIVE") != "" {
 			t.Fatal(err)
 		}
 		t.Skip(err)
@@ -340,7 +340,7 @@ func mountWith(t *testing.T, change func(*drive.Options)) *mounted {
 	x.fs, err = localfs.New(x.owner)
 	must(t, err)
 	home := mountHome(t)
-	x.opt = drive.Options{Dir: filepath.Join(home, "state"), Path: filepath.Join(home, "Burrow"), DeviceName: "Laptop", Log: logger(t)}
+	x.opt = drive.Options{Dir: filepath.Join(home, "state"), Path: filepath.Join(home, "Netspline"), DeviceName: "Laptop", Log: logger(t)}
 	if change != nil {
 		change(&x.opt)
 	}

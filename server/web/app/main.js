@@ -26,7 +26,7 @@ function oldAddress() {
   if (location.hash.startsWith('#/') || !['view', 'path', 'dev', 'q', 'sel', 'share'].some(k => q.has(k))) return;
   const split = p => p.split('/').filter(Boolean), me = 'this';
   let linking = false;
-  try { linking = !!sessionStorage.getItem('burrow.linking'); sessionStorage.removeItem('burrow.linking'); } catch { /* storage can be off */ }
+  try { linking = !!sessionStorage.getItem('netspline.linking'); sessionStorage.removeItem('netspline.linking'); } catch { /* storage can be off */ }
   const to = {
     search: () => href('search', [], { q: g('q') }), shares: () => href('links', g('share') ? [me, g('share')] : []), activity: () => href('activity'), overview: () => href('settings', ['storage']),
     settings: () => href('settings', linking ? ['sign-in'] : []), users: () => href('settings', ['people', ...(g('user') ? [g('user')] : [])]), devices: () => href('devices', g('dev') ? [g('dev')] : []), trash: () => href('trash', g('dev') ? [g('dev')] : []),

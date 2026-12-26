@@ -21,7 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/drive"
+	"netspline/internal/drive"
 )
 
 type driveFS struct{ c *acct }

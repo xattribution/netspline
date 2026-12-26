@@ -1,11 +1,11 @@
 package main
 
-// Reach from anywhere: Burrow over tethersys, so phones reach it away from home
+// Reach from anywhere: Netspline over tethersys, so phones reach it away from home
 // without a port forwarded on the router or a reverse proxy.
 //
-// An admin turns it on in Settings. Burrow then runs burrow-tether (a small Rust
+// An admin turns it on in Settings. Netspline then runs netspline-tether (a small Rust
 // program next to it) and talks to it over stdin and stdout, one JSON object per
-// line, so there is no control port. burrow-tether forwards streams from its
+// line, so there is no control port. netspline-tether forwards streams from its
 // trusted peers to a loopback TLS listener here that serves what the public port
 // serves: the phone channel and share links. The phone's channel is end-to-end
 // encrypted and pinned inside that, so tethersys only decides who may knock.
@@ -33,8 +33,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"burrow/internal/product"
 )
 
 const tetherTagPrefix = "device:"
@@ -52,10 +50,10 @@ func viaTether(r *http.Request) bool {
 }
 
 type tetherStatus struct {
-	Available bool   `json:"available"` // burrow-tether is installed
+	Available bool   `json:"available"` // netspline-tether is installed
 	On        bool   `json:"on"`        // an admin turned it on
 	Running   bool   `json:"running"`
-	ID        string `json:"id,omitempty"` // this Burrow's tethersys id
+	ID        string `json:"id,omitempty"` // this server's tethersys id
 	Online    bool   `json:"online"`       // connected to a relay, so reachable from anywhere
 	Devices   int    `json:"devices"`      // phones that can reach it this way
 	Restarts  int    `json:"restarts,omitempty"`
@@ -88,12 +86,12 @@ type tether struct {
 	lnAddr string
 }
 
-// tetherBinary finds burrow-tether: BURROW_TETHER_BIN, the PATH, or next to burrow.
+// tetherBinary finds netspline-tether: NETSPLINE_TETHER_BIN, the PATH, or next to this program.
 func tetherBinary() string {
-	if v := strings.TrimSpace(os.Getenv("BURROW_TETHER_BIN")); v != "" {
+	if v := env("NETSPLINE_TETHER_BIN", ""); v != "" {
 		return v
 	}
-	if p, err := exec.LookPath("burrow-tether"); err == nil {
+	if p, err := exec.LookPath("netspline-tether"); err == nil {
 		return p
 	}
 	if exe, err := os.Executable(); err == nil {
@@ -101,11 +99,9 @@ func tetherBinary() string {
 		if runtime.GOOS == "windows" {
 			ext = ".exe"
 		}
-		for _, name := range []string{product.ID + "-tether", "burrow-tether"} { // the desktop installers use the first
-			p := filepath.Join(filepath.Dir(exe), name+ext)
-			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-				return p
-			}
+		p := filepath.Join(filepath.Dir(exe), "netspline-tether"+ext)
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return p
 		}
 	}
 	return ""
@@ -132,7 +128,7 @@ func (t *tether) set(on bool) {
 	}
 }
 
-// stop turns the bridge off and waits for it to exit (Burrow is shutting down).
+// stop turns the bridge off and waits for it to exit (Netspline is shutting down).
 func (t *tether) stop() {
 	t.mu.Lock()
 	done := t.done
@@ -198,7 +194,7 @@ func (t *tether) supervise(ctx context.Context, done chan struct{}) {
 	}
 }
 
-// run starts burrow-tether once and serves its replies until it exits.
+// run starts netspline-tether once and serves its replies until it exits.
 func (t *tether) run(ctx context.Context) error {
 	target, err := t.listener()
 	if err != nil {
@@ -209,7 +205,7 @@ func (t *tether) run(ctx context.Context) error {
 		return err
 	}
 	args := []string{"serve", "--target", target, "--data", dir}
-	if p := strings.TrimSpace(os.Getenv("BURROW_TETHER_PORT")); p != "" {
+	if p := env("NETSPLINE_TETHER_PORT", ""); p != "" {
 		args = append(args, "--port", p)
 	}
 	t.mu.Lock()
@@ -217,12 +213,12 @@ func (t *tether) run(ctx context.Context) error {
 		args = append(args, "--relay", r)
 	}
 	t.mu.Unlock()
-	if os.Getenv("BURROW_TETHER_LOCAL") == "1" { // tests: no relays, no discovery
+	if env("NETSPLINE_TETHER_LOCAL", "") == "1" { // tests: no relays, no discovery
 		args = append(args, "--local")
 	}
 	cmd := exec.Command(t.bin, args...)
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "BURROW_TETHER_LOG="+env("BURROW_TETHER_LOG", "warn"))
+	cmd.Env = append(os.Environ(), "NETSPLINE_TETHER_LOG="+env("NETSPLINE_TETHER_LOG", "warn"))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -297,7 +293,7 @@ func (t *tether) run(ctx context.Context) error {
 	return exit
 }
 
-var errTetherOff = errors.New("reach from anywhere is off on this Burrow")
+var errTetherOff = errors.New("reach from anywhere is off on this server")
 
 // call sends one command to the bridge and waits for its reply.
 func (t *tether) call(op string, fields map[string]any) (map[string]any, error) {
@@ -337,7 +333,7 @@ func (t *tether) call(op string, fields map[string]any) (map[string]any, error) 
 	}
 }
 
-// running is this Burrow's tethersys id while the bridge is up, else "".
+// running is this server's tethersys id while the bridge is up, else "".
 func (t *tether) running() string {
 	if t == nil {
 		return ""
@@ -432,7 +428,7 @@ func (t *tether) status() tetherStatus {
 		}
 	}
 	if !s.Available {
-		s.Error = "burrow-tether isn't installed next to Burrow. The Docker image includes it."
+		s.Error = "netspline-tether isn't installed next to Netspline. The Docker image includes it."
 	}
 	return s
 }
@@ -467,7 +463,7 @@ func (a *App) apiTether(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, a.tether.status())
 }
 
-// apiDeviceTether gives a paired phone a one-use invite to this Burrow's bridge.
+// apiDeviceTether gives a paired phone a one-use invite to this server's bridge.
 func (a *App) apiDeviceTether(w http.ResponseWriter, r *http.Request) {
 	id, inv, err := a.tether.invite(authOf(r).deviceID)
 	if err != nil {
@@ -487,7 +483,7 @@ const accountTagPrefix = "account:"
 
 // setRelays makes the bridge serve this device's account: it runs whenever the
 // Connect server names relays, and then uses only those. Turned on by hand in
-// Settings (a Burrow without an account), it works as it always did.
+// Settings (a server without an account), it works as it always did.
 func (t *tether) setRelays(relays []string) {
 	t.mu.Lock()
 	same := slices.Equal(t.relays, relays)

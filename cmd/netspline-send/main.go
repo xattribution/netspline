@@ -1,9 +1,9 @@
-// burrow-send sends files and folders to someone who gave you a code for it, in a
+// netspline-send sends files and folders to someone who gave you a code for it, in a
 // terminal. No account and nothing to install. It is built under the product's name,
 // netspline-send. desktop/send is the same with a window.
 package main
 
-import "burrow/internal/send/term"
+import "netspline/internal/send/term"
 
 var (
 	version    = "dev"

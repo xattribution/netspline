@@ -5,7 +5,7 @@ package main
 // or changes, the hosted tests then have to live without.
 //
 //   - it ends TLS itself, takes HTTP/2, and goes on to the origin with HTTP/1.1 over TLS,
-//     checking Burrow's own certificate as caPool and originServerName do
+//     checking Netspline's own certificate as caPool and originServerName do
 //   - two names lead to one port, any other to nothing
 //   - no request over 100 MB (413), and bodies are held back until they are whole
 //   - an answer has to begin within 100 seconds (524); nothing may be idle for that long
@@ -40,8 +40,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/ws"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
+	"netspline/internal/ws"
 )
 
 const cfMaxBody = 100_000_000
@@ -79,7 +80,7 @@ func newCloudflare(t testing.TB, origin, certFile string, names ...string) *clou
 	sum := sha256.Sum256(cert.Certificate[0])
 	cf := &cloudflare{t: t, names: names, limit: 100 * time.Second, pin: base64.RawURLEncoding.EncodeToString(sum[:]),
 		kept: map[string]*http.Response{}, keptB: map[string][]byte{}}
-	cf.origin = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: "burrow"}, DisableCompression: true, // originServerName
+	cf.origin = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: kept.Host}, DisableCompression: true, // originServerName
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", origin)
 		},
@@ -587,7 +588,7 @@ func TestTunnelFollowsTheProxy(t *testing.T) {
 		}
 		return h.tr.RoundTrip(r)
 	}))
-	const web, plain = "websocket", "burrow-tunnel/1"
+	const web, plain = "websocket", kept.Tunnel
 	c := d.n.a.acct
 	c.mu.Lock()
 	c.plainTo = ""
@@ -622,7 +623,7 @@ func TestNoTunnelForAPage(t *testing.T) {
 	for _, path := range []string{"/v1/tunnel", "/v1/events", "/r/" + id + "/api/d"} {
 		for _, origin := range []string{"https://evil.test", netURL} {
 			g := b.send("GET", netURL+path, nil, "Origin", origin, "Connection", "Upgrade", "Upgrade", "websocket", "Sec-WebSocket-Version", "13",
-				"Sec-WebSocket-Key", ws.Key(), "Sec-WebSocket-Protocol", "Burrow "+id)
+				"Sec-WebSocket-Key", ws.Key(), "Sec-WebSocket-Protocol", kept.Scheme+id)
 			if g.code != 401 {
 				t.Error(path, origin, g.code, g.body)
 			}
@@ -729,8 +730,8 @@ func TestNothingPrivateStaysAtCloudflare(t *testing.T) {
 
 // What the edge cuts off after 100 seconds. It takes its time, so it runs only when asked for.
 func TestQuietTunnelThroughCloudflare(t *testing.T) {
-	if os.Getenv("BURROW_SLOW_TESTS") == "" {
-		t.Skip("set BURROW_SLOW_TESTS=1; it takes four minutes")
+	if os.Getenv("NETSPLINE_SLOW_TESTS") == "" {
+		t.Skip("set NETSPLINE_SLOW_TESTS=1; it takes four minutes")
 	}
 	throughCloudflare.Store(true)
 	defer throughCloudflare.Store(false)

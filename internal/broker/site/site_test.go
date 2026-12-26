@@ -55,7 +55,7 @@ func cases() map[string]struct {
 		"reset":           {"reset.html", Reset{Site: only, CSRF: "tok", Key: "K", Username: "ann"}},
 		"pw privacy":      {"privacy.html", pw}, "only privacy": {"privacy.html", only}, "pw security": {"security.html", pw}, "only security": {"security.html", only},
 		"signin none": {"signin.html", SignIn{Site: s, Error: "Google didn't answer."}},
-		"consent":     {"consent.html", Consent{Site: s, DeviceKind: "mac", Email: "a@example.com", CSRF: "tok", Action: "/signin/confirm", Cancel: "burrow://signin?error=canceled"}},
+		"consent":     {"consent.html", Consent{Site: s, DeviceKind: "mac", Email: "a@example.com", CSRF: "tok", Action: "/signin/confirm", Cancel: "netspline://signin?error=canceled"}},
 		"device":      {"device.html", Device{Site: s, CSRF: "tok", Code: `"><script>`, Error: "That code isn't right."}},
 		"link":        {"link.html", s},
 		"message":     {"message.html", Message{Site: s, Title: "Done", Body: "Body", Action: &Link{"Close", "/account"}}},
@@ -124,7 +124,7 @@ func TestPages(t *testing.T) {
 func TestConsentCanReturnToTheApp(t *testing.T) {
 	c := cases()["consent"]
 	w := render(t, c.page, c.data)
-	if !strings.Contains(w.Body.String(), `href="burrow://signin?error=canceled"`) {
+	if !strings.Contains(w.Body.String(), `href="netspline://signin?error=canceled"`) {
 		t.Error("the cancel link was blanked")
 	}
 	d := c.data.(Consent)
@@ -137,7 +137,7 @@ func TestConsentCanReturnToTheApp(t *testing.T) {
 		t.Error("an iPad is called an iPhone")
 	}
 	csp := w.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "http://127.0.0.1:* burrow: netspline:") || !strings.Contains(csp, "frame-ancestors 'none'") {
+	if !strings.Contains(csp, "http://127.0.0.1:* netspline:") || !strings.Contains(csp, "frame-ancestors 'none'") {
 		t.Errorf("csp %q", csp)
 	}
 	if strings.Contains(csp, "unsafe") || w.Header().Get("Cache-Control") != "no-store" {
@@ -196,7 +196,7 @@ func TestLLMs(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := w.Body.String()
-	for _, want := range []string{"BURROW_JOIN", "deploy/connect/README.md", Default().Image, "https://connect.example.com/v1/config"} {
+	for _, want := range []string{"NETSPLINE_JOIN", "deploy/connect/README.md", Default().Image, "https://connect.example.com/v1/config"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("missing %q", want)
 		}

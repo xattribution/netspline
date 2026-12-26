@@ -19,6 +19,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // devClient is a reference client for the phone channel, written from the
@@ -87,9 +89,9 @@ func pairWith(t *testing.T, c *http.Client, base, link, name string) (*devClient
 	var l [2]byte
 	binary.BigEndian.PutUint16(l[:], uint16(len(info)+chTag))
 	aad := concat(head, l[:])
-	sealed := chSeal(chKey(concat(kqr, nonce), "burrow-v1 pair info"), info, aad)
+	sealed := chSeal(chKey(concat(kqr, nonce), kept.Channel+"pair info"), info, aad)
 	body := concat(aad, sealed)
-	req := concat(body, chMac(chKey(kqr, "burrow-v1 pair auth"), body))
+	req := concat(body, chMac(chKey(kqr, kept.Channel+"pair auth"), body))
 	code, reply, err := postBin(c, base+"/api/d/pair", req)
 	if err != nil || code != 200 {
 		return nil, code, err
@@ -103,11 +105,11 @@ func pairWith(t *testing.T, c *http.Client, base, link, name string) (*devClient
 		return nil, code, err
 	}
 	prk, th := chPRK(kqr, ss, req, reply[:rh])
-	payload, err := chOpen(chExpand(prk, "burrow-v1 pair payload"), reply[rh:], th)
+	payload, err := chOpen(chExpand(prk, kept.Channel+"pair payload"), reply[rh:], th)
 	if err != nil {
 		return nil, code, err
 	}
-	d := &devClient{t: t, base: base, c: c, devID: reply[1 : 1+chIDLen], dk: chExpand(prk, "burrow-v1 device key")}
+	d := &devClient{t: t, base: base, c: c, devID: reply[1 : 1+chIDLen], dk: chExpand(prk, kept.Channel+"device key")}
 	_ = json.Unmarshal(payload, &d.info)
 	return d, code, nil
 }
@@ -117,7 +119,7 @@ func (d *devClient) hello() int {
 	d.t.Helper()
 	dk, x, nonce := kemOffer()
 	body := concat([]byte{chVersion}, d.devID, nonce, dk.EncapsulationKey().Bytes(), x.PublicKey().Bytes())
-	req := concat(body, chMac(chKey(d.dk, "burrow-v1 hello auth"), body))
+	req := concat(body, chMac(chKey(d.dk, kept.Channel+"hello auth"), body))
 	code, reply, err := postBin(d.c, d.base+"/api/d/hello", req)
 	if err != nil {
 		d.t.Fatal(err)
@@ -131,12 +133,12 @@ func (d *devClient) hello() int {
 		d.t.Fatal(err)
 	}
 	prk, th := chPRK(d.dk, ss, req, reply[:rh])
-	payload, err := chOpen(chExpand(prk, "burrow-v1 hello payload"), reply[rh:], th)
+	payload, err := chOpen(chExpand(prk, kept.Channel+"hello payload"), reply[rh:], th)
 	if err != nil {
 		d.t.Fatalf("hello payload: %v", err)
 	}
 	_ = json.Unmarshal(payload, &d.info)
-	d.sid, d.sk, d.msg = reply[1:1+chIDLen], chExpand(prk, "burrow-v1 session"), 0
+	d.sid, d.sk, d.msg = reply[1:1+chIDLen], chExpand(prk, kept.Channel+"session"), 0
 	return 200
 }
 
@@ -159,7 +161,7 @@ func (d *devClient) seal(method, path string, hdr map[string]string, body []byte
 	h, _ := json.Marshal(innerReq{Method: method, URL: path, Header: hdr, Length: &l})
 	var out bytes.Buffer
 	out.Write(head)
-	sw := newSegWriter(&out, chExpand(d.sk, "burrow-v1 c2s "+string(head[1+chIDLen:])), head, nil)
+	sw := newSegWriter(&out, chExpand(d.sk, kept.Channel+"c2s "+string(head[1+chIDLen:])), head, nil)
 	_ = writeFrame(sw, h)
 	_, _ = sw.Write(body)
 	_ = sw.Close()
@@ -180,7 +182,7 @@ func (d *devClient) send(raw []byte) tunnelResp {
 	if len(reply) == 0 || reply[0] != chVersion {
 		return tunnelResp{outer: code, err: errChFrame}
 	}
-	sr := newSegReader(bytes.NewReader(reply[1:]), chExpand(d.sk, "burrow-v1 s2c "+string(head[1+chIDLen:])), head, nil)
+	sr := newSegReader(bytes.NewReader(reply[1:]), chExpand(d.sk, kept.Channel+"s2c "+string(head[1+chIDLen:])), head, nil)
 	hb, err := readFrame(sr)
 	if err != nil {
 		return tunnelResp{outer: code, err: err}
@@ -206,7 +208,7 @@ func pairedDevice(t *testing.T, e *tenv, name string) *devClient {
 	if err := json.Unmarshal(e.do("POST", "/api/devices/pair", nil, 200), &start); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(start.QR, "data:image/png;base64,") || !strings.HasPrefix(start.Link, "burrow://pair?") {
+	if !strings.HasPrefix(start.QR, "data:image/png;base64,") || !strings.HasPrefix(start.Link, kept.Pair) {
 		t.Fatalf("pairing start: %+v", start)
 	}
 	d, code, err := pairWith(t, http.DefaultClient, e.srv.URL, start.Link, name)

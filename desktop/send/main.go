@@ -1,5 +1,5 @@
 // The sending program with a window: for someone who was given a code or a link and has
-// files to send. One file, nothing to install and no account. cmd/burrow-send is the same
+// files to send. One file, nothing to install and no account. cmd/netspline-send is the same
 // for a terminal, and what this one falls back to where no window can be opened.
 package main
 
@@ -12,8 +12,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"burrow/internal/product"
-	"burrow/internal/send/term"
+	"netspline/internal/product"
+	"netspline/internal/send/term"
 )
 
 var (

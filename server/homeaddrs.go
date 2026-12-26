@@ -1,8 +1,8 @@
 package main
 
-// The addresses at which this Burrow is reached without the Connect server. On a computer
+// The addresses at which this server is reached without the Connect server. On a computer
 // they are those of its interfaces. A container can't see them: there they are what an admin
-// wrote down, and what admins' browsers used to open it, as long as Burrow itself answers.
+// wrote down, and what admins' browsers used to open it, as long as Netspline itself answers.
 
 import (
 	"context"
@@ -26,7 +26,7 @@ const (
 	homeCheck = 5 * time.Minute
 )
 
-// homeSeen is an address someone reached this Burrow by.
+// homeSeen is an address someone reached this server by.
 type homeSeen struct {
 	URL  string `json:"url"`
 	Used int64  `json:"used"`         // when someone last did
@@ -127,7 +127,7 @@ func hostIP(host string) (netip.Addr, bool) {
 	return ip.Unmap(), err == nil && ip.Zone() == ""
 }
 
-// proxied: r came through something that isn't this Burrow, whether that is trusted or not.
+// proxied: r came through something that isn't this server, whether that is trusted or not.
 func proxied(r *http.Request) bool {
 	for _, k := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded", "Cf-Ray", "Cf-Connecting-Ip"} {
 		if r.Header.Get(k) != "" {
@@ -268,7 +268,7 @@ func (a *App) checkHomes(ctx context.Context) bool {
 	return !slices.Equal(was, is)
 }
 
-// whoAnswers is "me" for this Burrow's own certificate, "other" for another one, "nobody".
+// whoAnswers is "me" for this server's own certificate, "other" for another one, "nobody".
 func whoAnswers(ctx context.Context, at string, pins []string) string {
 	u, err := url.Parse(at)
 	if err != nil {

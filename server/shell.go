@@ -1,6 +1,6 @@
 package main
 
-// What the app's page can't do by itself inside a desktop window, and asks Burrow
+// What the app's page can't do by itself inside a desktop window, and asks Netspline
 // for: opening the person's browser, saving a file to Downloads, and starting with
 // the computer (which the desktop shell knows how to do).
 
@@ -23,7 +23,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 type shellAnswer struct {
@@ -303,7 +303,7 @@ func (s *appServer) fetchTo(u *User, device, p string, zip bool, dir string, x *
 	}
 	s.saves.set(x, func() { x.Total = total })
 
-	tmp, err := os.CreateTemp(dir, ".burrow-save-*")
+	tmp, err := os.CreateTemp(dir, ".netspline-save-*")
 	if err != nil {
 		return errors.New(product.Name + " can't write to your Downloads folder")
 	}

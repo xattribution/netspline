@@ -37,9 +37,10 @@ function page() {
   const max = Number(form.dataset.max || 0);
   // storage can be blocked; nothing here depends on it
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* blocked */ } return ''; };
-  const who = store('burrow-who') || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36)).join('');
-  store('burrow-who', who);
-  const oldKey = i => ['burrow-up', form.action, i.path, i.file.size, i.file.lastModified].join('|'); // from the page before this one
+  const OLD = 'burrow-'; // the name before Netspline: a browser finds what it began to send under it
+  const who = store(OLD + 'who') || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36)).join('');
+  store(OLD + 'who', who);
+  const oldKey = i => [OLD + 'up', form.action, i.path, i.file.size, i.file.lastModified].join('|'); // from the page before this one
   let send, est = '', reading = '', wake = null, said = '';
   const fresh = () => { send = new Send({ who, line: base + 'line', url: (a, q) => base + a + (q && Object.keys(q).length ? '?' + new URLSearchParams(q) : ''), changed: draw, old: i => store(oldKey(i)) }); est = ''; };
 
@@ -186,12 +187,12 @@ function page() {
     said = '';
     if (program) program.hidden = true;
     holdScreen(true);
-    const keep = setInterval(() => { if (s.id) { store('burrow-send|' + here, s.id); clearInterval(keep); } }, 500);
+    const keep = setInterval(() => { if (s.id) { store(OLD + 'send|' + here, s.id); clearInterval(keep); } }, 500);
     await s.run();
     clearInterval(keep);
     holdScreen(false);
     if (s.state === 'done') {
-      store('burrow-send|' + here, '');
+      store(OLD + 'send|' + here, '');
       for (const i of s.items) store(oldKey(i), '');
       if (form.dataset.reload && !s.items.some(i => i.changed || i.saved)) setTimeout(() => { if (send === s) location.assign(`${here}?uploaded=${s.items.length}`); }, 1500);
     }
@@ -206,8 +207,8 @@ function page() {
 
   fresh(); draw();
   // a send that this browser began and didn't finish
-  const before = store('burrow-send|' + here);
+  const before = store(OLD + 'send|' + here);
   if (before) send.request('POST', 'check', {}, JSON.stringify({ send: before })).then(({ d }) => {
-    if (d?.files && !d.complete) { said = `Not finished yet: ${d.got_files.toLocaleString('en-US')} of ${count(d.files, 'file')} arrived, ${size(d.got_bytes)} of ${size(d.bytes)}. Choose the same files or folders again, and only the rest is sent.`; draw(); } else store('burrow-send|' + here, '');
+    if (d?.files && !d.complete) { said = `Not finished yet: ${d.got_files.toLocaleString('en-US')} of ${count(d.files, 'file')} arrived, ${size(d.got_bytes)} of ${size(d.bytes)}. Choose the same files or folders again, and only the rest is sent.`; draw(); } else store(OLD + 'send|' + here, '');
   });
 }

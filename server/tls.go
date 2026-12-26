@@ -1,12 +1,12 @@
 package main
 
-// Transport security. Burrow only speaks HTTPS: every port terminates TLS 1.3
+// Transport security. Netspline only speaks HTTPS: every port terminates TLS 1.3
 // itself, so nothing travels in plain text, including the hop from a reverse
-// proxy to Burrow. Key exchange prefers the hybrid post-quantum groups Go offers
+// proxy to Netspline. Key exchange prefers the hybrid post-quantum groups Go offers
 // (X25519MLKEM768 and friends) and falls back to X25519/P-256 only for clients
-// that lack them, unless BURROW_TLS_PQ_ONLY is set.
+// that lack them, unless NETSPLINE_TLS_PQ_ONLY is set.
 //
-// The certificate comes from BURROW_TLS_CERT/BURROW_TLS_KEY (reloaded when the
+// The certificate comes from NETSPLINE_TLS_CERT/NETSPLINE_TLS_KEY (reloaded when the
 // files change, so renewals need no restart) or, if those aren't set, from a
 // self-signed certificate generated once into the state folder. A reverse proxy
 // can pin that certificate.
@@ -35,6 +35,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"netspline/internal/kept"
+	"netspline/internal/setting"
 )
 
 // pqGroups are the hybrid post-quantum key exchanges, in preference order.
@@ -124,7 +127,7 @@ func certFingerprint(c *tls.Certificate) string {
 func newCertSource(cfg Config) (*certSource, error) {
 	if cfg.TLSCert != "" || cfg.TLSKey != "" {
 		if cfg.TLSCert == "" || cfg.TLSKey == "" {
-			return nil, errors.New("set both BURROW_TLS_CERT and BURROW_TLS_KEY, or neither")
+			return nil, errors.New(setting.Words("set both NETSPLINE_TLS_CERT and NETSPLINE_TLS_KEY, or neither"))
 		}
 		c := &certSource{certFile: cfg.TLSCert, keyFile: cfg.TLSKey}
 		if err := c.load(); err != nil {
@@ -133,7 +136,11 @@ func newCertSource(cfg Config) (*certSource, error) {
 		return c, nil
 	}
 	dir := filepath.Join(cfg.StateDir, "tls")
-	c := &certSource{certFile: filepath.Join(dir, "burrow.crt"), keyFile: filepath.Join(dir, "burrow.key")}
+	name := filepath.Join(dir, "netspline")
+	if _, err := os.Stat(filepath.Join(dir, kept.Cert+".crt")); err == nil { // proxies and devices know that one
+		name = filepath.Join(dir, kept.Cert)
+	}
+	c := &certSource{certFile: name + ".crt", keyFile: name + ".key"}
 	if err := c.load(); err == nil {
 		return c, nil
 	}
@@ -143,7 +150,7 @@ func newCertSource(cfg Config) (*certSource, error) {
 	return c, c.load()
 }
 
-// writeSelfSigned makes an ECDSA P-256 certificate for the name "burrow" (what a
+// writeSelfSigned makes an ECDSA P-256 certificate for the name "netspline" (what a
 // proxy verifies when it pins it), localhost and this machine's hostname.
 func writeSelfSigned(certFile, keyFile string) error {
 	if err := os.MkdirAll(filepath.Dir(certFile), 0o700); err != nil {
@@ -157,13 +164,13 @@ func writeSelfSigned(certFile, keyFile string) error {
 	if err != nil {
 		return err
 	}
-	names := []string{"burrow", "localhost"}
+	names := []string{"netspline", kept.Host, "localhost"}
 	if h, err := os.Hostname(); err == nil && h != "" && h != "localhost" {
 		names = append(names, h)
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "burrow"},
+		Subject:               pkix.Name{CommonName: "netspline"},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().AddDate(10, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,

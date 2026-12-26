@@ -10,7 +10,7 @@ concurrency:
   group: connect-${{ github.ref }}
   cancel-in-progress: true
 env:
-  BURROW_REQUIRE_DRIVE: '1' # a missing facility fails instead of being skipped
+  NETSPLINE_REQUIRE_DRIVE: '1' # a missing facility fails instead of being skipped
   VERSION: 0.1.${{ github.run_number }}
 jobs:
   # what changed since the last run that passed decides which of the others run (ci/jobs.sh)
@@ -72,12 +72,12 @@ jobs:
       - run: node server/web/app/test/_test.mjs
       - run: node server/web/app/test/_real.mjs   # the real program: a server, a computer that joins it, a browser at both
         if: success() || failure()
-      # real folders dropped on the page behind a link, against a real Burrow
+      # real folders dropped on the page behind a link, against a real server
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: node server/web/test/_share.mjs
 
-  # One state folder: a released Burrow, this one as its own Connect server, and back.
+  # One state folder: a released Netspline, this one as its own Connect server, and back.
   upgrade:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'upgrade')
@@ -158,7 +158,7 @@ jobs:
             Start-Sleep 1
             if (Test-Path "$env:LOCALAPPDATA\$env:APP_NAME\app.json") {
               $a = Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\app.json" | ConvertFrom-Json
-              try { if ((Invoke-WebRequest "http://$($a.addr)/healthz" -UseBasicParsing).Content -match 'burrow app') { $ok = $true; break } } catch {}
+              try { if ((Invoke-WebRequest "http://$($a.addr)/healthz" -UseBasicParsing).StatusCode -eq 200) { $ok = $true; break } } catch {}
             }
           }
           if (-not $ok) { Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\$env:APP_SLUG.log" -ErrorAction SilentlyContinue; throw 'The app did not start' }
@@ -229,16 +229,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/connect/Dockerfile -t burrow-connect .
+      - run: docker build -f deploy/connect/Dockerfile -t netspline-connect .
       - name: The TrueNAS app starts as it is written
         run: |
-          docker tag burrow-connect ghcr.io/xattribution/netspline:connect-preview # this commit's, not the published one
+          docker tag netspline-connect ghcr.io/xattribution/netspline:connect-preview # this commit's, not the published one
           app="docker compose -f deploy/connect/truenas-app.yaml"
           $app up -d --wait --wait-timeout 90 || { $app logs; exit 1; }
           curl -fsS http://127.0.0.1:47834/v1/config | grep -F '"providers":["password"]'
           $app logs | grep -F 'first launch: open https://connect.example.com/setup#'
-          $app exec -T connect /burrow-connect invite | grep -F https://connect.example.com/setup#
-          $app exec -T connect /burrow-connect backup /data/backup.db
+          $app exec -T connect /netspline-connect invite | grep -F https://connect.example.com/setup#
+          $app exec -T connect /netspline-connect backup /data/backup.db
           $app cp connect:/data/backup.db backup.db && test -s backup.db
           $app down -v
 
@@ -262,20 +262,16 @@ jobs:
           file: deploy/connect/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/xattribution/netspline:connect-preview
-            ghcr.io/xattribution/burrow:connect-preview
+          tags: ghcr.io/xattribution/netspline:connect-preview
           build-args: VERSION=preview-${{ github.event.pull_request.head.sha }}
-      # the whole Burrow with its own Connect server, to try before it is released
+      # the whole server with its own Connect server, to try before it is released
       - uses: docker/build-push-action@v6
         env: { DOCKER_BUILD_RECORD_UPLOAD: false }
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/xattribution/netspline:preview
-            ghcr.io/xattribution/burrow:preview
+          tags: ghcr.io/xattribution/netspline:preview
           build-args: VERSION=preview-${{ github.event.pull_request.head.sha }}
           cache-from: type=gha,scope=preview
           cache-to: type=gha,scope=preview,mode=max

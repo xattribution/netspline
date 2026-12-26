@@ -1,6 +1,6 @@
 package main
 
-// Connected NAS: other Burrow servers and SMB shares that this Burrow reaches
+// Connected NAS: other Netspline servers and SMB shares that this server reaches
 // itself and shows as extra libraries. An admin adds them in Settings; who sees
 // one is decided by the same folder grants as any library (its name is the top
 // folder). Their passwords and tokens are sealed with a key kept in the state
@@ -40,6 +40,8 @@ import (
 	"time"
 
 	smb2 "github.com/cloudsoda/go-smb2"
+
+	"netspline/internal/kept"
 )
 
 // remoteFS is one connected NAS, addressed with slash paths inside it ("" is its top).
@@ -60,7 +62,7 @@ type remoteFS interface {
 }
 
 type remoteConfig struct {
-	Kind string `json:"kind"` // smb or burrow
+	Kind string `json:"kind"` // smb or kept.Remote
 	// SMB share
 	Host     string `json:"host,omitempty"`
 	Port     int    `json:"port,omitempty"`
@@ -68,7 +70,7 @@ type remoteConfig struct {
 	User     string `json:"user,omitempty"`
 	Password string `json:"password,omitempty"`
 	Domain   string `json:"domain,omitempty"`
-	// another Burrow
+	// another server
 	URL   string `json:"url,omitempty"`
 	Token string `json:"token,omitempty"`
 	Pin   string `json:"pin,omitempty"` // SHA-256 of its certificate, for a self-signed one
@@ -107,7 +109,7 @@ func (c *remoteConfig) check() error {
 		if c.Port < 1 || c.Port > 65535 {
 			return errors.New("that port isn't valid")
 		}
-	case "burrow":
+	case kept.Remote:
 		u, err := normalizeURL(c.URL)
 		if err != nil {
 			return err
@@ -118,10 +120,10 @@ func (c *remoteConfig) check() error {
 			return errors.New("the certificate fingerprint should be 64 hex digits")
 		}
 		if c.Token == "" {
-			return errors.New("paste an API token made on that Burrow")
+			return errors.New("paste an API token made on that server")
 		}
 	default:
-		return errors.New("kind must be smb or burrow")
+		return errors.New("kind must be smb or " + kept.Remote)
 	}
 	return nil
 }
@@ -130,7 +132,7 @@ func (c remoteConfig) dial() (remoteFS, error) {
 	if c.Kind == "smb" {
 		return dialSMB(c)
 	}
-	return dialBurrow(c)
+	return dialServer(c)
 }
 
 // ---------- the registry ----------
@@ -180,11 +182,11 @@ func (l *remoteLib) do(fn func(remoteFS) error) error {
 	}
 }
 
-// put makes a new file of src. Another Burrow goes on where an earlier try stopped, and
+// put makes a new file of src. Another server goes on where an earlier try stopped, and
 // is waited for as long as patience says.
 func (l *remoteLib) put(ctx context.Context, p string, src *upSource, mtime time.Time, patience time.Duration) error {
 	return l.do(func(c remoteFS) error {
-		if b, ok := c.(*burrowFS); ok {
+		if b, ok := c.(*serverFS); ok {
 			return b.send(ctx, p, src, patience)
 		}
 		r, err := src.open(0)
@@ -196,10 +198,10 @@ func (l *remoteLib) put(ctx context.Context, p string, src *upSource, mtime time
 }
 
 // forget deletes the part of a file that isn't going to be finished. If that fails, the
-// other Burrow clears it away after a week.
+// other server clears it away after a week.
 func (l *remoteLib) forget(src *upSource) {
 	l.mu.Lock()
-	b, ok := l.conn.(*burrowFS)
+	b, ok := l.conn.(*serverFS)
 	l.mu.Unlock()
 	if !ok || src.mark.ID == "" {
 		return
@@ -344,7 +346,7 @@ func (a *App) seal(b []byte) ([]byte, error) {
 	if _, err := rand.Read(n); err != nil {
 		return nil, err
 	}
-	return g.Seal(n, n, b, []byte("burrow-remote")), nil
+	return g.Seal(n, n, b, []byte(kept.Remotes)), nil
 }
 
 func (a *App) unseal(b []byte) ([]byte, error) {
@@ -357,7 +359,7 @@ func (a *App) unseal(b []byte) ([]byte, error) {
 	if len(b) < g.NonceSize() {
 		return nil, errors.New("sealed config is too short")
 	}
-	return g.Open(nil, b[:g.NonceSize()], b[g.NonceSize():], []byte("burrow-remote"))
+	return g.Open(nil, b[:g.NonceSize()], b[g.NonceSize():], []byte(kept.Remotes))
 }
 
 // ---------- admin API ----------
@@ -666,9 +668,9 @@ func (s *smbFS) Close() error {
 	return s.sess.Logoff()
 }
 
-// ---------- another Burrow ----------
+// ---------- another server ----------
 
-type burrowFS struct {
+type serverFS struct {
 	base   string // its URL
 	token  string
 	folder string
@@ -679,27 +681,27 @@ type burrowFS struct {
 // remoteDialWait: others who want the same NAS wait while one connects.
 var remoteDialWait = 30 * time.Second
 
-func dialBurrow(c remoteConfig) (remoteFS, error) {
-	b := &burrowFS{base: c.URL, token: c.Token, folder: c.Folder, hc: pinnedClient(c.Pin)}
+func dialServer(c remoteConfig) (remoteFS, error) {
+	b := &serverFS{base: c.URL, token: c.Token, folder: c.Folder, hc: pinnedClient(c.Pin)}
 	ctx, cancel := context.WithTimeout(context.Background(), remoteDialWait)
 	defer cancel()
 	resp, err := b.do(ctx, "GET", "/api/ls?path="+urlQ(b.folder), nil, -1, nil)
 	if err != nil {
-		return nil, burrowErr(err)
+		return nil, serverErr(err)
 	}
 	resp.Body.Close()
 	return b, nil
 }
 
-func (b *burrowFS) full(p string) string { return strings.Trim(path.Join(b.folder, p), "/") }
+func (b *serverFS) full(p string) string { return strings.Trim(path.Join(b.folder, p), "/") }
 
-func (b *burrowFS) call(method, u string, body io.Reader, hdr map[string]string) (*http.Response, error) {
+func (b *serverFS) call(method, u string, body io.Reader, hdr map[string]string) (*http.Response, error) {
 	resp, err := b.do(context.Background(), method, u, body, -1, hdr)
-	return resp, burrowErr(err)
+	return resp, serverErr(err)
 }
 
 // do sends one request. An answer that isn't a success comes as an *errStatus.
-func (b *burrowFS) do(ctx context.Context, method, u string, body io.Reader, n int64, hdr map[string]string) (*http.Response, error) {
+func (b *serverFS) do(ctx context.Context, method, u string, body io.Reader, n int64, hdr map[string]string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, b.base+u, body)
 	if err != nil {
 		return nil, err
@@ -708,7 +710,7 @@ func (b *burrowFS) do(ctx context.Context, method, u string, body io.Reader, n i
 		req.ContentLength = n
 	}
 	req.Header.Set("Authorization", "Bearer "+b.token)
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set(kept.Header, "1") // that server may be an older one
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
@@ -731,14 +733,14 @@ func (b *burrowFS) do(ctx context.Context, method, u string, body io.Reader, n i
 	return nil, &errStatus{resp.StatusCode, e.Error}
 }
 
-func burrowErr(err error) error {
+func serverErr(err error) error {
 	var es *errStatus
 	if !errors.As(err, &es) {
 		return err
 	}
 	switch es.Status {
 	case 401:
-		return errors.New("that Burrow didn't accept the token; make a new one there")
+		return errors.New("that server didn't accept the token; make a new one there")
 	case 403:
 		return fmt.Errorf("%w: %s", errNoWrite, es.Msg)
 	case 404:
@@ -749,7 +751,7 @@ func burrowErr(err error) error {
 	return errors.New(es.Msg)
 }
 
-func (b *burrowFS) json(method, u string, in, out any) error {
+func (b *serverFS) json(method, u string, in, out any) error {
 	var body io.Reader
 	hdr := map[string]string{}
 	if in != nil {
@@ -772,7 +774,7 @@ func (b *burrowFS) json(method, u string, in, out any) error {
 	return json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(out)
 }
 
-// remoteInfo is a file or folder another Burrow described.
+// remoteInfo is a file or folder another server described.
 type remoteInfo struct{ e Entry }
 
 func (i remoteInfo) Name() string       { return i.e.Name }
@@ -787,7 +789,7 @@ func (i remoteInfo) Mode() fs.FileMode {
 	return 0o644
 }
 
-func (b *burrowFS) Stat(p string) (fs.FileInfo, error) {
+func (b *serverFS) Stat(p string) (fs.FileInfo, error) {
 	full := b.full(p)
 	if full == "" {
 		return remoteInfo{Entry{Name: "", IsDir: true}}, nil
@@ -799,7 +801,7 @@ func (b *burrowFS) Stat(p string) (fs.FileInfo, error) {
 	return remoteInfo{out.Entry}, nil
 }
 
-func (b *burrowFS) ReadDir(p string) ([]fs.FileInfo, error) {
+func (b *serverFS) ReadDir(p string) ([]fs.FileInfo, error) {
 	var out struct{ Entries []Entry }
 	if err := b.json("GET", "/api/ls?path="+urlQ(b.full(p)), nil, &out); err != nil {
 		return nil, err
@@ -811,7 +813,7 @@ func (b *burrowFS) ReadDir(p string) ([]fs.FileInfo, error) {
 	return list, nil
 }
 
-func (b *burrowFS) Open(p string) (io.ReadSeekCloser, fs.FileInfo, error) {
+func (b *serverFS) Open(p string) (io.ReadSeekCloser, fs.FileInfo, error) {
 	fi, err := b.Stat(p)
 	if err != nil {
 		return nil, nil, err
@@ -822,9 +824,9 @@ func (b *burrowFS) Open(p string) (io.ReadSeekCloser, fs.FileInfo, error) {
 	return &httpSeeker{b: b, path: b.full(p), size: fi.Size()}, fi, nil
 }
 
-// httpSeeker reads a file from another Burrow, with a range request after each seek.
+// httpSeeker reads a file from another server, with a range request after each seek.
 type httpSeeker struct {
-	b    *burrowFS
+	b    *serverFS
 	path string
 	size int64
 	pos  int64
@@ -858,7 +860,7 @@ func (h *httpSeeker) Read(p []byte) (int, error) {
 
 var (
 	remotePatience = 2 * time.Minute // while reading
-	errCut         = errors.New("the connection to the other Burrow broke")
+	errCut         = errors.New("the connection to the other server broke")
 )
 
 func (h *httpSeeker) connect() error {
@@ -876,7 +878,7 @@ func (h *httpSeeker) connect() error {
 	date, from := resp.Header.Get("Last-Modified"), fmt.Sprintf("bytes %d-", h.pos)
 	switch {
 	case h.pos > 0 && (resp.StatusCode != http.StatusPartialContent || !strings.HasPrefix(resp.Header.Get("Content-Range"), from)):
-		err = errors.New("the other Burrow didn't answer a range request")
+		err = errors.New("the other server didn't answer a range request")
 	case h.date != "" && date != h.date, h.pos == 0 && resp.ContentLength >= 0 && resp.ContentLength != h.size,
 		h.pos > 0 && !strings.HasSuffix(resp.Header.Get("Content-Range"), fmt.Sprintf("/%d", h.size)):
 		err = errCopyChanged
@@ -926,9 +928,9 @@ func (h *httpSeeker) Close() error {
 	return err
 }
 
-// Put uploads through the other Burrow's resumable uploads, which check the file end to
+// Put uploads through the other server's resumable uploads, which check the file end to
 // end. Within the call it goes on after a broken line if r can go back.
-func (b *burrowFS) Put(p string, r io.Reader, size int64, mtime time.Time) error {
+func (b *serverFS) Put(p string, r io.Reader, size int64, mtime time.Time) error {
 	src := &upSource{mark: upMark{Size: size, Mtime: mtime.UnixMilli()}, open: func(off int64) (io.Reader, error) {
 		if s, ok := r.(io.Seeker); ok {
 			_, err := s.Seek(off, io.SeekStart)
@@ -941,25 +943,25 @@ func (b *burrowFS) Put(p string, r io.Reader, size int64, mtime time.Time) error
 	return b.send(context.Background(), p, src, time.Minute)
 }
 
-func (b *burrowFS) send(ctx context.Context, p string, src *upSource, patience time.Duration) error {
+func (b *serverFS) send(ctx context.Context, p string, src *upSource, patience time.Duration) error {
 	dir, name := path.Split(b.full(p))
 	to := upTo{Dir: strings.TrimSuffix(dir, "/"), Name: name, Conflict: "fail", ExpectSize: -1, ExpectMtime: -1}
-	w := &burrowWire{b: b, patience: patience, heard: time.Now()}
+	w := &serverWire{b: b, patience: patience, heard: time.Now()}
 	began := src.mark.ID == ""
 	_, err := sendUp(ctx, w, src, to)
 	if errors.Is(err, errUploadGone) && !began {
 		_, err = sendUp(ctx, w, src, to) // cleared away over there
 	}
-	return burrowErr(err)
+	return serverErr(err)
 }
 
-type burrowWire struct {
-	b        *burrowFS
+type serverWire struct {
+	b        *serverFS
 	patience time.Duration
 	heard    time.Time
 }
 
-func (w *burrowWire) ask(ctx context.Context, method, uri string, in, out any) error {
+func (w *serverWire) ask(ctx context.Context, method, uri string, in, out any) error {
 	var j []byte
 	hdr := map[string]string{}
 	if in != nil {
@@ -985,7 +987,7 @@ func (w *burrowWire) ask(ctx context.Context, method, uri string, in, out any) e
 	}
 }
 
-func (w *burrowWire) put(ctx context.Context, uri string, body io.Reader, n int64, out any) error {
+func (w *serverWire) put(ctx context.Context, uri string, body io.Reader, n int64, out any) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	watch := time.AfterFunc(copyStall, cancel)
@@ -1001,10 +1003,10 @@ func (w *burrowWire) put(ctx context.Context, uri string, body io.Reader, n int6
 	return err
 }
 
-func (w *burrowWire) old() *atomic.Bool { return &w.b.oldUp }
+func (w *serverWire) old() *atomic.Bool { return &w.b.oldUp }
 
-// again waits after a broken line, or a proxy that says the other Burrow is away.
-func (w *burrowWire) again(ctx context.Context, err error, try int) error {
+// again waits after a broken line, or a proxy that says the other server is away.
+func (w *serverWire) again(ctx context.Context, err error, try int) error {
 	if errors.Is(err, errStillSaving) && sleep(ctx, time.Second) {
 		w.heard = time.Now()
 		return nil
@@ -1019,16 +1021,16 @@ func (w *burrowWire) again(ctx context.Context, err error, try int) error {
 	return nil
 }
 
-func (b *burrowFS) Mkdir(p string) error {
+func (b *serverFS) Mkdir(p string) error {
 	return b.json("POST", "/api/fs/mkdir", map[string]any{"path": b.full(p)}, nil)
 }
 
-func (b *burrowFS) Rename(from, to string) error {
+func (b *serverFS) Rename(from, to string) error {
 	return b.json("POST", "/api/fs/move", map[string]any{"from": b.full(from), "to": b.full(to)}, nil)
 }
 
-// Trash deletes it on the other Burrow, which keeps it in its own trash.
-func (b *burrowFS) Trash(p, _ string) (string, error) {
+// Trash deletes it on the other server, which keeps it in its own trash.
+func (b *serverFS) Trash(p, _ string) (string, error) {
 	var out []struct {
 		OK    bool   `json:"ok"`
 		Error string `json:"error"`
@@ -1046,17 +1048,17 @@ func (b *burrowFS) Trash(p, _ string) (string, error) {
 	return "", nil
 }
 
-func (b *burrowFS) RemoveAll(p string) error {
+func (b *serverFS) RemoveAll(p string) error {
 	_, err := b.Trash(p, "")
 	return err
 }
 
-func (b *burrowFS) Close() error {
+func (b *serverFS) Close() error {
 	b.hc.CloseIdleConnections()
 	return nil
 }
 
-// pinnedClient talks to another Burrow: with a pin, only a certificate with that
+// pinnedClient talks to another server: with a pin, only a certificate with that
 // SHA-256 fingerprint is accepted (for a self-signed one); without, it must be
 // publicly trusted.
 func pinnedClient(pin string) *http.Client {
@@ -1071,7 +1073,7 @@ func pinnedClient(pin string) *http.Client {
 			}
 			sum := sha256.Sum256(raw[0])
 			if !strings.EqualFold(hex.EncodeToString(sum[:]), pin) {
-				return errors.New("that Burrow's certificate doesn't match the fingerprint")
+				return errors.New("that server's certificate doesn't match the fingerprint")
 			}
 			return nil
 		}

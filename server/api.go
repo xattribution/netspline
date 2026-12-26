@@ -24,8 +24,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/edge"
-	"burrow/internal/look"
+	"netspline/internal/edge"
+	"netspline/internal/kept"
+	"netspline/internal/look"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -66,8 +67,8 @@ type App struct {
 	certMu    sync.Mutex
 	certOwn   *tls.Certificate // see ownCert
 	tlsCfg    *tls.Config      // what the listeners serve, for the tether listener too
-	acct      *acct            // Burrow Connect, nil unless this Burrow can join an account
-	hosted    *hostedAccts     // nil unless this Burrow runs the Connect server; see acctOf
+	acct      *acct            // Netspline Connect, nil unless this server can join an account
+	hosted    *hostedAccts     // nil unless this server runs the Connect server; see acctOf
 	alone     hostedAccts      // what the pages use when it doesn't (alone.go)
 	host      *hosting         // the Connect server, nil if none was asked for (connecthost.go)
 	with      *signinWith      // Google and Apple, nil unless hosting (signinwith.go)
@@ -127,11 +128,11 @@ func (a *App) currentSetupKey() string {
 
 // sameSite guards the routes that work without a session (sign-in, sign-out,
 // setup) the way requireUser guards the rest: a page on another site can't send
-// the X-Burrow header, so it can't sign a visitor in or out, or run setup.
+// the X-Netspline header, so it can't sign a visitor in or out, or run setup.
 func sameSite(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Burrow") != "1" {
-			httpErr(w, http.StatusForbidden, "missing X-Burrow header")
+		if !kept.Page(r.Header) {
+			httpErr(w, http.StatusForbidden, "missing X-Netspline header")
 			return
 		}
 		next(w, r)
@@ -440,7 +441,7 @@ func baseHeaders(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
 	if r.TLS != nil {
-		// no includeSubDomains: other sites under the same domain aren't Burrow's to decide
+		// no includeSubDomains: other sites under the same domain aren't Netspline's to decide
 		h.Set("Strict-Transport-Security", "max-age=31536000")
 	}
 }

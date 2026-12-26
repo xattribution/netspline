@@ -33,11 +33,11 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
 
     private fun connect(vararg args: String) = ProcessBuilder(connect.absolutePath, *args).apply {
         environment().apply {
-            keys.removeIf { it.startsWith("BURROW_") }
-            if (passwords) put("BURROW_CONNECT_URL", url) else put("BURROW_CONNECT_DEV", "1") // nothing but its address, as an owner starts it
-            put("BURROW_CONNECT_HTTP_ADDR", "127.0.0.1:$port")
-            put("BURROW_CONNECT_HEALTH_ADDR", "127.0.0.1:${freePort()}") // others may run one on this machine
-            put("BURROW_CONNECT_DATA", File(dir, "connect").apply { mkdirs() }.absolutePath)
+            keys.removeIf { it.startsWith("NETSPLINE_") }
+            if (passwords) put("NETSPLINE_CONNECT_URL", url) else put("NETSPLINE_CONNECT_DEV", "1") // nothing but its address, as an owner starts it
+            put("NETSPLINE_CONNECT_HTTP_ADDR", "127.0.0.1:$port")
+            put("NETSPLINE_CONNECT_HEALTH_ADDR", "127.0.0.1:${freePort()}") // others may run one on this machine
+            put("NETSPLINE_CONNECT_DATA", File(dir, "connect").apply { mkdirs() }.absolutePath)
         }
     }
 
@@ -128,7 +128,7 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
             start()
             // the address other devices are told; loopback stands in for the home network
             stop()
-            java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "burrow.db").absolutePath).use { db ->
+            java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "netspline.db").absolutePath).use { db ->
                 db.createStatement().use { it.executeUpdate("INSERT OR REPLACE INTO settings(k,v) VALUES('lan_url','https://127.0.0.1:${if (lan) lanPort else 1}')") }
             }
             start()
@@ -139,10 +139,10 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
             File(state, "app.json").delete()
             val pb = ProcessBuilder((if (lie == null) program else liar).absolutePath, "app")
             pb.environment().apply {
-                keys.removeIf { it.startsWith("BURROW_") }
-                put("BURROW_STATE", state.absolutePath)
-                put("BURROW_CONNECT_URL", url)
-                put("BURROW_ADDR", "127.0.0.1:$lanPort")
+                keys.removeIf { it.startsWith("NETSPLINE_") }
+                put("NETSPLINE_STATE", state.absolutePath)
+                put("NETSPLINE_CONNECT_URL", url)
+                put("NETSPLINE_ADDR", "127.0.0.1:$lanPort")
                 put("HOME", home.absolutePath)
                 lie?.let { put("TEST_LIE", it) }
                 put("PATH", "/nonexistent") // no system browser to open
@@ -173,20 +173,20 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
         /** Other devices are told this address from now on. */
         fun homeAt(url: String) {
             stop()
-            java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "burrow.db").absolutePath).use { db ->
+            java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "netspline.db").absolutePath).use { db ->
                 db.createStatement().use { it.executeUpdate("INSERT OR REPLACE INTO settings(k,v) VALUES('lan_url','$url')") }
             }
             start()
         }
 
         /** Links made here from now on have this address, as if the server had a domain for them. */
-        fun linksAt(url: String) = java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "burrow.db").absolutePath + "?busy_timeout=5000").use { db ->
+        fun linksAt(url: String) = java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(state, "netspline.db").absolutePath + "?busy_timeout=5000").use { db ->
             db.createStatement().use { it.executeUpdate("INSERT OR REPLACE INTO settings(k,v) VALUES('public_url','$url')") }
         }
 
         fun api(method: String, path: String, body: String? = null, want: Int = 200): String {
             val rb = body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody()
-            return http.newCall(Request.Builder().url(base + path).header("X-Burrow", "1").method(method, rb).build()).execute().use {
+            return http.newCall(Request.Builder().url(base + path).header("X-Netspline", "1").method(method, rb).build()).execute().use {
                 val t = it.body.string()
                 check(it.code == want) { "$name: $method $path: ${it.code} $t" }
                 t
@@ -237,7 +237,7 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
         }
 
         /** Built once per test run. */
-        val connect: File by lazy { build("connect-test", "./cmd/burrow-connect") }
+        val connect: File by lazy { build("connect-test", "./cmd/netspline-connect") }
         val program: File by lazy { build("test-server", "./server") }
         /** The server with two lines changed on the way into the compiler; see [ConnectWorld.hostile]. */
         private val liar: File by lazy {

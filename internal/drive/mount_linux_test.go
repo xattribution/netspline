@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/drive"
-	"burrow/internal/product"
+	"netspline/internal/drive"
+	"netspline/internal/product"
 )
 
 func mountHome(t *testing.T) string {
@@ -88,7 +88,7 @@ func (x *mounted) crashable(t *testing.T) string {
 	home := filepath.Dir(x.path)
 	at := filepath.Join(home, "Crashed")
 	bin := filepath.Join(home, "drive-test")
-	out, err := exec.Command("go", "build", "-o", bin, "burrow/cmd/burrow-drive-test").CombinedOutput()
+	out, err := exec.Command("go", "build", "-o", bin, "netspline/cmd/netspline-drive-test").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}

@@ -25,13 +25,14 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/drive"
+	"netspline/internal/account"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/drive"
+	"netspline/internal/kept"
 )
 
-// device is a whole Burrow with its app window open.
+// device is a whole server with its app window open.
 type device struct {
 	t     *testing.T
 	n     *node
@@ -44,7 +45,7 @@ type device struct {
 
 func newDevice(t *testing.T, srv *brokertest.Server, name, kind string, lan bool) *device {
 	t.Helper()
-	t.Setenv("BURROW_CONNECT_URL", srv.URL)
+	t.Setenv("NETSPLINE_CONNECT_URL", srv.URL)
 	dir := t.TempDir()
 	state := filepath.Join(dir, "state")
 	cfg := Config{Addr: "127.0.0.1:0", StateDir: state, DataDir: filepath.Join(state, "library"), DropDir: filepath.Join(state, "drop"), ScanInterval: time.Hour, Watch: true}
@@ -112,7 +113,7 @@ func (d *device) req(method, path string, body any) (int, []byte, http.Header) {
 		rd = bytes.NewReader(j)
 	}
 	r, _ := http.NewRequest(method, d.base+path, rd)
-	r.Header.Set("X-Burrow", "1")
+	r.Header.Set("X-Netspline", "1")
 	resp, err := d.c.Do(r)
 	if err != nil {
 		d.t.Fatal(err)
@@ -390,7 +391,7 @@ func TestAccountEndToEnd(t *testing.T) {
 	// the drive's view of it, writes included
 	testDriveFS(t, driveFS{laptop.n.a.acct}, pc)
 
-	// a link for someone without Burrow: TLS from the visitor to the device
+	// a link for someone without Netspline: TLS from the visitor to the device
 	var sh Share
 	laptop.do("POST", "/api/peer/"+pcID+"/api/shares", map[string]any{"path": "Photos/2026/beach.txt"}, 200, &sh)
 	host := pc.n.a.acct.shareHost()
@@ -658,7 +659,7 @@ func TestAppAddressIsPrivate(t *testing.T) {
 	if c := try(d.s.host, "/open?k=wrong", false); c != 403 {
 		t.Fatal("wrong secret:", c)
 	}
-	r, _ := http.NewRequest("POST", d.base+"/api/app/signout", nil) // no X-Burrow: a form on another site
+	r, _ := http.NewRequest("POST", d.base+"/api/app/signout", nil) // no X-Netspline: a form on another site
 	resp, err := d.c.Do(r)
 	if err != nil {
 		t.Fatal(err)
@@ -689,8 +690,8 @@ func TestAccountJoinOnStart(t *testing.T) {
 	pc.ready()
 	var inv struct{ Code string }
 	pc.do("POST", "/api/app/invites", map[string]int{"hours": 1}, 200, &inv)
-	t.Setenv("BURROW_JOIN", inv.Code)
-	t.Setenv("BURROW_NAME", "Attic")
+	t.Setenv("NETSPLINE_JOIN", inv.Code)
+	t.Setenv("NETSPLINE_NAME", "Attic")
 	dir := t.TempDir()
 	cfg := Config{Addr: "127.0.0.1:0", StateDir: filepath.Join(dir, "state"), DataDir: filepath.Join(dir, "data"), DropDir: filepath.Join(dir, "drop"), ScanInterval: time.Hour}
 	for _, d := range []string{cfg.StateDir, filepath.Join(cfg.DataDir, "Media"), filepath.Join(cfg.DataDir, "Backups")} {
@@ -699,7 +700,7 @@ func TestAccountJoinOnStart(t *testing.T) {
 		}
 	}
 	start := func() (*App, func()) {
-		st, err := openStore(filepath.Join(cfg.StateDir, "burrow.db"))
+		st, err := openStore(databaseFile(cfg.StateDir))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -900,7 +901,7 @@ func TestIcon(t *testing.T) {
 func TestLinkAddressThroughConnect(t *testing.T) {
 	d := newDevice(t, brokertest.NewTest(t), "PC", "windows", true)
 	r := httptest.NewRequest("POST", "/api/shares", nil)
-	r.Host = "burrow"
+	r.Host = kept.Host
 	if u := d.n.a.linkURL(r, "abc"); u != "https://"+d.n.a.cfg.Addr+"/s/abc" {
 		t.Fatalf("link: %s", u)
 	}

@@ -278,7 +278,7 @@ func (a *App) remoteTrash(u *User, p string, size, mtime *int64) (string, string
 	if err := l.do(func(c remoteFS) (err error) { stored, err = c.Trash(inner, id); return }); err != nil {
 		return "", rel, err
 	}
-	if stored == "" { // another Burrow keeps it in its own trash
+	if stored == "" { // another server keeps it in its own trash
 		return "", rel, nil
 	}
 	sz := fi.Size()
@@ -432,7 +432,7 @@ func (a *App) finishRemoteUpload(w http.ResponseWriter, u *User, up *upload, sum
 	if up.Mtime > 0 {
 		mtime = time.UnixMilli(up.Mtime)
 	}
-	// what has arrived on a connected Burrow counts for the next try
+	// what has arrived on a connected server counts for the next try
 	src := &upSource{open: func(off int64) (io.Reader, error) { _, err := f.Seek(off, io.SeekStart); return f, err },
 		keep: func(m upMark) {
 			b, _ := json.Marshal(m)

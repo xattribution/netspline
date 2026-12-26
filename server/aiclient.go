@@ -23,7 +23,7 @@ import (
 	"syscall"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 type aiClient struct {

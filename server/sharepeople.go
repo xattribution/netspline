@@ -28,7 +28,8 @@ import (
 	"strings"
 	"time"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
+	"netspline/internal/kept"
 )
 
 // peopleMark comes before the password hash of a link that is limited to people. No password
@@ -46,7 +47,7 @@ const (
 	ticketTTL  = time.Minute
 	linkState  = "link-" // begins the state of a flow for a link
 	linkMails  = 300     // one user's links to people, a day
-	linkCookie = "__Host-burrow_link"
+	linkCookie = "__Host-" + kept.Cookie + "link"
 )
 
 var bindOK = regexp.MustCompile(`^[0-9a-f]{64}$`)

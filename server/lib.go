@@ -37,7 +37,7 @@ import (
 	"time"
 	"unsafe"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // What the app is told about a call.
@@ -250,7 +250,7 @@ func (e *embedded) serve(ctx context.Context, w *libAnswer, c libCall) (err erro
 		return err
 	}
 	r.RequestURI, r.RemoteAddr = r.URL.RequestURI(), "127.0.0.1:1"
-	r.Header.Set("X-Burrow", "1")
+	r.Header.Set("X-Netspline", "1")
 	if len(c.Body) > 0 {
 		r.Header.Set("Content-Type", "application/json")
 	}

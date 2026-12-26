@@ -41,6 +41,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"netspline/internal/kept"
 )
 
 const (
@@ -71,7 +73,7 @@ const sameEnd = 64 << 10
 // only someone who has the file can tell.
 func Same(handle string, r io.ReaderAt, size int64) (string, error) {
 	h := sha256.New()
-	_, _ = io.WriteString(h, "burrow-v1 receive same\n"+handle+"\n")
+	_, _ = io.WriteString(h, kept.Channel+"receive same\n"+handle+"\n")
 	head := min(size, sameEnd)
 	tail := max(head, size-sameEnd)
 	for _, p := range [][2]int64{{0, head}, {tail, size - tail}} {
@@ -209,15 +211,15 @@ type Info struct {
 }
 
 // StateHeader says why a code doesn't work any more: expired, revoked, missing.
-const StateHeader = "X-Burrow-Code-State"
+const StateHeader = kept.Header + "-Code-State"
 
 // RelayHeader is on every answer that came through a Connect server.
-const RelayHeader = "X-Burrow-Relay"
+const RelayHeader = kept.Header + "-Relay"
 
 // SessionHeader is how a Connect server asks the device whether it knows a session,
 // before it passes the rest of a request on. HelloMax is more than any hello has.
 const (
-	SessionHeader = "X-Burrow-Session"
+	SessionHeader = kept.Header + "-Session"
 	HelloMax      = 4 << 10
 )
 
@@ -242,11 +244,13 @@ func NewKey() (secret []byte, private ed25519.PrivateKey) {
 func NewSecret() []byte { s, _ := NewKey(); return s }
 
 func secretOf(pub []byte) []byte {
-	s := sha256.Sum256(append([]byte("burrow-v1 receive secret"), pub...))
+	s := sha256.Sum256(append([]byte(kept.Channel+"receive secret"), pub...))
 	return s[:SecretLen]
 }
 
-func proof(transcript []byte) []byte { return append([]byte("burrow-v1 receive proof"), transcript...) }
+func proof(transcript []byte) []byte {
+	return append([]byte(kept.Channel+"receive proof"), transcript...)
+}
 
 // Prove signs a handshake as the device the code was made on.
 func (in *Info) Prove(private ed25519.PrivateKey, transcript []byte) {
@@ -259,7 +263,7 @@ func (in Info) Proved(c Code, transcript []byte) bool {
 }
 
 func check(secret []byte) byte {
-	s := sha256.Sum256(append([]byte("burrow-v1 receive check"), secret...))
+	s := sha256.Sum256(append([]byte(kept.Channel+"receive check"), secret...))
 	return s[0]
 }
 
@@ -289,7 +293,7 @@ func (c Code) Link() string { return c.Server + Path + "#" + c.bare() }
 
 // Handle names the code to the server on the way, which can't get the code from it.
 func (c Code) Handle() string {
-	s := sha256.Sum256(append([]byte("burrow-v1 receive handle"), c.Secret...))
+	s := sha256.Sum256(append([]byte(kept.Channel+"receive handle"), c.Secret...))
 	return hex.EncodeToString(s[:16])
 }
 
@@ -298,14 +302,14 @@ func (c Code) ID() []byte { b, _ := hex.DecodeString(c.Handle()); return b }
 
 // Key is what both ends prove to each other.
 func (c Code) Key() []byte {
-	s := sha256.Sum256(append([]byte("burrow-v1 receive key"), c.Secret...))
+	s := sha256.Sum256(append([]byte(kept.Channel+"receive key"), c.Secret...))
 	return s[:]
 }
 
 // PageKey is what the page in a browser shows instead of the key: that it has the
 // whole code. The page has only HTTPS around it, so the code itself is never sent.
 func (c Code) PageKey() string {
-	s := sha256.Sum256(append([]byte("burrow-v1 receive page"), c.Secret...))
+	s := sha256.Sum256(append([]byte(kept.Channel+"receive page"), c.Secret...))
 	return base64.RawURLEncoding.EncodeToString(s[:])
 }
 

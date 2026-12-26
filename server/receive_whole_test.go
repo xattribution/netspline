@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/send"
+	"netspline/internal/send"
 )
 
 func otherComputer(t *testing.T) {

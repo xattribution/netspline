@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"burrow/internal/broker/site"
+	"netspline/internal/broker/site"
 )
 
 // Config is everything the server needs. New fills in defaults for zero values.

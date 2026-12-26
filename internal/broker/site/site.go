@@ -15,8 +15,8 @@ import (
 	text "text/template"
 	"time"
 
-	"burrow/internal/look"
-	"burrow/internal/product"
+	"netspline/internal/look"
+	"netspline/internal/product"
 )
 
 //go:embed *.html *.css *.js *.svg *.tmpl
@@ -259,7 +259,7 @@ func csp(page string) string {
 	form := "'self'"
 	switch page {
 	case "consent.html":
-		form += " http://127.0.0.1:* burrow: " + product.ID + ":" // back to the app that asked
+		form += " http://127.0.0.1:* " + product.ID + ":" // back to the app that asked
 	case "account.html":
 		form += " https://checkout.stripe.com https://billing.stripe.com"
 	}

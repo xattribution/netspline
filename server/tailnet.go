@@ -30,8 +30,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/edge"
-	"burrow/internal/product"
+	"netspline/internal/edge"
+	"netspline/internal/product"
+	"netspline/internal/setting"
 )
 
 const (
@@ -138,7 +139,7 @@ func newTailnet(a *App) *tailnet {
 
 func (t *tailnet) dir() string { return filepath.Join(t.a.cfg.StateDir, "tailscale") }
 
-func tailKey() string { return env("BURROW_TAILSCALE_KEY", "") }
+func tailKey() string { return env("NETSPLINE_TAILSCALE_KEY", "") }
 
 // resume turns it on if it was, or if the container's settings have a key and nobody turned
 // it off since. It returns at once.
@@ -621,7 +622,7 @@ func (t *tailnet) view(r *http.Request) *tailView {
 	name, own, ip := t.name, t.a.host.host, t.ip
 	t.mu.Unlock()
 	if v.Note == "" && v.State == "on" && strings.HasSuffix(own, ".ts.net") && own != name {
-		v.Note = "BURROW_SERVE_CONNECT in the container's settings says " + own + ". Change it to https://" + name + "."
+		v.Note = setting.Words("NETSPLINE_SERVE_CONNECT in the container's settings says ") + own + ". Change it to https://" + name + "."
 	}
 	v.Here = r != nil && viaTailnet(r)
 	if v.Until > 0 {

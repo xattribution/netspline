@@ -13,8 +13,9 @@ import (
 	"net/url"
 	"time"
 
-	"burrow/internal/edge"
-	"burrow/internal/receive"
+	"netspline/internal/edge"
+	"netspline/internal/kept"
+	"netspline/internal/receive"
 )
 
 // Sending to a device without an account: someone has a code the owner of the device
@@ -226,7 +227,7 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 	p := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL = &url.URL{Scheme: "http", Host: net.JoinHostPort(ip, "80"), Path: "/send/" + h + "/" + action}
-			pr.Out.Host = "burrow"
+			pr.Out.Host = kept.Host
 			if session != "" { // nothing of the body goes there until the device knows the session
 				pr.Out.Header.Set(receive.SessionHeader, session)
 				pr.Out.Header.Set("Expect", "100-continue")

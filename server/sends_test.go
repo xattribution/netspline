@@ -39,7 +39,7 @@ func (e *tenv) send(method, u string, body []byte, want int) sendReply {
 	c := http.DefaultClient
 	if strings.HasPrefix(u, "/api/") {
 		c = e.c
-		req.Header.Set("X-Burrow", "1")
+		req.Header.Set("X-Netspline", "1")
 	}
 	resp, err := c.Do(req)
 	if err != nil {

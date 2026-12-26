@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 const annsPassword = "correct horse battery"

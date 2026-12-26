@@ -9,10 +9,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"netspline/internal/kept"
 )
 
 const schema = `
@@ -88,6 +91,18 @@ type Store struct {
 	wmu sync.Mutex // SQLite has one writer; serialize in Go instead of retrying on SQLITE_BUSY
 }
 
+// databaseFile is a state folder's database. One that was set up with 0.1.4 or before keeps the file it
+// has, so an older version still finds it.
+func databaseFile(state string) string {
+	file, old := filepath.Join(state, "netspline.db"), filepath.Join(state, kept.Database)
+	if _, err := os.Stat(file); err != nil {
+		if _, err := os.Stat(old); err == nil {
+			return old
+		}
+	}
+	return file
+}
+
 func openStore(path string) (*Store, error) { return openStoreWith(path, 64<<10) }
 
 // openStoreWith takes how many KB each of the connections may keep in memory. A NAS has
@@ -140,7 +155,7 @@ func openStoreWith(path string, cacheKB int) (*Store, error) {
 	_, _ = db.Exec(`DELETE FROM settings WHERE k='max_upload_mb' AND v='20480' AND NOT EXISTS (SELECT 1 FROM settings WHERE k='upload_limit_optional')`)
 	_, _ = db.Exec(`INSERT OR IGNORE INTO settings(k,v) VALUES('upload_limit_optional','1')`)
 	// the database holds password hashes, 2FA secrets and the key that signs share
-	// cookies: readable by Burrow's user only
+	// cookies: readable by Netspline's user only
 	for _, f := range []string{path, path + "-wal", path + "-shm"} {
 		_ = os.Chmod(f, 0o600)
 	}

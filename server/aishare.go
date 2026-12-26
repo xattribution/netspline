@@ -27,10 +27,11 @@ import (
 	"time"
 	"unicode"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
+	"netspline/internal/setting"
 )
 
-// Made only when this Burrow is its own Connect server, so nothing changes for others.
+// Made only when this server is its own Connect server, so nothing changes for others.
 const aiSchema = `
 CREATE TABLE IF NOT EXISTS ai_agents (
   id TEXT PRIMARY KEY,
@@ -153,7 +154,7 @@ func startAI(ctx context.Context, a *App, url string) *aiServer {
 		_, _ = a.st.exec(q) // "duplicate column" means already applied
 	}
 	s := &aiServer{a: a, url: url, life: ctx, runs: map[*aiRun]struct{}{}, asks: map[string]*aiAsk{}, codes: map[string]*aiCode{}, docs: map[string]aiDoc{}, fetch: publicFetcher()}
-	s.dir = env("BURROW_AI_SHARE_DIR", filepath.Join(a.cfg.StateDir, "aishare"))
+	s.dir = env("NETSPLINE_AI_SHARE_DIR", filepath.Join(a.cfg.StateDir, "aishare"))
 	if err := s.openDir(); err != nil {
 		s.bad = sentence(err) + "."
 		log.Printf("ai: no place for shares: %v", err)
@@ -202,7 +203,7 @@ func (s *aiServer) openDir() error {
 	here := real(s.dir)
 	for _, d := range append(s.a.idx.mappedDirs(), s.a.cfg.DataDir, s.a.cfg.DropDir) {
 		if d = real(d); inside(here, d) || inside(d, here) {
-			return fmt.Errorf("the folder for shares, %s, must be outside the library and the drop folder. Set BURROW_AI_SHARE_DIR to another one", s.dir)
+			return fmt.Errorf(setting.Words("the folder for shares, %s, must be outside the library and the drop folder. Set NETSPLINE_AI_SHARE_DIR to another one"), s.dir)
 		}
 	}
 	s.dir = here

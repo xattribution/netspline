@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // Mounter shows an FS as a folder of the operating system. Its methods can be
@@ -28,7 +28,7 @@ type Mounter interface {
 	// and macOS, as ordinary files in the folder on Windows.
 	Unmount(ctx context.Context) error
 
-	// Close is for when Burrow itself ends. On Windows the folder stays, with its
+	// Close is for when Netspline itself ends. On Windows the folder stays, with its
 	// names, until the next Mount. Elsewhere it is the same as Unmount.
 	Close(ctx context.Context) error
 

@@ -1,6 +1,6 @@
 package main
 
-// Large files over a line that breaks: uploads, the drive, connected Burrows and copies
+// Large files over a line that breaks: uploads, the drive, connected servers and copies
 // between devices go on where they stopped, also after a restart of either side.
 
 import (
@@ -28,9 +28,10 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/drive"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/drive"
+	"netspline/internal/kept"
 )
 
 // badLine is a way to addr whose connections break off after a random number of bytes:
@@ -158,7 +159,7 @@ func TestUploadKeepsWhatArrived(t *testing.T) {
 		for _, k := range e.c.Jar.Cookies(u) {
 			cookie += k.Name + "=" + k.Value + "; "
 		}
-		fmt.Fprintf(c, "PUT %s?offset=%d HTTP/1.1\r\nHost: %s\r\nX-Burrow: 1\r\nCookie: %s\r\nContent-Length: %d\r\n\r\n", at, off, u.Host, cookie, declared)
+		fmt.Fprintf(c, "PUT %s?offset=%d HTTP/1.1\r\nHost: %s\r\nX-Netspline: 1\r\nCookie: %s\r\nContent-Length: %d\r\n\r\n", at, off, u.Host, cookie, declared)
 		_, _ = c.Write(sent)
 		time.Sleep(200 * time.Millisecond)
 		return c
@@ -345,7 +346,7 @@ type theDrive struct {
 func driveOf(t *testing.T, laptop *device) *theDrive {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Setenv("BURROW_DRIVE_TRACE", "1") // CI logs are all there is to go by
+		t.Setenv("NETSPLINE_DRIVE_TRACE", "1") // CI logs are all there is to go by
 	}
 	d := &theDrive{t: t, opt: drive.Options{Dir: filepath.Join(filepath.Dir(laptop.dir), "drive"), DeviceName: "Laptop", Path: filepath.Join(t.TempDir(), "Drive"), Log: t.Logf}}
 	d.on(laptop)
@@ -438,7 +439,7 @@ func (d *theDrive) empty(limit time.Duration) {
 }
 
 func bigSize(def int64) int64 {
-	if mb, _ := strconv.ParseInt(os.Getenv("BURROW_TEST_BIG_MB"), 10, 64); mb > 0 {
+	if mb, _ := strconv.ParseInt(os.Getenv("NETSPLINE_TEST_BIG_MB"), 10, 64); mb > 0 {
 		return mb << 20
 	}
 	return def
@@ -636,8 +637,8 @@ func TestHostedCopyOutlivesARestart(t *testing.T) {
 	}
 }
 
-// Another Burrow that is connected here, over a line that breaks, each way.
-func TestRemoteBurrowOverABadLine(t *testing.T) {
+// Another server that is connected here, over a line that breaks, each way.
+func TestRemoteServerOverABadLine(t *testing.T) {
 	shortStall(t, 2*time.Second)
 	b := setupOn(t, true)
 	var tok struct{ Token string }
@@ -645,7 +646,7 @@ func TestRemoteBurrowOverABadLine(t *testing.T) {
 	sum := sha256.Sum256(b.srv.Certificate().Raw)
 	line := newBadLine(t, b.srv.Listener.Addr().String(), 0)
 	e := setup(t)
-	e.do("POST", "/api/remotes", map[string]any{"name": "Office", "kind": "burrow", "url": "https://" + line.ln.Addr().String(), "token": tok.Token, "folder": "PROJECTS", "pin": hex.EncodeToString(sum[:])}, 200)
+	e.do("POST", "/api/remotes", map[string]any{"name": "Office", "kind": kept.Remote, "url": "https://" + line.ln.Addr().String(), "token": tok.Token, "folder": "PROJECTS", "pin": hex.EncodeToString(sum[:])}, 200)
 	line.mean.Store(20 << 20)
 	line.cut()
 	size := bigSize(96 << 20)
@@ -764,7 +765,7 @@ func TestPiecesFitTheProxy(t *testing.T) {
 	defer px.Close()
 	var tok struct{ Token string }
 	_ = json.Unmarshal(b.do("POST", "/api/tokens", map[string]any{"name": "x"}, 200), &tok)
-	fs := &burrowFS{base: "http://" + ln.Addr().String(), token: tok.Token, folder: "PROJECTS", hc: &http.Client{}}
+	fs := &serverFS{base: "http://" + ln.Addr().String(), token: tok.Token, folder: "PROJECTS", hc: &http.Client{}}
 	body := make([]byte, 9<<20+5)
 	_, _ = rand.New(rand.NewSource(1)).Read(body)
 	if err := fs.Put("lamp/large.bin", bytes.NewReader(body), int64(len(body)), time.UnixMilli(1700000000123)); err != nil {

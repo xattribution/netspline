@@ -15,8 +15,8 @@ import (
 	"slices"
 	"time"
 
-	"burrow/internal/look"
-	"burrow/internal/product"
+	"netspline/internal/look"
+	"netspline/internal/product"
 )
 
 //go:embed page.html page.js send.css tokens.css icon.svg

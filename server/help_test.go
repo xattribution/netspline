@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/product"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/product"
 )
 
 // The wiki is on the self-hosted server, on the port for the internet only if the owner

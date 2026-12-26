@@ -6,7 +6,7 @@ package main
 // a grant gives read / write / share on one library path and everything under it,
 // and the most specific grant wins, so a grant without read on a subfolder carves it out.
 // Write also needs the folder to be mounted writable into the container, which the
-// kernel enforces no matter what Burrow thinks.
+// kernel enforces no matter what Netspline thinks.
 
 import (
 	"context"
@@ -226,7 +226,7 @@ func (a *App) userCount() int {
 }
 
 // dummyHash keeps sign-in timing the same whether or not the username exists.
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("burrow-timing-equalizer"), 12)
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("netspline-timing-equalizer"), 12)
 
 func (a *App) checkPassword(name, pass string) (*User, bool) {
 	u, err := a.userByName(name)

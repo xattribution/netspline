@@ -1,8 +1,7 @@
-// Burrow: a fast file index, browser and share-link server for a NAS.
+// Netspline: a fast file index, browser and share-link server for a NAS.
 package main
 
 import (
-	"burrow/internal/broker"
 	"context"
 	"crypto/tls"
 	"embed"
@@ -10,6 +9,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"netspline/internal/broker"
+	"netspline/internal/setting"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -20,7 +21,7 @@ import (
 	"time"
 	_ "time/tzdata" // zone database baked in; the image needs no tzdata package
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 //go:embed web
@@ -52,7 +53,7 @@ type Config struct {
 }
 
 func env(k, def string) string {
-	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+	if v := setting.Get(k); v != "" {
 		return v
 	}
 	return def
@@ -79,28 +80,28 @@ func loadConfig() Config {
 	if runtime.GOOS == "darwin" { // no cheap way to watch folders: see maxWatches
 		scan, watch = "0.25", "false"
 	}
-	hours, _ := strconv.ParseFloat(env("BURROW_SCAN_HOURS", scan), 64)
+	hours, _ := strconv.ParseFloat(env("NETSPLINE_SCAN_HOURS", scan), 64)
 	if hours <= 0 {
 		hours = 6
 	}
 	c := Config{
-		Addr:         env("BURROW_ADDR", ":47823"),
-		PublicAddr:   env("BURROW_PUBLIC_ADDR", ":47824"),
-		TLSCert:      env("BURROW_TLS_CERT", ""),
-		TLSKey:       env("BURROW_TLS_KEY", ""),
-		PQOnly:       env("BURROW_TLS_PQ_ONLY", "false") == "true",
-		DataDir:      env("BURROW_DATA", "/data"),
-		DropDir:      env("BURROW_DROP", "/drop"),
-		StateDir:     env("BURROW_STATE", "/state"),
+		Addr:         env("NETSPLINE_ADDR", ":47823"),
+		PublicAddr:   env("NETSPLINE_PUBLIC_ADDR", ":47824"),
+		TLSCert:      env("NETSPLINE_TLS_CERT", ""),
+		TLSKey:       env("NETSPLINE_TLS_KEY", ""),
+		PQOnly:       env("NETSPLINE_TLS_PQ_ONLY", "false") == "true",
+		DataDir:      env("NETSPLINE_DATA", "/data"),
+		DropDir:      env("NETSPLINE_DROP", "/drop"),
+		StateDir:     env("NETSPLINE_STATE", "/state"),
 		ScanInterval: time.Duration(hours * float64(time.Hour)),
-		Watch:        env("BURROW_WATCH", watch) != "false",
+		Watch:        env("NETSPLINE_WATCH", watch) != "false",
 	}
 	if strings.EqualFold(c.PublicAddr, "off") {
 		c.PublicAddr = ""
 	}
 	// Only loopback by default: a reverse proxy elsewhere (another container, another
-	// machine) must be listed, or anyone who can reach Burrow could claim any address.
-	for _, p := range strings.Split(env("BURROW_TRUSTED_PROXIES", "127.0.0.1/32,::1/128"), ",") {
+	// machine) must be listed, or anyone who can reach Netspline could claim any address.
+	for _, p := range strings.Split(env("NETSPLINE_TRUSTED_PROXIES", "127.0.0.1/32,::1/128"), ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			c.TrustedProxies = append(c.TrustedProxies, p)
 		}
@@ -117,7 +118,7 @@ func main() {
 			println(version)
 			return
 		case "healthcheck":
-			addr := env("BURROW_ADDR", ":47823")
+			addr := env("NETSPLINE_ADDR", ":47823")
 			if strings.HasPrefix(addr, ":") {
 				addr = "127.0.0.1" + addr
 			}
@@ -129,9 +130,9 @@ func main() {
 			}
 			return
 		case "verify-public":
-			// burrow verify-public https://share.example.com [https://share.example.com/s/<id>]
+			// netspline verify-public https://share.example.com [https://share.example.com/s/<id>]
 			if len(os.Args) < 3 {
-				log.Fatal("usage: burrow verify-public <public https URL> [a share link]")
+				log.Fatal("usage: netspline verify-public <public https URL> [a share link]")
 			}
 			share := ""
 			if len(os.Args) > 3 {
@@ -147,12 +148,12 @@ func main() {
 			}
 			return
 		case "backup":
-			// burrow backup /state/backups/burrow-2026-10-11.db  (safe while running)
+			// netspline backup /state/backups/netspline-2026-10-11.db  (safe while running)
 			if len(os.Args) < 3 {
-				log.Fatal("usage: burrow backup <file>")
+				log.Fatal("usage: netspline backup <file>")
 			}
 			cfg := loadConfig()
-			s, err := openStore(filepath.Join(cfg.StateDir, "burrow.db"))
+			s, err := openStore(databaseFile(cfg.StateDir))
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -167,15 +168,15 @@ func main() {
 			}
 			return
 		case "reset-password":
-			// burrow reset-password <username> [--admin]: account recovery. Sets a temporary
+			// netspline reset-password <username> [--admin]: account recovery. Sets a temporary
 			// password, turns off 2FA, and ends every session and API token of that user.
 			// --admin also makes the account an active admin (if no admin is left).
 			if len(os.Args) < 3 {
-				log.Fatal("usage: burrow reset-password <username> [--admin]")
+				log.Fatal("usage: netspline reset-password <username> [--admin]")
 			}
 			makeAdmin := len(os.Args) > 3 && os.Args[3] == "--admin"
 			cfg := loadConfig()
-			s, err := openStore(filepath.Join(cfg.StateDir, "burrow.db"))
+			s, err := openStore(databaseFile(cfg.StateDir))
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -201,7 +202,7 @@ func main() {
 			}
 			println("Temporary password for " + u.Name + ": " + tmp + "\nSign in and change it under Settings. Two-factor sign-in was turned off, and API tokens and paired phones were revoked for this user.")
 			if expel {
-				println("This user's computers and phones are signed out of " + product.Connect + " too, within a few seconds, or when Burrow starts.")
+				println("This user's computers and phones are signed out of " + product.Connect + " too, within a few seconds, or when Netspline starts.")
 			}
 			if a.adminCount() == 0 {
 				println("There is no active admin. Run this again with --admin to make " + u.Name + " one.")
@@ -216,7 +217,7 @@ func main() {
 	if err := os.MkdirAll(cfg.StateDir, 0o750); err != nil {
 		log.Fatalf("state dir: %v", err)
 	}
-	st, err := openStore(filepath.Join(cfg.StateDir, "burrow.db"))
+	st, err := openStore(databaseFile(cfg.StateDir))
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
@@ -277,7 +278,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("%s listener: %v", l.name, err)
 		}
-		log.Printf("burrow %s: %s port on %s (HTTPS only)", version, l.name, l.addr)
+		log.Printf("netspline %s: %s port on %s (HTTPS only)", version, l.name, l.addr)
 		go func(l listener) { errc <- serveTLSOnly(l.srv, ln, app.moreLines(tcfg)) }(l)
 	}
 	log.Printf("library %s", cfg.DataDir)

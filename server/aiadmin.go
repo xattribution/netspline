@@ -36,7 +36,7 @@ func (a *App) aiRoutes(m *http.ServeMux) {
 }
 
 // aiForDevices is the part a paired or account device may call. Devices get their routes
-// before anyone knows whether this Burrow hosts, so it says no itself.
+// before anyone knows whether this server hosts, so it says no itself.
 func (a *App) aiForDevices(method string, f func(*aiServer, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if a.ai == nil || r.Method != method {

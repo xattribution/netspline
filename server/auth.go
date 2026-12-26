@@ -16,9 +16,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"netspline/internal/kept"
+	"netspline/internal/setting"
 )
 
-const sessionCookie = "burrow_session"
+const sessionCookie = kept.Cookie + "session"
 const sessionTTL = 30 * 24 * time.Hour
 
 // loginCookie is the session's cookie for the name r was sent to. On the Connect server's
@@ -26,7 +29,7 @@ const sessionTTL = 30 * 24 * time.Hour
 // plant a session of its own, and the next device to sign in would join that account.
 func loginCookie(r *http.Request) string {
 	if onConnectName(r) {
-		return "__Host-burrow_login" // the broker's own cookies are __Host-burrow_session and _browser
+		return "__Host-" + kept.Cookie + "login" // the broker has cookies of its own, "session" and "browser"
 	}
 	return sessionCookie
 }
@@ -61,7 +64,7 @@ func (a *App) clientIP(r *http.Request) string {
 }
 
 // noteUntrustedProxy logs, once per address, a proxy that sends forwarded headers
-// without being trusted: Burrow then sees every visitor as that proxy, so rate
+// without being trusted: Netspline then sees every visitor as that proxy, so rate
 // limits are shared and logs show the proxy instead of visitors.
 func (a *App) noteUntrustedProxy(peer string, r *http.Request) {
 	if r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("X-Real-IP") == "" {
@@ -79,7 +82,7 @@ func (a *App) noteUntrustedProxy(peer string, r *http.Request) {
 		return
 	}
 	a.noted[peer] = true
-	log.Printf("requests from %s carry X-Forwarded-For, but %s isn't in BURROW_TRUSTED_PROXIES. If it is your reverse proxy, add it so Burrow sees visitors' real addresses (rate limits and logs use them).", peer, peer)
+	log.Printf(setting.Words("requests from %s carry X-Forwarded-For, but %s isn't in NETSPLINE_TRUSTED_PROXIES. If it is your reverse proxy, add it so Netspline sees visitors' real addresses (rate limits and logs use them)."), peer, peer)
 }
 
 // unnamedProxies are the addresses noteUntrustedProxy has seen since the start, and the
@@ -92,7 +95,7 @@ func (a *App) unnamedProxies() *unnamedProxies {
 	}
 	out := &unnamedProxies{Addresses: slices.Sorted(maps.Keys(a.noted))}
 	line := slices.DeleteFunc(slices.Clone(a.cfg.TrustedProxies), func(c string) bool { return c == "127.0.0.1/32" || c == "::1/128" })
-	out.Line = "BURROW_TRUSTED_PROXIES: " + strings.Join(append(line, out.Addresses...), ",")
+	out.Line = setting.Words("NETSPLINE_TRUSTED_PROXIES: ") + strings.Join(append(line, out.Addresses...), ",")
 	return out
 }
 
@@ -249,9 +252,9 @@ const knownTTL = 365 * 24 * time.Hour
 
 func knownCookie(r *http.Request) string {
 	if onConnectName(r) {
-		return "__Host-burrow_known"
+		return "__Host-" + kept.Cookie + "known"
 	}
-	return "burrow_known"
+	return kept.Cookie + "known"
 }
 
 // knownSig goes with the password and the two-factor secret: whoever signed in with ones
@@ -396,7 +399,7 @@ func (a *App) apiTokenUser(r *http.Request) (*User, *tokenAuth) {
 }
 
 // requireUser guards the normal API for any signed-in user or token. Cookie-authenticated
-// requests that change state must carry X-Burrow: 1, which a cross-site form cannot send.
+// requests that change state must carry X-Netspline: 1, which a cross-site form cannot send.
 func (a *App) requireUser(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if u, ta := a.tokenUser(r); u != nil {
@@ -412,8 +415,8 @@ func (a *App) requireUser(next http.HandlerFunc) http.HandlerFunc {
 			httpErr(w, http.StatusUnauthorized, "sign in required")
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Burrow") != "1" {
-			httpErr(w, http.StatusForbidden, "missing X-Burrow header")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !kept.Page(r.Header) {
+			httpErr(w, http.StatusForbidden, "missing X-Netspline header")
 			return
 		}
 		next(w, withAuth(r, authInfo{user: u}))
@@ -429,8 +432,8 @@ func (a *App) requireSession(next http.HandlerFunc) http.HandlerFunc {
 			httpErr(w, http.StatusUnauthorized, "sign in required")
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Burrow") != "1" {
-			httpErr(w, http.StatusForbidden, "missing X-Burrow header")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !kept.Page(r.Header) {
+			httpErr(w, http.StatusForbidden, "missing X-Netspline header")
 			return
 		}
 		next(w, withAuth(r, authInfo{user: u}))

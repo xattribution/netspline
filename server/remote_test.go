@@ -17,17 +17,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netspline/internal/kept"
 )
 
-// smbTarget reads BURROW_TEST_SMB (from ci/smb-server.sh): host:port:share:user:password:dir.
+// smbTarget reads NETSPLINE_TEST_SMB (from ci/smb-server.sh): host:port:share:user:password:dir.
 func smbTarget(t *testing.T) (map[string]any, string) {
-	v := os.Getenv("BURROW_TEST_SMB")
+	v := os.Getenv("NETSPLINE_TEST_SMB")
 	if v == "" {
 		t.Skip("no test SMB server; run: eval \"$(sudo ci/smb-server.sh)\"")
 	}
 	p := strings.SplitN(v, ":", 6)
 	if len(p) != 6 {
-		t.Fatalf("BURROW_TEST_SMB should be host:port:share:user:password:dir, got %q", v)
+		t.Fatalf("NETSPLINE_TEST_SMB should be host:port:share:user:password:dir, got %q", v)
 	}
 	var port int
 	fmt.Sscan(p[1], &port)
@@ -59,7 +61,7 @@ func (e *tenv) moveTo(from, to string) (int, map[string]string) {
 	e.t.Helper()
 	b, _ := json.Marshal(map[string]string{"from": from, "to": to})
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/fs/move", bytes.NewReader(b))
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	resp, err := e.c.Do(req)
 	if err != nil {
 		e.t.Fatal(err)
@@ -151,7 +153,7 @@ func exerciseRemote(t *testing.T, e *tenv, dir string) {
 	if fi, err := os.Stat(filepath.Join(dir, "Deep/er/est")); err != nil || !fi.IsDir() {
 		t.Fatal("parents not made")
 	}
-	body2 := bytes.Repeat([]byte("burrow!"), 5000)
+	body2 := bytes.Repeat([]byte("lantern!"), 5000)
 	up := e.upload("Office/New", "up.bin", body2, 7000, nil, 200)
 	if up["path"] != "Office/New/up.bin" || readFile(t, filepath.Join(dir, "New/up.bin")) != string(body2) {
 		t.Fatalf("upload: %v", up)
@@ -296,15 +298,15 @@ func TestRemoteSMB(t *testing.T) {
 	e.do("POST", "/api/shares", map[string]any{"path": "Office/notes.txt"}, 400)
 }
 
-func TestRemoteBurrow(t *testing.T) {
-	b := setupOn(t, true) // the other Burrow
+func TestRemoteServer(t *testing.T) {
+	b := setupOn(t, true) // the other server
 	var tok struct{ Token string }
 	_ = json.Unmarshal(b.do("POST", "/api/tokens", map[string]any{"name": "from home"}, 200), &tok)
 	sum := sha256.Sum256(b.srv.Certificate().Raw)
 	pin := hex.EncodeToString(sum[:])
 
 	e := setup(t)
-	cfg := map[string]any{"name": "Office", "kind": "burrow", "url": b.srv.URL, "token": tok.Token, "folder": "PROJECTS"}
+	cfg := map[string]any{"name": "Office", "kind": kept.Remote, "url": b.srv.URL, "token": tok.Token, "folder": "PROJECTS"}
 	e.do("POST", "/api/remotes", cfg, 400) // self-signed and not pinned
 	cfg["pin"] = strings.Repeat("ab", 32)
 	e.do("POST", "/api/remotes", cfg, 400) // the wrong pin
@@ -320,7 +322,7 @@ func TestRemoteBurrow(t *testing.T) {
 	b.app.idx.fullScan()
 	exerciseRemote(t, e, dir)
 
-	// a delete goes to the other Burrow's own trash
+	// a delete goes to the other server's own trash
 	var del []struct{ OK bool }
 	_ = json.Unmarshal(e.do("POST", "/api/fs/delete", map[string]any{"paths": []string{"Office/pic.png"}}, 200), &del)
 	var trash []TrashItem

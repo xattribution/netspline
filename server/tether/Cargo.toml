@@ -1,6 +1,6 @@
 [package]
-name = "burrow-tether"
-description = "Reach Burrow from anywhere without port forwarding, over tethersys."
+name = "netspline-tether"
+description = "Reach Netspline from anywhere without port forwarding, over tethersys."
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"

@@ -24,7 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 const (

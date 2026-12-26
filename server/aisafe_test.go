@@ -303,7 +303,7 @@ func TestAINothingStays(t *testing.T) {
 		a.ok("end_share", M{"id": sh["id"]})
 	}
 	_, _ = e.a.st.db.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
-	fs, _ := filepath.Glob(filepath.Join(e.cfg.StateDir, "burrow.db*"))
+	fs, _ := filepath.Glob(filepath.Join(e.cfg.StateDir, "netspline.db*"))
 	for _, f := range fs {
 		b, _ := os.ReadFile(f)
 		for _, mark := range []string{"NOTEMARK", "CONTENTMARK"} {

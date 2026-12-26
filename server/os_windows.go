@@ -11,7 +11,7 @@ import (
 	"time"
 	"unsafe"
 
-	"burrow/internal/drive/cloudfiles"
+	"netspline/internal/drive/cloudfiles"
 
 	"golang.org/x/sys/windows"
 )
@@ -137,7 +137,7 @@ func fromInternet(p string) {
 // fromStranger marks a file someone sent with a code. Its new name keeps the mark.
 func fromStranger(p string) { fromInternet(p) }
 
-// lockState keeps two Burrows from using one state folder: the file can't be opened a
+// lockState keeps two servers from using one state folder: the file can't be opened a
 // second time, and the system closes it when the program ends, however it ends.
 func lockState(dir string) (func(), error) {
 	u, err := windows.UTF16PtrFromString(longPath(filepath.Join(dir, "lock")))

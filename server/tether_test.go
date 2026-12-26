@@ -64,7 +64,7 @@ func TestTetherRoutesAreNeverLocal(t *testing.T) {
 }
 
 func TestTetherOffAndMissing(t *testing.T) {
-	t.Setenv("BURROW_TETHER_BIN", "")
+	t.Setenv("NETSPLINE_TETHER_BIN", "")
 	t.Setenv("PATH", t.TempDir())
 	e := setup(t)
 	d := pairedDevice(t, e, "Phone")
@@ -82,16 +82,16 @@ func TestTetherOffAndMissing(t *testing.T) {
 }
 
 // The real bridge, end to end: an admin turns it on, a phone gets an invite
-// through its channel, joins from another tethersys node, and reaches Burrow
+// through its channel, joins from another tethersys node, and reaches Netspline
 // through the forwarded port; removing the phone cuts it off. Needs
-// BURROW_TEST_TETHER_BIN (a built burrow-tether), as CI sets.
+// NETSPLINE_TEST_TETHER_BIN (a built netspline-tether), as CI sets.
 func TestTetherBridge(t *testing.T) {
-	bin := os.Getenv("BURROW_TEST_TETHER_BIN")
+	bin := os.Getenv("NETSPLINE_TEST_TETHER_BIN")
 	if bin == "" {
-		t.Skip("BURROW_TEST_TETHER_BIN not set")
+		t.Skip("NETSPLINE_TEST_TETHER_BIN not set")
 	}
-	t.Setenv("BURROW_TETHER_BIN", bin)
-	t.Setenv("BURROW_TETHER_LOCAL", "1")
+	t.Setenv("NETSPLINE_TETHER_BIN", bin)
+	t.Setenv("NETSPLINE_TETHER_LOCAL", "1")
 	e := setup(t)
 	certs, err := newCertSource(e.app.cfg)
 	if err != nil {
@@ -147,7 +147,7 @@ func TestTetherBridge(t *testing.T) {
 		t.Fatal("connect didn't finish")
 	}
 
-	// Burrow's own certificate, checked by its pin as the app does; the name is 127.0.0.1
+	// Netspline's own certificate, checked by its pin as the app does; the name is 127.0.0.1
 	pin := d.info["pins"].([]any)[0].(string)
 	tc := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{
 		InsecureSkipVerify: true,
@@ -185,7 +185,7 @@ func TestTetherBridge(t *testing.T) {
 		cut = err != nil
 	}
 	if !cut {
-		t.Fatal("a removed phone still reaches Burrow through tethersys")
+		t.Fatal("a removed phone still reaches Netspline through tethersys")
 	}
 
 	// turned off: no bridge, no invites

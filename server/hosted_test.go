@@ -1,6 +1,6 @@
 package main
 
-// One Burrow on an account for each of its users, as when it runs the Connect server
+// One server on an account for each of its users, as when it runs the Connect server
 // itself. The server here is the usual one for tests, reached the way hosting will reach
 // it: without the network, under a name nothing else can find.
 
@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 const insideURL = "https://nas.test"
@@ -76,7 +76,7 @@ func newHostNAS(t *testing.T, folders ...string) *hostNAS {
 			t.Fatal(err)
 		}
 	}
-	st, err := openStore(filepath.Join(cfg.StateDir, "burrow.db"))
+	st, err := openStore(databaseFile(cfg.StateDir))
 	if err != nil {
 		t.Fatal(err)
 	}

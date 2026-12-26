@@ -31,6 +31,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 const writeSchema = `
@@ -64,7 +66,7 @@ CREATE TABLE IF NOT EXISTS file_hashes (path TEXT PRIMARY KEY, size INTEGER NOT 
 `
 
 const (
-	trashName      = ".burrow-trash" // hidden (".burrow-" names always are)
+	trashName      = kept.Hidden + "trash" // hidden, as all names that start so
 	trashKeep      = 30 * 24 * time.Hour
 	uploadKeep     = 7 * 24 * time.Hour // unfinished uploads
 	uploadChunkMax = 64 << 20
@@ -75,7 +77,7 @@ const (
 var (
 	errExists     = errors.New("something with that name is already there")
 	errBadName    = errors.New("that isn't a valid name")
-	errReserved   = errors.New("names starting with .burrow- are reserved")
+	errReserved   = errors.New("that name is reserved for uploads in progress and deleted files")
 	errHiddenName = errors.New("names like that are hidden (Settings > Hidden names), so it can't be created here")
 	errNoWrite    = errors.New("you can't change this folder")
 	errHasLocked  = errors.New("this folder holds something you can't change, so it can't be moved or deleted")
@@ -114,7 +116,7 @@ func (a *App) validName(n string) error {
 	if !osNameOK(n) {
 		return errBadName
 	}
-	if strings.HasPrefix(strings.ToLower(n), ".burrow-") {
+	if kept.IsHidden(n) {
 		return errReserved
 	}
 	if a.idx.excluded(n) {
@@ -1521,7 +1523,7 @@ func (a *App) apiSyncList(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	a.idx.mu.Lock()
-	excl := append([]string{".burrow-*"}, a.idx.excludes...)
+	excl := append([]string{kept.Hidden + "*", ".netspline-*"}, a.idx.excludes...)
 	a.idx.mu.Unlock()
 	writeJSON(w, map[string]any{
 		"path": rel, "cursor": cursor, "entries": out, "unread": unread, "excludes": excl,

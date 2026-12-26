@@ -19,7 +19,7 @@ import (
 func (e *tenv) put(path string, body []byte) (int, []byte) {
 	e.t.Helper()
 	req, _ := http.NewRequest("PUT", e.srv.URL+path, bytes.NewReader(body))
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	resp, err := e.c.Do(req)
 	if err != nil {
 		e.t.Fatal(err)

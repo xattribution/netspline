@@ -4,7 +4,6 @@ package main
 // 30-second steps) plus single-use recovery codes. API tokens are unaffected.
 
 import (
-	"burrow/internal/product"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
@@ -16,6 +15,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"netspline/internal/product"
 	"strconv"
 	"strings"
 	"time"

@@ -1,4 +1,4 @@
-// burrow-connect is the Connect server. deploy/connect/README.md explains
+// netspline-connect is the Connect server. deploy/connect/README.md explains
 // how to run it.
 package main
 
@@ -23,24 +23,25 @@ import (
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
+	"netspline/internal/setting"
 )
 
 var version = "dev"
 
-const usage = `burrow-connect: the Connect server
+const usage = `netspline-connect: the Connect server
 
-  burrow-connect                    run the server; settings come from the environment
-  burrow-connect check              check the settings and stop
-  burrow-connect invite             print a link for one more person to make a login
-  burrow-connect reset-password <username>
+  netspline-connect                    run the server; settings come from the environment
+  netspline-connect check              check the settings and stop
+  netspline-connect invite             print a link for one more person to make a login
+  netspline-connect reset-password <username>
                                     print a link that sets a new password
-  burrow-connect healthcheck        succeed if the server on this machine is up
-  burrow-connect backup <file>      copy the database, also while the server runs
-  burrow-connect restore <file>     put a backup in place; stop the server first
+  netspline-connect healthcheck        succeed if the server on this machine is up
+  netspline-connect backup <file>      copy the database, also while the server runs
+  netspline-connect restore <file>     put a backup in place; stop the server first
                                     (- is standard output or input for these two)
-  burrow-connect block-host <host>  turn a share hostname off; unblock-host undoes it
-  burrow-connect version
+  netspline-connect block-host <host>  turn a share hostname off; unblock-host undoes it
+  netspline-connect version
 
 Settings are listed in deploy/connect/.env.example.
 `
@@ -50,7 +51,7 @@ func main() {
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
 	if err := command(flag.Args()); err != nil {
-		fmt.Fprintln(os.Stderr, "burrow-connect:", err)
+		fmt.Fprintln(os.Stderr, "netspline-connect:", err)
 		os.Exit(1)
 	}
 }
@@ -131,7 +132,7 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 func loginSettings() (*settings, error) {
 	s, err := load(os.Getenv)
 	if err == nil && !s.Passwords {
-		err = errors.New("this server doesn't take passwords. BURROW_CONNECT_PASSWORDS=1 turns them on")
+		err = errors.New("this server doesn't take passwords. NETSPLINE_CONNECT_PASSWORDS=1 turns them on")
 	}
 	return s, err
 }
@@ -192,7 +193,7 @@ func backupTo(w io.Writer) error {
 // The health check has its own loopback port, so it works the same whatever the
 // server listens on and never touches a certificate.
 func healthAddr() string {
-	if a := os.Getenv("BURROW_CONNECT_HEALTH_ADDR"); a != "" { // for two servers on one machine
+	if a := setting.Get("NETSPLINE_CONNECT_HEALTH_ADDR"); a != "" { // for two servers on one machine
 		return a
 	}
 	return "127.0.0.1:47835"
@@ -223,7 +224,7 @@ func serve() error {
 	// ports first: a second copy must not start working on the same database
 	health, err := net.Listen("tcp", healthAddr())
 	if err != nil {
-		return fmt.Errorf("another burrow-connect seems to be running: %w", err)
+		return fmt.Errorf("another netspline-connect seems to be running: %w", err)
 	}
 	defer health.Close()
 	var secure, plain net.Listener
@@ -260,7 +261,7 @@ func serve() error {
 	go func() { _ = hs.Serve(health) }()
 	defer hs.Close()
 
-	log.Printf("burrow-connect %s for %s", version, set.URL)
+	log.Printf("netspline-connect %s for %s", version, set.URL)
 	log.Print(set.ways())
 	for _, m := range set.notes() {
 		log.Print(m)

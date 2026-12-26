@@ -11,7 +11,7 @@ const root = path.join(dir, '../..');
 // The mark: an N drawn as a spline between two points, your devices, with a break where
 // the two halves meet. On a 1024 grid; each half is one shape, so the break is a real gap
 // and the mark works in a single color too.
-const TILE = '#111114', ONE = '#ffffff', TWO = '#7fd6d1'; // Burrow's green
+const TILE = '#111114', ONE = '#ffffff', TWO = '#7fd6d1'; // the green of the app
 const f = v => +v.toFixed(1);
 const half = (() => {
   const x = 278, top = 284, r = 106, dot = 98, end = 322; // stem, height, bend, point, where the point sits

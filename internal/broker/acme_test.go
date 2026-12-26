@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
@@ -20,14 +20,14 @@ import (
 // never holds the key. Needs a local ACME server that resolves every name to
 // 127.0.0.1, such as Pebble with pebble-challtestsrv:
 //
-//	BURROW_TEST_ACME=https://127.0.0.1:14000/dir BURROW_TEST_ACME_PORT=5001 SSL_CERT_FILE=pebble.minica.pem go test -run ACME
+//	NETSPLINE_TEST_ACME=https://127.0.0.1:14000/dir NETSPLINE_TEST_ACME_PORT=5001 SSL_CERT_FILE=pebble.minica.pem go test -run ACME
 func TestACMEThroughTheTunnel(t *testing.T) {
-	dir := os.Getenv("BURROW_TEST_ACME")
+	dir := os.Getenv("NETSPLINE_TEST_ACME")
 	if dir == "" {
-		t.Skip("BURROW_TEST_ACME isn't set")
+		t.Skip("NETSPLINE_TEST_ACME isn't set")
 	}
 	s := brokertest.NewTest(t)
-	ln, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("BURROW_TEST_ACME_PORT")) // where the ACME server looks
+	ln, err := net.Listen("tcp", "127.0.0.1:"+os.Getenv("NETSPLINE_TEST_ACME_PORT")) // where the ACME server looks
 	if err != nil {
 		t.Fatal(err)
 	}

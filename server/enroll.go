@@ -18,7 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
+	"netspline/internal/kept"
 )
 
 const (
@@ -137,7 +138,7 @@ func (a *App) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 	if _, err := a.st.exec(`INSERT INTO devices(id,user_id,name,platform,model,app_version,key,created,last_seen,last_ip,last_via,acct,enrolled) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		hid, u.ID, trunc(name, 80), member.Kind, "", "", chExpand(prk, "burrow-v1 device key"), now(), now(), a.clientIP(r), a.via(r), from, ms); err != nil {
+		hid, u.ID, trunc(name, 80), member.Kind, "", "", chExpand(prk, kept.Channel+"device key"), now(), now(), a.clientIP(r), a.via(r), from, ms); err != nil {
 		httpErr(w, 500, "could not save the device")
 		return
 	}
@@ -148,7 +149,7 @@ func (a *App) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	a.limiter.refund(ipKey)
 	log.Printf("account: %s device %s connected", member.Kind, account.ShortID(from))
 	payload, _ := json.Marshal(a.serverInfo(u, hid, name, r))
-	chReply(w, concat(head, chSeal(chExpand(prk, "burrow-v1 pair payload"), payload, tr)))
+	chReply(w, concat(head, chSeal(chExpand(prk, kept.Channel+"pair payload"), payload, tr)))
 }
 
 // acctDevice: this device was made by enrollment, not paired with a QR code.
@@ -294,12 +295,12 @@ func enrollWith(me *account.Identity, to string, peer account.Public, post func(
 		return nil, nil, info, code, err
 	}
 	prk, tr := chPRK(nil, ss, req, head)
-	payload, err := chOpen(chExpand(prk, "burrow-v1 pair payload"), reply[len(head):], tr)
+	payload, err := chOpen(chExpand(prk, kept.Channel+"pair payload"), reply[len(head):], tr)
 	if err != nil {
 		return nil, nil, info, code, err
 	}
 	_ = json.Unmarshal(payload, &info)
-	return reply[1 : 1+chIDLen], chExpand(prk, "burrow-v1 device key"), info, code, nil
+	return reply[1 : 1+chIDLen], chExpand(prk, kept.Channel+"device key"), info, code, nil
 }
 
 func readAllLimited(r io.Reader, n int64) ([]byte, error) { return io.ReadAll(io.LimitReader(r, n)) }

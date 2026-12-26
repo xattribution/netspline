@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/edge"
+	"netspline/internal/edge"
 )
 
 // Work that can take minutes before there is an answer, like handing a big upload on to

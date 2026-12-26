@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/channel"
-	"burrow/internal/receive"
+	"netspline/internal/channel"
+	"netspline/internal/receive"
 )
 
 // Cutting the work into requests, one after another on each stream: runs of units of a

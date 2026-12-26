@@ -9,6 +9,8 @@ import (
 	"io"
 	"slices"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // KemPair is the client side of the key exchange KemReply answers.
@@ -66,7 +68,7 @@ func Hello(id, key []byte, post func(body []byte) (int, []byte, error)) (*Sessio
 	nonce := make([]byte, NonceLen)
 	_, _ = rand.Read(nonce)
 	body := slices.Concat([]byte{Version}, id, nonce, kp.Offer())
-	req := slices.Concat(body, Mac(Key(key, "burrow-v1 hello auth"), body))
+	req := slices.Concat(body, Mac(Key(key, kept.Channel+"hello auth"), body))
 	code, reply, err := post(req)
 	if err != nil || code != 200 {
 		return nil, code, err
@@ -80,11 +82,11 @@ func Hello(id, key []byte, post func(body []byte) (int, []byte, error)) (*Sessio
 		return nil, code, err
 	}
 	prk, th := PRK(key, ss, req, reply[:rh])
-	payload, err := Open(Expand(prk, "burrow-v1 hello payload"), reply[rh:], th)
+	payload, err := Open(Expand(prk, kept.Channel+"hello payload"), reply[rh:], th)
 	if err != nil {
 		return nil, code, err
 	}
-	return &Session{ID: reply[1 : 1+IDLen], Key: Expand(prk, "burrow-v1 session"),
+	return &Session{ID: reply[1 : 1+IDLen], Key: Expand(prk, kept.Channel+"session"),
 		Expires: time.Unix(int64(binary.BigEndian.Uint64(reply[rh-8:rh])), 0), Payload: payload, Transcript: th}, code, nil
 }
 
@@ -103,7 +105,7 @@ func (s *Session) Request(w io.Writer, n uint64, header any, body func(io.Writer
 	if _, err := w.Write(hd); err != nil {
 		return err
 	}
-	sw := NewWriter(w, Expand(s.Key, "burrow-v1 c2s "+string(hd[1+IDLen:])), hd, nil)
+	sw := NewWriter(w, Expand(s.Key, kept.Channel+"c2s "+string(hd[1+IDLen:])), hd, nil)
 	if err := WriteFrame(sw, h); err != nil {
 		return err
 	}
@@ -129,7 +131,7 @@ func (s *Session) Reply(r io.Reader, n uint64) (int, map[string]string, io.Reade
 		return 0, nil, nil, ErrFrame
 	}
 	hd := head(s.ID, n)
-	sr := NewReader(r, Expand(s.Key, "burrow-v1 s2c "+string(hd[1+IDLen:])), hd, nil)
+	sr := NewReader(r, Expand(s.Key, kept.Channel+"s2c "+string(hd[1+IDLen:])), hd, nil)
 	b, err := ReadFrame(sr)
 	if err != nil {
 		return 0, nil, nil, err

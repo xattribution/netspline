@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 type collSource struct {
@@ -45,7 +47,7 @@ func (a *App) uploadDir(s Share) string {
 
 // partPrefix marks an upload still in progress. Such files are hidden everywhere and
 // renamed to their real name only once complete.
-const partPrefix = ".burrow-part-"
+const partPrefix = kept.Hidden + "part-"
 
 // folderClaimed reports whether a drop or shared folder already uses /drop/<name>.
 func (a *App) folderClaimed(name, mode string) bool {
@@ -590,7 +592,7 @@ func uploadErrCode(err error) int {
 	return http.StatusBadRequest
 }
 
-// freeSpace reports bytes available to Burrow and the volume size where uploads land.
+// freeSpace reports bytes available to Netspline and the volume size where uploads land.
 var freeSpace = roomOn // tests put something else here
 
 func roomOn(dir string) (avail, total uint64, err error) {

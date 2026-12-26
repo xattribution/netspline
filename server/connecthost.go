@@ -1,11 +1,11 @@
 package main
 
-// This Burrow as its own Connect server (BURROW_SERVE_CONNECT, docs/CONNECT.md). The
+// This server as its own Connect server (NETSPLINE_SERVE_CONNECT, docs/CONNECT.md). The
 // server from internal/broker runs in this process and on the public port, under a name
-// of its own. Burrow signs people in, so there are no other passwords; each of its users
-// is one account, and this Burrow is the first device on all of them.
+// of its own. Netspline signs people in, so there are no other passwords; each of its users
+// is one account, and this server is the first device on all of them.
 //
-// Nothing here may keep Burrow from starting. When the Connect part can't run, Settings
+// Nothing here may keep Netspline from starting. When the Connect part can't run, Settings
 // says why and everything else works as it always did.
 
 import (
@@ -29,14 +29,15 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker"
-	"burrow/internal/broker/site"
-	"burrow/internal/edge"
-	"burrow/internal/product"
+	"netspline/internal/account"
+	"netspline/internal/broker"
+	"netspline/internal/broker/site"
+	"netspline/internal/edge"
+	"netspline/internal/product"
+	"netspline/internal/setting"
 )
 
-// hosting is the Connect server of this Burrow. The accounts themselves are in App.hosted.
+// hosting is the Connect server of this server. The accounts themselves are in App.hosted.
 type hosting struct {
 	a         *App
 	url, host string   // https://netspline.example.com, and what a request for it has as its Host
@@ -60,10 +61,10 @@ var errSettingUp = errors.New("this NAS is still setting up your account; try ag
 
 func (h *hosting) on() bool { return h != nil && h.srv != nil }
 
-// serveOrJoin starts the Connect server if BURROW_SERVE_CONNECT asks for one. Otherwise
-// this Burrow can be on someone else's.
+// serveOrJoin starts the Connect server if NETSPLINE_SERVE_CONNECT asks for one. Otherwise
+// this server can be on someone else's.
 func (a *App) serveOrJoin(ctx context.Context) error {
-	if address := env("BURROW_SERVE_CONNECT", ""); address != "" {
+	if address := env("NETSPLINE_SERVE_CONNECT", ""); address != "" {
 		h, err := startHosting(ctx, a, address)
 		if err == nil {
 			log.Printf("connect: serving %s on the public port", h.url)
@@ -85,20 +86,20 @@ func (a *App) serveOrJoin(ctx context.Context) error {
 func startHosting(ctx context.Context, a *App, address string) (_ *hosting, err error) {
 	srvURL, ok := serverURL(address)
 	if !ok || !strings.HasPrefix(srvURL, "https://") {
-		return nil, fmt.Errorf("BURROW_SERVE_CONNECT must look like https://connect.example.com, not %q", address)
+		return nil, fmt.Errorf(setting.Words("NETSPLINE_SERVE_CONNECT must look like https://connect.example.com, not %q"), address)
 	}
 	if a.cfg.PublicAddr == "" {
-		return nil, errors.New("it needs the public port, which BURROW_PUBLIC_ADDR turns off")
+		return nil, errors.New(setting.Words("it needs the public port, which NETSPLINE_PUBLIC_ADDR turns off"))
 	}
 	was, err := newAcct(a, "nas")
 	if err != nil {
 		return nil, err
 	}
-	if env("BURROW_JOIN", "") != "" {
-		return nil, errors.New("this Burrow is told to join another server's account. Remove BURROW_JOIN to use its own")
+	if env("NETSPLINE_JOIN", "") != "" {
+		return nil, errors.New(setting.Words("this server is told to join another server's account. Remove NETSPLINE_JOIN to use its own"))
 	}
 	if was.on() {
-		return nil, fmt.Errorf("this Burrow is on an account at %s already. Remove it there on another device first", was.server())
+		return nil, fmt.Errorf("this server is on an account at %s already. Remove it there on another device first", was.server())
 	}
 	was.leftSoon() // an account it left may still have to hear of it
 	if err := a.settingsFromEnv(); err != nil {
@@ -170,10 +171,10 @@ func (h *hosting) formerNames() []string {
 	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == h.host })
 }
 
-// readDownloads takes the app's download links from BURROW_CONNECT_DOWNLOADS_FILE, as the
+// readDownloads takes the app's download links from NETSPLINE_CONNECT_DOWNLOADS_FILE, as the
 // separate Connect server does.
 func readDownloads(def []site.Download) []site.Download {
-	f := env("BURROW_CONNECT_DOWNLOADS_FILE", "")
+	f := env("NETSPLINE_CONNECT_DOWNLOADS_FILE", "")
 	if f == "" {
 		return def
 	}
@@ -183,7 +184,7 @@ func readDownloads(def []site.Download) []site.Download {
 		err = json.Unmarshal(b, &d)
 	}
 	if err != nil {
-		log.Printf("connect: BURROW_CONNECT_DOWNLOADS_FILE: %v", err)
+		log.Printf(setting.Words("connect: NETSPLINE_CONNECT_DOWNLOADS_FILE: %v"), err)
 		return def
 	}
 	return d
@@ -213,16 +214,16 @@ func (h *hosting) stop() {
 
 func (h *hosting) dir() string { return filepath.Join(h.a.cfg.StateDir, "connect") }
 
-// ---- people: Burrow's users as the server sees them ----
+// ---- people: Netspline's users as the server sees them ----
 
-// personID never comes back. A user's id alone could: after an older burrow.db was put
+// personID never comes back. A user's id alone could: after an older database was put
 // back, the next new user gets a number that connect.db still knows, with someone else's
 // account and computers behind it.
 func personID(u *User) string { return fmt.Sprintf("%d.%d", u.ID, u.Created) }
 
 func (h *hosting) userDir(person string) string { return filepath.Join(h.dir(), "users", person) }
 
-// Browser is broker.People: who is signed in to Burrow in this browser.
+// Browser is broker.People: who is signed in to Netspline in this browser.
 func (h *hosting) Browser(r *http.Request) (*broker.Person, error) {
 	if !h.a.adminAllowed(r) { // the broker's pages don't go through secure()
 		return nil, nil
@@ -241,7 +242,7 @@ func (h *hosting) Browser(r *http.Request) (*broker.Person, error) {
 }
 
 // Admit is broker.People. The person signed in here and said that the device is theirs. This
-// Burrow is on their list, so it adds the device.
+// Netspline is on their list, so it adds the device.
 func (h *hosting) Admit(ctx context.Context, id string, dev account.Public, kind string) error {
 	if !h.Active(id) {
 		return errors.New("this username is turned off")
@@ -291,7 +292,7 @@ func (h *hosting) isClosed() bool {
 	return h.closed
 }
 
-// ensure returns a user's account with this Burrow on it, and makes what is missing. A
+// ensure returns a user's account with this server on it, and makes what is missing. A
 // password reset that is still to be carried out there (expel) comes first.
 func (h *hosting) ensure(ctx context.Context, uid int64) (*acct, error) {
 	defer h.lock(uid)()
@@ -593,13 +594,13 @@ func (h *hosting) beginAgain(ctx context.Context, u *User) (*acct, error) {
 	return h.open(ctx, u) // sees that the account is another one
 }
 
-// ---- this Burrow's name on the accounts ----
+// ---- this server's name on the accounts ----
 
 // name is what other devices call this one. A container's host name is a random number.
 func (h *hosting) name() string { return h.a.nasName() }
 
 func (a *App) nasName() string {
-	if n := env("BURROW_NAME", ""); n != "" {
+	if n := env("NETSPLINE_NAME", ""); n != "" {
 		return trunc(n, 60)
 	}
 	if n := a.st.get("nas_name"); n != "" {
@@ -613,8 +614,8 @@ func (a *App) renameNAS(name string) error {
 	if err != nil {
 		return err
 	}
-	if env("BURROW_NAME", "") != "" {
-		return errors.New("the name comes from BURROW_NAME in the container's settings; change it there")
+	if env("NETSPLINE_NAME", "") != "" {
+		return errors.New(setting.Words("the name comes from NETSPLINE_NAME in the container's settings; change it there"))
 	}
 	a.st.set("nas_name", name)
 	for _, c := range append(a.accts(), a.alone.all()...) {
@@ -937,7 +938,7 @@ func peerFileCall(p string) bool {
 	return false
 }
 
-// backupConnect copies the Connect server's database next to a backup of Burrow's own:
+// backupConnect copies the Connect server's database next to a backup of Netspline's own:
 // x.db gets x.connect.db. It returns "" when there is none.
 func backupConnect(state, to string) (string, error) {
 	from := filepath.Join(state, "connect", "connect.db")

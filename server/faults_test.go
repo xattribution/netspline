@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"netspline/internal/kept"
 )
 
 // Faults an audit found, each pinned by what a person or an attacker would have met.
@@ -358,7 +360,7 @@ func TestErrorsDontShowWhereTheLibraryIs(t *testing.T) {
 func TestBrokenTokenRequestMakesNone(t *testing.T) {
 	e := setup(t)
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/tokens", strings.NewReader(`{"name":"narrow","scope":{"folders":"DOCS"}}`))
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	r, err := e.c.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +399,7 @@ func TestSignInsAreLogged(t *testing.T) {
 }
 
 func TestClosedConnectionStaysClosed(t *testing.T) {
-	l := &remoteLib{Name: "Office", cfg: remoteConfig{Kind: "burrow", URL: "http://127.0.0.1:1"}}
+	l := &remoteLib{Name: "Office", cfg: remoteConfig{Kind: kept.Remote, URL: "http://127.0.0.1:1"}}
 	dials := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { dials++; writeJSON(w, map[string]any{}) }))
 	defer srv.Close()

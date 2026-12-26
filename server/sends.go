@@ -3,7 +3,7 @@ package main
 // Sends: whole folders from a browser. The page behind a link that takes files, the
 // app and the web UI all use it, through the same requests (web/send.js).
 //
-// The page first lists what it has: path, size and date of every file. Burrow answers
+// The page first lists what it has: path, size and date of every file. Netspline answers
 // what is there already, so the same folder dropped again, in any browser, at any
 // address, days later, goes on where it stopped. Nothing depends on what the browser
 // remembers: a file is known by where it goes, its path, its size and its date.
@@ -36,7 +36,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"burrow/internal/receive"
+	"netspline/internal/kept"
+	"netspline/internal/receive"
 )
 
 const sendSchema = `
@@ -162,7 +163,7 @@ func keepPath(p string) (string, error) {
 			return "", errBadName
 		}
 		dot := ""
-		if len(segs) > 1 && strings.HasPrefix(s, ".") && !strings.HasPrefix(strings.ToLower(s), ".burrow-") {
+		if len(segs) > 1 && strings.HasPrefix(s, ".") && !kept.IsHidden(s) {
 			dot = "." // part of a folder that would be incomplete without it
 		}
 		s = dot + safeFileName(s)
@@ -368,7 +369,7 @@ func (a *App) sendList(w http.ResponseWriter, r *http.Request, d *sendDest) erro
 	}
 	_ = a.st.db.QueryRow(`SELECT count(*) FROM send_files WHERE scope=?`, d.scope).Scan(&n)
 	if n+int64(len(in.Items)) > sendFilesMax {
-		return errors.New("that is more files than Burrow keeps track of; send them as a .zip")
+		return errors.New("that is more files than this server keeps track of; send them as a .zip")
 	}
 	if err := os.MkdirAll(d.root, 0o775); err != nil {
 		return errors.New("upload folder unavailable")
@@ -594,7 +595,7 @@ func (a *App) sendState(w http.ResponseWriter, r *http.Request, d *sendDest) err
 		}
 		return replySend(w, f, off, ok)
 	}
-	if !f.Done && f.Got == f.Size { // all there, but Burrow stopped before the file got its name
+	if !f.Done && f.Got == f.Size { // all there, but Netspline stopped before the file got its name
 		if err := a.finishSend(r, d, id); err != nil {
 			return err
 		}

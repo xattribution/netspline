@@ -11,13 +11,13 @@ permissions:
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Pushes and tags run on the self-hosted runners on Jared's desktop (WSL; set up by
+# Pushes and tags run on the self-hosted runners on the owner's desktop (WSL; set up by
 # runner-setup.sh, see docs/CI.md), where the SDKs and build caches stay warm.
 # Pull requests run on GitHub's runners: a fork's code never runs on that machine.
 jobs:
   # what changed since the last run that passed decides which of the others run (ci/jobs.sh)
   changes:
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted"]') }}
     timeout-minutes: 5
     permissions: { contents: read, actions: read }
     outputs: { jobs: "${{ steps.jobs.outputs.jobs }}" }
@@ -27,13 +27,13 @@ jobs:
       - id: jobs
         run: sh ci/jobs.sh | tee -a "$GITHUB_OUTPUT"
         env: { GH_TOKEN: "${{ github.token }}", WORKFLOW: release.yml, BRANCH: "${{ github.head_ref }}" }
-  # tethersys, for Reach from anywhere: the bridge that runs next to Burrow, and
+  # tethersys, for Reach from anywhere: the bridge that runs next to Netspline, and
   # the app's library (Android ABIs, a host copy for the JVM tests, the Kotlin
   # bindings), all at the revision pinned in server/tether/Cargo.toml.
   native:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -62,13 +62,13 @@ jobs:
         run: |
           find "$HOME/ci-artifacts" -mindepth 1 -maxdepth 1 -mtime +2 -exec rm -rf {} + 2> /dev/null || true
           D="$HOME/ci-artifacts/$GITHUB_RUN_ID" && mkdir -p "$D"
-          cp -a --parents server/tether/target/release/burrow-tether android/app/src/main/jniLibs android/tether/build/host "$D/"
+          cp -a --parents server/tether/target/release/netspline-tether android/app/src/main/jniLibs android/tether/build/host "$D/"
       - uses: actions/upload-artifact@v4
         if: runner.environment == 'github-hosted'
         with:
           name: native
           path: |
-            server/tether/target/release/burrow-tether
+            server/tether/target/release/netspline-tether
             android/app/src/main/jniLibs
             android/tether/build/host
           retention-days: 1
@@ -76,7 +76,7 @@ jobs:
   test:
     needs: [changes, native]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'test')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -87,22 +87,22 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x server/tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/netspline-tether
       - name: Test SMB server, for the connected-NAS tests
         run: |
           command -v smbd > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q samba > /dev/null; }
-          sudo --preserve-env=BURROW_SMB_DIR,BURROW_SMB_PORT ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
+          sudo --preserve-env ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
       - name: The server in a Tailscale network, which only the image has
         run: |
           go vet -tags tailscale,ts_omit_debug,ts_omit_peerapiserver ./server && go test -c -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -o tailnet.test ./server
           sudo ./tailnet.test -test.run Tailnet -test.timeout 10m
           rm tailnet.test
-      - run: go vet ./... && go test $(go list ./... | grep -vx burrow/server) && sh ci/test-shards.sh -test.timeout 10m
-        env: { SHARDS: 4, BURROW_TEST_TETHER_BIN: '${{ github.workspace }}/server/tether/target/release/burrow-tether' }
+      - run: go vet ./... && go test $(go list ./... | grep -vx netspline/server) && sh ci/test-shards.sh -test.timeout 10m
+        env: { SHARDS: 4, NETSPLINE_TEST_TETHER_BIN: '${{ github.workspace }}/server/tether/target/release/netspline-tether' }
   image:
     needs: test
     if: github.event_name != 'pull_request'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -112,9 +112,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: |
-            ghcr.io/xattribution/netspline
-            ghcr.io/xattribution/burrow
+          images: ghcr.io/xattribution/netspline
           flavor: latest=false
           tags: |
             type=raw,value=main,enable={{is_default_branch}}
@@ -126,10 +124,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          # latest under the new name is the released one (channel.yml); under the old name it goes on as it was
-          tags: |
-            ${{ steps.meta.outputs.tags }}
-            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/xattribution/burrow:latest' || '' }}
+          tags: ${{ steps.meta.outputs.tags }} # latest is the released one: channel.yml
           build-args: VERSION=${{ github.ref_name }}-${{ github.sha }}
 
   # The phone app: shared-core tests against the real server, UI tests at phone,
@@ -137,7 +132,7 @@ jobs:
   android:
     needs: [changes, native]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'android')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -146,7 +141,7 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x server/tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/netspline-tether
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-java@v4
@@ -158,7 +153,7 @@ jobs:
       - name: Test SMB server, for the app's SMB connections
         run: |
           command -v smbd > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q samba > /dev/null; }
-          sudo --preserve-env=BURROW_SMB_DIR,BURROW_SMB_PORT ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
+          sudo --preserve-env ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Test, lint and build
         working-directory: android
         run: ./gradlew --no-daemon :shared:jvmTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
@@ -184,7 +179,7 @@ jobs:
   android-device:
     needs: [changes, native]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'android-device')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow","emulator"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","emulator"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -193,7 +188,7 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x server/tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/netspline-tether
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-java@v4

@@ -24,8 +24,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/receive"
-	"burrow/internal/ws"
+	"netspline/internal/receive"
+	"netspline/internal/ws"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -614,7 +614,7 @@ func TestLinkPeopleSettings(t *testing.T) {
 	bad(map[string]any{"path": "Music", "people": fifty[:1]}, "need sign-in with Google or Apple")
 	e.a.st.set("public_url", shareURL)
 	for _, k := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "APPLE_SERVICES_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_KEY_FILE"} {
-		t.Setenv("BURROW_CONNECT_"+k, "")
+		t.Setenv("NETSPLINE_CONNECT_"+k, "")
 	}
 	e.restart()
 	ben = e.browser("203.0.113.9").login(netURL, "ben")
@@ -626,7 +626,7 @@ func TestLinkPeopleSettings(t *testing.T) {
 	ben.want(200, "PATCH", netURL+"/api/shares/"+s.ID, map[string]any{"people": []string{}}) // taking people off always works
 	x.want(403, "GET", shareURL+"/s/"+s.ID, nil)
 	// and without the Connect server at all
-	t.Setenv("BURROW_SERVE_CONNECT", "")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "")
 	e.restart()
 	for _, u := range []string{"", "/dl?p=c.txt", "/zip", "/in?t=x", "/with-google", "/qr.png"} {
 		if g := y.send("GET", shareURL+"/s/"+s.ID+u, nil); g.code != 401 && g.code != 303 || strings.Contains(g.body, "Music") {

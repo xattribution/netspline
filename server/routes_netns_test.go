@@ -38,8 +38,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 
 	"golang.org/x/sys/unix"
 )
@@ -196,7 +196,7 @@ func (b *box) try(path string, q url.Values) (string, error) {
 
 // newWorld has a NAS and a PC that are both on the home network, the VPN and the internet.
 func newWorld(t *testing.T) *world {
-	if os.Getenv("BURROW_TEST_NETNS") == "" {
+	if os.Getenv("NETSPLINE_TEST_NETNS") == "" {
 		t.Skip("run ci/routes-test.sh")
 	}
 	w := &world{t: t}
@@ -271,12 +271,12 @@ func (b *box) run(dir string) {
 		b.t.Fatal(err)
 	}
 	bin := os.Args[0]
-	if v := os.Getenv("BURROW_TEST_OLD_" + b.name); v != "" { // this test built with an older version
+	if v := os.Getenv("NETSPLINE_TEST_OLD_" + b.name); v != "" { // this test built with an older version
 		bin = v
 	}
 	cmd := exec.Command("ip", "netns", "exec", b.ns, bin, "-test.run=^TestNetnsBox$", "-test.timeout=20m")
-	cmd.Env = append(os.Environ(), "BURROW_TEST_BOX="+b.name, "BURROW_TEST_SOCK="+sock, "SSL_CERT_FILE="+filepath.Join(dir, "ca.pem"), "BURROW_TEST_KEY="+filepath.Join(dir, "key.pem"),
-		"BURROW_CONNECT_URL="+netnsServer, "HTTPS_PROXY=", "HTTP_PROXY=", "https_proxy=", "http_proxy=", "ALL_PROXY=", "all_proxy=")
+	cmd.Env = append(os.Environ(), "NETSPLINE_TEST_BOX="+b.name, "NETSPLINE_TEST_SOCK="+sock, "SSL_CERT_FILE="+filepath.Join(dir, "ca.pem"), "NETSPLINE_TEST_KEY="+filepath.Join(dir, "key.pem"),
+		"NETSPLINE_CONNECT_URL="+netnsServer, "HTTPS_PROXY=", "HTTP_PROXY=", "https_proxy=", "http_proxy=", "ALL_PROXY=", "all_proxy=")
 	cmd.Stdout, cmd.Stderr = logTo, logTo
 	if err := cmd.Start(); err != nil {
 		b.t.Fatal(err)
@@ -284,7 +284,7 @@ func (b *box) run(dir string) {
 	b.t.Cleanup(func() {
 		_, _ = b.try("/end", nil)
 		_ = cmd.Wait()
-		if b.t.Failed() || os.Getenv("BURROW_TEST_LOG") != "" {
+		if b.t.Failed() || os.Getenv("NETSPLINE_TEST_LOG") != "" {
 			out, _ := os.ReadFile(logTo.Name())
 			b.t.Logf("---- %s\n%s", b.name, out)
 		}
@@ -301,7 +301,7 @@ func (b *box) run(dir string) {
 func (w *world) home(b *box, up bool) {
 	w.t.Helper()
 	b.ip("link", "set", "home0", map[bool]string{true: "up", false: "down"}[up])
-	if os.Getenv("BURROW_TEST_TOLD") != "" {
+	if os.Getenv("NETSPLINE_TEST_TOLD") != "" {
 		b.call("/other-network", nil)
 	}
 }
@@ -329,7 +329,7 @@ type moveLog struct {
 }
 
 func TestNetnsBox(t *testing.T) {
-	role := os.Getenv("BURROW_TEST_BOX")
+	role := os.Getenv("NETSPLINE_TEST_BOX")
 	if role == "" {
 		t.Skip("a part of TestRoutes")
 	}
@@ -351,14 +351,14 @@ func TestNetnsBox(t *testing.T) {
 	if role == "srv" {
 		s := brokertest.NewTest(t, brokertest.Passwords, func(c *broker.Config) { c.URL, c.Hosts = netnsServer, []string{"connect.test"} })
 		s.URL = netnsServer
-		crt, err := tls.LoadX509KeyPair(os.Getenv("SSL_CERT_FILE"), os.Getenv("BURROW_TEST_KEY"))
+		crt, err := tls.LoadX509KeyPair(os.Getenv("SSL_CERT_FILE"), os.Getenv("NETSPLINE_TEST_KEY"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var spied spy
 		conf := &tls.Config{Certificates: []tls.Certificate{crt}, NextProtos: []string{"h2", "http/1.1"}}
 		ln, err := net.Listen("tcp", "198.51.100.1:443")
-		if err == nil && os.Getenv("BURROW_TEST_SPY") != "" {
+		if err == nil && os.Getenv("NETSPLINE_TEST_SPY") != "" {
 			front := ln
 			if ln, err = net.Listen("tcp", "127.0.0.1:0"); err == nil {
 				conf.NextProtos = []string{"http/1.1"} // to read what is said
@@ -426,7 +426,7 @@ func TestNetnsBox(t *testing.T) {
 	} else {
 		boxDevice(t, role, say)
 	}
-	ln, err := net.Listen("unix", os.Getenv("BURROW_TEST_SOCK"))
+	ln, err := net.Listen("unix", os.Getenv("NETSPLINE_TEST_SOCK"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +546,7 @@ func boxDevice(t *testing.T, role string, say func(string, func(url.Values) (str
 		}
 		return ""
 	}
-	if os.Getenv("BURROW_TEST_TOLD") != "" { // as the Apple apps do, which hear of it from the system
+	if os.Getenv("NETSPLINE_TEST_TOLD") != "" { // as the Apple apps do, which hear of it from the system
 		networkWatched()
 	}
 	say("/other-network", func(url.Values) (string, error) { networkMoved(); return "", nil })
@@ -773,7 +773,7 @@ func (l moveLog) last() string {
 
 func (l moveLog) wants(t *testing.T, link string, silence time.Duration) {
 	t.Helper()
-	if os.Getenv("BURROW_TEST_NETNS") == "before" { // how it was, for the numbers
+	if os.Getenv("NETSPLINE_TEST_NETNS") == "before" { // how it was, for the numbers
 		return
 	}
 	if l.last() != link {
@@ -943,7 +943,7 @@ func TestRoutes(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if strings.Contains(c.name, "stranger") {
-				t.Setenv("BURROW_TEST_SPY", "1")
+				t.Setenv("NETSPLINE_TEST_SPY", "1")
 			}
 			c.run(t, newWorld(t))
 		})

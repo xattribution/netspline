@@ -84,7 +84,7 @@ func (e *tenv) do(method, path string, body any, want int) []byte {
 		rd = bytes.NewReader(b)
 	}
 	req, _ := http.NewRequest(method, e.srv.URL+path, rd)
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	resp, err := e.c.Do(req)
 	if err != nil {
 		e.t.Fatal(err)
@@ -247,7 +247,7 @@ func TestAuthAndCSRF(t *testing.T) {
 	if r.StatusCode != 401 {
 		t.Fatalf("anon search: %d", r.StatusCode)
 	}
-	req, _ := http.NewRequest("POST", e.srv.URL+"/api/rescan", nil) // cookie but no X-Burrow
+	req, _ := http.NewRequest("POST", e.srv.URL+"/api/rescan", nil) // cookie but no X-Netspline
 	r, _ = e.c.Do(req)
 	if r.StatusCode != 403 {
 		t.Fatalf("csrf: %d", r.StatusCode)

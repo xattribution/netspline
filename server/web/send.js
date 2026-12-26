@@ -182,7 +182,7 @@ const PIECE = 4 * MB; // for devices that take one file at a time
 
 // Unfinished uploads to such a device are remembered here, by what the file is; the
 // device forgets them after a week, and so does this.
-const LIST = 'burrow.uploads';
+const LIST = 'burrow.uploads'; // the name before Netspline, for uploads that began under it
 const kept = () => { try { return (JSON.parse(localStorage.getItem(LIST)) || []).filter(m => Date.now() - m.at < 6.5 * 864e5); } catch { return []; } };
 
 export class Send {
@@ -287,13 +287,13 @@ export class Send {
           return { status, d };
         }
       }
-      if (action === 'list' && (status === 501 || (status === 404 && this.headers['X-Burrow']))) throw new Old(); // knows only single uploads
+      if (action === 'list' && (status === 501 || (status === 404 && this.headers['X-Netspline']))) throw new Old(); // knows only single uploads
       if (status === 404 && d && action === 'list') return { status, d };
-      if ((status === 404 && d) || (status === 410 && this.headers['X-Burrow'])) { this.trouble = null; throw new Gone(); }
+      if ((status === 404 && d) || (status === 410 && this.headers['X-Netspline'])) { this.trouble = null; throw new Gone(); }
       if (status === 413 && !d && body && this.most > MB / 2) { this.most = Math.max(MB / 2, Math.min(this.most, body.size ?? body.byteLength) / 2); this.piece = Math.min(this.piece, this.most); return { status: 413 }; }
-      const door = status === 401 && !this.headers['X-Burrow'] && !!d; // of a link for certain people; a password is asked for with a page
+      const door = status === 401 && !this.headers['X-Netspline'] && !!d; // of a link for certain people; a password is asked for with a page
       const [text, ms] = status === 507 ? ['The receiver\u2019s disk is full. Sending goes on when there is room.', 20000]
-        : status === 401 ? [this.headers['X-Burrow'] ? 'You were signed out. Sign in again, and sending goes on.' : door ? 'Sign in again, and sending goes on.' : 'The password is needed again.', this.headers['X-Burrow'] || door ? 10000 : 60000]
+        : status === 401 ? [this.headers['X-Netspline'] ? 'You were signed out. Sign in again, and sending goes on.' : door ? 'Sign in again, and sending goes on.' : 'The password is needed again.', this.headers['X-Netspline'] || door ? 10000 : 60000]
           : status === 404 || status === 410 ? ['This link was turned off or has ended. Sending goes on when it works again.', 60000]
             : ['The connection was lost. Trying again.', Math.min(500 * 2 ** (resync ? this.fails / LANES | 0 : tries), 15000)];
       tries++; this.retries++;

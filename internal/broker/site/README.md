@@ -42,7 +42,7 @@ What the pages send back:
 | signin | plain links (`GET Provider.URL`), not forms, because the next stop is another site. With `Password`: `POST Password` with `csrf`, `username`, `password` |
 | setup | `POST Action` with `csrf`, `key`, `username`, `password` |
 | reset | `POST /reset` with `csrf`, `key`, then the same again with `password` |
-| consent | `POST Action` with `csrf`. **Cancel** is a link to `Cancel`. With `Again` (a server inside Burrow): a link to sign in as someone else |
+| consent | `POST Action` with `csrf`. **Cancel** is a link to `Cancel`. With `Again` (a server inside Netspline): a link to sign in as someone else |
 | device | `POST Action` with `csrf`, `user_code` (as typed: ignore case, spaces and dashes) |
 | link | `GET /l/status?host=<host>` → `{"online":bool,"last_seen":unix seconds or 0,"kind":"windows"}`. Any other status than 200 reads as "couldn't check". 404 reads as "this link's device isn't known here" |
 | account | `POST /account/checkout` `csrf`, `period=month\|year`; `POST /account/portal` `csrf`; `POST /account/signout` `csrf`; `POST /account/delete` `csrf`, `confirm` (the account's email, or the username of someone who signs in with one, compare without case); `POST /account/password` `csrf`, `current`, `password`; `POST /account/login` `csrf`, `username`, `password` |
@@ -56,7 +56,7 @@ Things that are easy to get wrong:
 - **`Consent.Cancel`, `Link.URL` are `template.URL`**, because they can be `netspline://signin?…`, which
   html/template would otherwise blank out. Pass only URLs the server built or checked.
 - **Forms that redirect elsewhere.** Browsers apply `form-action` to the redirect after a POST too.
-  `Render` therefore allows `http://127.0.0.1:*`, `netspline:` and `burrow:` (the Burrow edition of the phone app) on the consent page, and
+  `Render` therefore allows `http://127.0.0.1:*` and `netspline:` (the phone app) on the consent page, and
   Stripe on the account page. If billing goes elsewhere, change `csp` in `site.go`.
 - **`Email` may be empty**, because Apple can leave it out. The pages say something else instead, and the
   delete form has no confirmation field then.
@@ -76,7 +76,7 @@ Things that are easy to get wrong:
 
 | Field | Default | Status |
 |---|---|---|
-| `Name` | `Netspline`, from `internal/product` | may change, see `docs/PRODUCT.md`. `BURROW_CONNECT_NAME` sets another one for a server |
+| `Name` | `Netspline`, from `internal/product` | may change, see `docs/PRODUCT.md`. `NETSPLINE_CONNECT_NAME` sets another one for a server |
 | `Price` | $4.99 a month, $39 a year, 30-day trial | **proposed**, not decided. The amounts shown must match Stripe |
 | `Price.RelayGB`, `RelaySlowMbit` | 0, 0: nothing is said about a limit | fill these from the limits the server really enforces |
 | `Downloads` | every platform, none available | set `Version` and `URL` when a build is published. An entry without a URL reads "Not available yet" |

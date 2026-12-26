@@ -19,9 +19,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/awake"
-	"burrow/internal/channel"
-	"burrow/internal/receive"
+	"netspline/internal/awake"
+	"netspline/internal/channel"
+	"netspline/internal/receive"
 )
 
 const (

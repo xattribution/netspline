@@ -5,7 +5,7 @@ import { brandButton } from './welcome.js';
 
 const ask = async (path, body) => {
   let r;
-  try { r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Burrow': '1' }, body: JSON.stringify(body) } : {}); } catch { throw new Error('The server didn\u2019t answer.'); }
+  try { r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Netspline': '1' }, body: JSON.stringify(body) } : {}); } catch { throw new Error('The server didn\u2019t answer.'); }
   const d = await r.json().catch(() => ({}));
   if (r.ok) return d;
   const m = d.error || 'That didn\u2019t work.';
@@ -23,9 +23,9 @@ export function nextStep() {
 // goNext leaves for that page, but not twice in a row: it sends back whoever it doesn't know.
 export function goNext(next) {
   let last = null;
-  try { last = JSON.parse(sessionStorage.getItem('burrow.next')); } catch { /* storage can be off */ }
+  try { last = JSON.parse(sessionStorage.getItem('netspline.next')); } catch { /* storage can be off */ }
   if (last?.url === next.url && Date.now() - last.at < 10000) return false;
-  try { sessionStorage.setItem('burrow.next', JSON.stringify({ url: next.url, at: Date.now() })); } catch { /* the same */ }
+  try { sessionStorage.setItem('netspline.next', JSON.stringify({ url: next.url, at: Date.now() })); } catch { /* the same */ }
   location.replace(next.url);
   return true;
 }

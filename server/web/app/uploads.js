@@ -14,7 +14,7 @@ const me = () => { let w = store('sender'); if (!w) store('sender', w = Math.ran
 // into: a shared folder instead, { name, url(action), after() }
 function sendList(dev, dir, list, into) {
   if (!list.items.length && !list.dirs.length && !list.bad.length) return;
-  const s = new Send({ who: me(), headers: { 'X-Burrow': '1' }, changed: draw, url: (a, q) => (into ? into.url(a) + '?' + new URLSearchParams(q) : peerURL(dev, 'send/' + a, { dir, ...q })), single: into ? null : { dev, dir, url: (p, q) => peerURL(dev, p.slice(1), q) } });
+  const s = new Send({ who: me(), headers: { 'X-Netspline': '1' }, changed: draw, url: (a, q) => (into ? into.url(a) + '?' + new URLSearchParams(q) : peerURL(dev, 'send/' + a, { dir, ...q })), single: into ? null : { dev, dir, url: (p, q) => peerURL(dev, p.slice(1), q) } });
   s.add(list);
   const top = [...new Set([...s.items.map(i => i.path), ...s.dirs, ...s.lost.map(l => l.path)].map(p => p.split('/')[0]))];
   jobs.push({ dev, dir, s, into, name: top.length === 1 ? top[0] : plural(s.items.length, 'file'), waiting: true });

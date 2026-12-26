@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"burrow/internal/receive"
+	"netspline/internal/receive"
 )
 
 // item is one file to send.

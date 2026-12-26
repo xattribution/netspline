@@ -1467,7 +1467,7 @@ func TestAIFromTheLibrary(t *testing.T) {
 	if out, err := e.sh(t.TempDir(), cmdOf(aiFileOf(got, 0), "download")+" && wc -c <"+saved(".", sh["id"], "song.mp3")); err != nil || strings.TrimSpace(out) != "100000" {
 		t.Error(out, err)
 	}
-	for p, want := range map[string]string{"Work/in Work.txt": "", "Music": "isn't a file", "Music/../Work/in Work.txt": "", "../state/burrow.db": ""} {
+	for p, want := range map[string]string{"Work/in Work.txt": "", "Music": "isn't a file", "Music/../Work/in Work.txt": "", "../state/netspline.db": ""} {
 		f.no("share_with_agents", M{"title": "x", "paths": []string{p}, "to": []string{a.id}}, want)
 	}
 	f.no("share_with_agents", M{"title": "x", "paths": []string{"Music/song.mp3"}, "to": []string{a.id}, "hours": 25}, "between")
@@ -1594,7 +1594,7 @@ func TestAIOff(t *testing.T) {
 	}
 
 	// without the line: no tables, no calls
-	t.Setenv("BURROW_SERVE_CONNECT", "")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "")
 	plain := setup(t)
 	if n := len(plain.app.ids(`SELECT count(*) FROM sqlite_master WHERE name LIKE 'ai\_%' ESCAPE '\' HAVING count(*)>0`)); n != 0 {
 		t.Error("tables for AIs without a Connect server")

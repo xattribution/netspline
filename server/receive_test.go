@@ -23,11 +23,12 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/channel"
-	"burrow/internal/receive"
-	"burrow/internal/send"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/channel"
+	"netspline/internal/kept"
+	"netspline/internal/receive"
+	"netspline/internal/send"
 )
 
 // things makes a folder with all sorts of files to send.
@@ -122,7 +123,7 @@ func (v views) one(t *testing.T, id string) (receiveView, transfer) {
 	return receiveView{}, transfer{}
 }
 
-// ownServer is a Burrow without an account, reached at its own address.
+// ownServer is a server without an account, reached at its own address.
 func ownServer(t *testing.T) (*tenv, string, func(in map[string]any) Share, func() views) {
 	e := setup(t)
 	te := startTLS(t, e.app.publicRoutes(), t.TempDir(), false)
@@ -343,7 +344,7 @@ func TestReceiveOnlyAdds(t *testing.T) {
 	}
 	req := func(page string) int {
 		r, _ := http.NewRequest("POST", x.base+"/check", strings.NewReader(`{"files":[]}`))
-		r.Header.Set("X-Burrow-Code", page)
+		r.Header.Set(kept.Header+"-Code", page)
 		resp, err := insecure.Do(r)
 		if err != nil {
 			t.Fatal(err)

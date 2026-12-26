@@ -15,7 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // ---- one tool, two names ----

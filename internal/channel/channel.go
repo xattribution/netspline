@@ -1,15 +1,15 @@
-// Package channel is the phone channel: end-to-end encryption between a paired device and Burrow,
+// Package channel is the phone channel: end-to-end encryption between a paired device and Netspline,
 // carried inside HTTPS.
 //
 // HTTPS alone ends wherever TLS ends. Behind a reverse proxy that is the proxy,
 // which then sees every path, file and password in plain text, and its key
-// exchange may not be post-quantum. So the app and Burrow encrypt everything a
+// exchange may not be post-quantum. So the app and Netspline encrypt everything a
 // second time, with keys nothing in between ever sees:
 //
 //   - Pairing. The web UI shows a QR code holding a one-time code id and a
 //     32-byte secret (Kqr). The secret only ever travels on screen. The app
 //     sends an ML-KEM-768 encapsulation key and an X25519 key, authenticated
-//     with Kqr. Burrow answers with an ML-KEM ciphertext and its own X25519 key.
+//     with Kqr. Netspline answers with an ML-KEM ciphertext and its own X25519 key.
 //     Both sides derive the device key DK from Kqr and both shared secrets, so
 //     someone who photographed the QR code and recorded the traffic would also
 //     have to break ML-KEM and X25519. The code works once, for ten minutes.
@@ -17,7 +17,7 @@
 //     exchange authenticated by DK ("hello"). The session key SK mixes DK with
 //     fresh ML-KEM and X25519 secrets, so recorded traffic stays secret even if
 //     DK leaks later. Only a server that holds DK can produce the reply, which
-//     is how the app knows it reached the real Burrow; nothing reusable (no
+//     is how the app knows it reached the real server; nothing reusable (no
 //     password, no token) is ever sent.
 //   - Requests. Each request is one HTTPS POST to /api/d whose body is the
 //     real request (method, path, headers, body), encrypted with AES-256-GCM in
@@ -37,7 +37,7 @@
 //	segment        4 (bit 31: last; bits 0-30: ciphertext length) | ciphertext with 16-byte tag
 //
 // The plaintext of a tunnel message is a 4-byte length, a JSON header, then the
-// body. See the "burrow-v1 ..." labels below for each key.
+// body. See the kept.Channel+"..." labels below for each key.
 package channel
 
 import (

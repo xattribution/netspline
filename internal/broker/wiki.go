@@ -5,7 +5,7 @@ package broker
 import (
 	"net/http"
 
-	"burrow/internal/help"
+	"netspline/internal/help"
 )
 
 func wikiFor(name string) http.Handler {

@@ -26,8 +26,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/channel"
+	"netspline/internal/account"
+	"netspline/internal/channel"
 )
 
 const (

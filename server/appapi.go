@@ -2,7 +2,7 @@ package main
 
 // The consumer app's API and its loopback listener (docs/CONNECT.md section 7).
 //
-// The app is a window onto this Burrow: it opens http://127.0.0.1:<port>/ with a
+// The app is a window onto this server: it opens http://127.0.0.1:<port>/ with a
 // session made from a secret only this computer's user can read. Files on other
 // devices are reached with the same calls as local ones, under /api/peer/<device>/.
 
@@ -35,10 +35,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/drive"
-	"burrow/internal/edge"
-	"burrow/internal/product"
+	"netspline/internal/account"
+	"netspline/internal/drive"
+	"netspline/internal/edge"
+	"netspline/internal/kept"
+	"netspline/internal/product"
 )
 
 const appCSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
@@ -64,13 +65,13 @@ type driveStatus struct {
 type appServer struct {
 	a      *App
 	c      *acct
-	secret string // proves to another start of Burrow that this is it; in the state folder, readable by this user only
+	secret string // proves to another start of Netspline that this is it; in the state folder, readable by this user only
 	tmu    sync.Mutex
 	ticket map[string]time.Time // each opens one session, once
 	host   string               // 127.0.0.1:port; any other Host is refused, against DNS rebinding
 	drive  driveCtl
 	open   func(url string) // the system browser
-	shell  *shellLink       // the desktop shell, when it started this Burrow
+	shell  *shellLink       // the desktop shell, when it started this server
 	saves  saves
 	sends  sends
 	quit   atomic.Bool // the app is ending
@@ -267,7 +268,7 @@ func (s *appServer) handleOpen(w http.ResponseWriter, r *http.Request) {
 // "ticket" opens the app.
 func proof(secret, use, nonce string) string {
 	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte("burrow app\x00" + use + "\x00" + nonce))
+	m.Write([]byte(kept.Alive + "\x00" + use + "\x00" + nonce))
 	return hex.EncodeToString(m.Sum(nil))
 }
 
@@ -276,18 +277,18 @@ func aNonce(n string) bool {
 	return len(n) >= 20 && len(n) < 100 && strings.Trim(n, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
-// handleAlive shows another start of Burrow that this one is real.
+// handleAlive shows another start of Netspline that this one is real.
 func (s *appServer) handleAlive(w http.ResponseWriter, r *http.Request) {
-	_, _ = io.WriteString(w, "burrow app")
+	_, _ = io.WriteString(w, kept.Alive)
 	if n := r.URL.Query().Get("n"); aNonce(n) {
 		_, _ = io.WriteString(w, " "+proof(s.secret, "alive", n))
 	}
 }
 
-// handleTicket gives another start of Burrow a ticket. It checked who we are first.
+// handleTicket gives another start of Netspline a ticket. It checked who we are first.
 func (s *appServer) handleTicket(w http.ResponseWriter, r *http.Request) {
-	n := r.Header.Get("X-Burrow-Nonce")
-	if !aNonce(n) || !hmacEqual(r.Header.Get("X-Burrow-Proof"), proof(s.secret, "ticket", n)) {
+	n := r.Header.Get(kept.Header + "-Nonce")
+	if !aNonce(n) || !hmacEqual(r.Header.Get(kept.Header+"-Proof"), proof(s.secret, "ticket", n)) {
 		http.NotFound(w, r)
 		return
 	}

@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
 )
 
 func env(kv ...string) func(string) string {
 	m := map[string]string{}
 	for i := 0; i < len(kv); i += 2 {
-		m["BURROW_CONNECT_"+kv[i]] = kv[i+1]
+		m["NETSPLINE_CONNECT_"+kv[i]] = kv[i+1]
 	}
 	return func(k string) string { return m[k] }
 }
@@ -73,10 +73,10 @@ func TestSettings(t *testing.T) {
 		env  []string
 		says string
 	}{
-		"nothing":                {nil, "BURROW_CONNECT_URL"},
+		"nothing":                {nil, "NETSPLINE_CONNECT_URL"},
 		"half of Google":         {[]string{"URL", "https://c.example.com", "GOOGLE_CLIENT_ID", "id"}, "GOOGLE_CLIENT_SECRET"},
 		"half of Stripe":         {append(base, "STRIPE_KEY", "k"), "STRIPE_WEBHOOK_SECRET"},
-		"links behind a proxy":   {append(base, "HTTP_ADDR", ":1", "LINKS_DOMAIN", "links.example.net"), "BURROW_CONNECT_ADDR"},
+		"links behind a proxy":   {append(base, "HTTP_ADDR", ":1", "LINKS_DOMAIN", "links.example.net"), "NETSPLINE_CONNECT_ADDR"},
 		"half a certificate":     {append(base, "TLS_CERT", "x"), "TLS_KEY"},
 		"dev in public":          {append(base, "DEV", "1"), "127.0.0.1"},
 		"a port for ACME":        {[]string{"URL", "https://c.example.com:8443", "GOOGLE_CLIENT_ID", "id", "GOOGLE_CLIENT_SECRET", "x"}, "443"},
@@ -96,8 +96,8 @@ func TestSettings(t *testing.T) {
 // The commands an owner types next to a running server.
 func TestLoginCommands(t *testing.T) {
 	data := t.TempDir()
-	t.Setenv("BURROW_CONNECT_DATA", data)
-	t.Setenv("BURROW_CONNECT_URL", "https://connect.example.com/")
+	t.Setenv("NETSPLINE_CONNECT_DATA", data)
+	t.Setenv("NETSPLINE_CONNECT_URL", "https://connect.example.com/")
 	var out strings.Builder
 	if err := invite(&out); err == nil {
 		t.Fatal("no server ever ran here")
@@ -117,10 +117,10 @@ func TestLoginCommands(t *testing.T) {
 	if err := resetPassword(&out, "ann"); err == nil || !strings.Contains(err.Error(), `"ann"`) {
 		t.Fatal(err)
 	}
-	t.Setenv("BURROW_CONNECT_PASSWORDS", "0")
-	t.Setenv("BURROW_CONNECT_DEV", "1")
-	t.Setenv("BURROW_CONNECT_URL", "")
-	if err := invite(&out); err == nil || !strings.Contains(err.Error(), "BURROW_CONNECT_PASSWORDS=1") {
+	t.Setenv("NETSPLINE_CONNECT_PASSWORDS", "0")
+	t.Setenv("NETSPLINE_CONNECT_DEV", "1")
+	t.Setenv("NETSPLINE_CONNECT_URL", "")
+	if err := invite(&out); err == nil || !strings.Contains(err.Error(), "NETSPLINE_CONNECT_PASSWORDS=1") {
 		t.Fatal(err)
 	}
 }

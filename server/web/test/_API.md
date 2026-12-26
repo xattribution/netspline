@@ -1,16 +1,16 @@
 # What the app in the browser asks of a server
 
-The browser gets the app (`server/web/app`), at home and, with `BURROW_SERVE_CONNECT`, under the server's
+The browser gets the app (`server/web/app`), at home and, with `NETSPLINE_SERVE_CONNECT`, under the server's
 own name. The calls below come on top of the ones for files, links and people. They are `pageRoutes`
 and `connectState` in `connecthost.go`; shapes marked *as is* come from `appapi.go`. What the app
 needs beyond them is at the end, under "The app in the browser".
 
 Every call but the first needs a browser session (401 without one, and the page then shows the
-sign-in form). Writes carry `X-Burrow: 1`. Errors are `{"error": "A sentence."}`.
+sign-in form). Writes carry `X-Netspline: 1`. Errors are `{"error": "A sentence."}`.
 
 ## A server without accounts
 
-Without `BURROW_SERVE_CONNECT`, when that part didn't start, or on a server that is a device on
+Without `NETSPLINE_SERVE_CONNECT`, when that part didn't start, or on a server that is a device on
 someone else's account, nobody's devices sign in here (`alone.go`). The page is the same. Its state has
 
 ```
@@ -33,7 +33,7 @@ Apple, joins, invites, email, Tailscale, direct connections and `/api/ai`.
 ```
 "connect": {
   "name": "Netspline",                      product.Name
-  "url": "https://netspline.example.com",   BURROW_SERVE_CONNECT, no slash at the end
+  "url": "https://netspline.example.com",   NETSPLINE_SERVE_CONNECT, no slash at the end
   // signed in only:
   "downloads": [{"platform": "windows", "version": "1.4.0", "url": "https://…", "size": "24 MB", "sha256": "…"}],
   // admins only:
@@ -86,7 +86,7 @@ When the session is too old, a call that outlasts it is answered with **403** an
 401:** the page takes that as signed out. `docs/CONNECT.md`, section 8, has which call is in which group.
 
 - `{"code": "ok", "ok": "…", "title", "text", "error"}`: show title and text with OK and Cancel, then make
-  the very same call again with the header `X-Burrow-OK: …`. It counts once and for that call only.
+  the very same call again with the header `X-Netspline-OK: …`. It counts once and for that call only.
 - `{"code": "password", "ways": ["google", "password"], "need"?, "title", "text", "error"}`: the person shows
   who they are in one of the ways, the first one being theirs. `POST /api/app/confirm` takes `{"password"}`,
   `{"code"}` or `{"pin"}`; for `google` and `apple` start with `for: "confirm"` and `popup: true` in a window

@@ -4,7 +4,7 @@
 //
 //   node server/web/app/test/_real.mjs [name part]
 //
-// Needs Go, openssl and Playwright with Chromium. BURROW_BIN=<program> skips building,
+// Needs Go, openssl and Playwright with Chromium. NETSPLINE_BIN=<program> skips building,
 // SHOTS=<folder> keeps a picture of every place.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -31,8 +31,8 @@ const write = (p, data) => { fs.mkdirSync(path.dirname(p), { recursive: true });
 const sum = b => crypto.createHash('sha256').update(b).digest('hex');
 const noise = (n, seed) => { const b = Buffer.alloc(n); let x = seed * 2654435761 >>> 0; for (let i = 0; i < n; i++) { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; b[i] = x; } return b; };
 
-const bin = process.env.BURROW_BIN || at('burrow');
-if (!process.env.BURROW_BIN) execFileSync('go', ['build', '-o', bin, './server'], { cwd: root, stdio: 'inherit' });
+const bin = process.env.NETSPLINE_BIN || at('netspline');
+if (!process.env.NETSPLINE_BIN) execFileSync('go', ['build', '-o', bin, './server'], { cwd: root, stdio: 'inherit' });
 execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1', '-keyout', at('key.pem'), '-out', at('cert.pem')], { stdio: 'ignore' });
 
 // ---- the server's folders ----
@@ -48,7 +48,7 @@ function run(name, args, env) {
   p.stdout.on('data', d => { logs[name] += d; }); p.stderr.on('data', d => { logs[name] += d; });
   return p;
 }
-const server = () => run('server', [], { BURROW_ADDR: `127.0.0.1:${home}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${pub}`, BURROW_DATA: at('data'), BURROW_DROP: at('drop'), BURROW_STATE: at('state'), BURROW_TLS_CERT: at('cert.pem'), BURROW_TLS_KEY: at('key.pem'), BURROW_SERVE_CONNECT: CONNECT, BURROW_NAME: 'Atlas', BURROW_CONNECT_STUN_ADDR: '127.0.0.1:0', BURROW_CONNECT_GOOGLE_CLIENT_ID: '1234.apps.example', BURROW_CONNECT_GOOGLE_CLIENT_SECRET: 'not-a-secret' });
+const server = () => run('server', [], { NETSPLINE_ADDR: `127.0.0.1:${home}`, NETSPLINE_PUBLIC_ADDR: `127.0.0.1:${pub}`, NETSPLINE_DATA: at('data'), NETSPLINE_DROP: at('drop'), NETSPLINE_STATE: at('state'), NETSPLINE_TLS_CERT: at('cert.pem'), NETSPLINE_TLS_KEY: at('key.pem'), NETSPLINE_SERVE_CONNECT: CONNECT, NETSPLINE_NAME: 'Atlas', NETSPLINE_CONNECT_STUN_ADDR: '127.0.0.1:0', NETSPLINE_CONNECT_GOOGLE_CLIENT_ID: '1234.apps.example', NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET: 'not-a-secret' });
 const stopped = p => new Promise(ok => { p.once('exit', ok); p.kill('SIGTERM'); });
 server();
 await until(() => /listening|public port on/.test(logs.server) || /public port/.test(logs.server), 'the server starts');
@@ -65,7 +65,7 @@ async function person(size = [1440, 900], more = {}) {
   p.btn = n => p.getByRole('button', { name: n, exact: true });
   p.act = async (row, what) => { const f = p.locator('.file', { hasText: row }).first(); await f.hover(); await f.getByRole('button', { name: /^Actions for/ }).click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); };
   p.add = async what => { await p.btn('New').first().click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); };
-  p.api = (u, o) => p.evaluate(async ([u, o]) => { const r = await fetch(u, { headers: { 'X-Burrow': '1', 'Content-Type': 'application/json' }, ...o }); return r.json(); }, [u, o]);
+  p.api = (u, o) => p.evaluate(async ([u, o]) => { const r = await fetch(u, { headers: { 'X-Netspline': '1', 'Content-Type': 'application/json' }, ...o }); return r.json(); }, [u, o]);
   p.at = async h => { await p.goto(p.url().split('#')[0].split('?')[0] + h); };
   return p;
 }
@@ -147,7 +147,7 @@ await test('uploading a file and a whole folder', async () => {
 });
 await test('a computer signs in, is approved by its six digits or right on the page, and its files are here', async () => {
   write(at('pc/Work/Plan for spring.txt'), 'sow, water, wait\n'); write(at('pc/Work/Clip.mov'), noise(9 << 20, 7));
-  run('pc', ['app', '--shell'], { XDG_CONFIG_HOME: at('pcstate'), BURROW_ADDR: '127.0.0.1:0' });
+  run('pc', ['app', '--shell'], { XDG_CONFIG_HOME: at('pcstate'), NETSPLINE_ADDR: '127.0.0.1:0' });
   await until(() => /"url"/.test(logs.pc), 'the app starts');
   pc = await person([1100, 800]);
   await pc.goto(JSON.parse(logs.pc.split('\n').find(l => l.includes('"url"'))).url);
@@ -386,7 +386,7 @@ await test('an authenticator app for everyone: the next one to sign in sets it u
   smtp.close();
 });
 await test('a session from a while ago is asked: an OK for everyday things, a PIN for the rest', async () => {
-  const { DatabaseSync } = await import('node:sqlite'), old = () => { const db = new DatabaseSync(at('state/burrow.db')); db.exec('PRAGMA busy_timeout=5000; UPDATE sessions SET created=1'); db.close(); };
+  const { DatabaseSync } = await import('node:sqlite'), old = () => { const db = new DatabaseSync(at('state/netspline.db')); db.exec('PRAGMA busy_timeout=5000; UPDATE sessions SET created=1'); db.close(); };
   const d = p.locator('dialog'), on = async k => (await p.api('/api/settings'))[k], sw = n => p.getByRole('switch', { name: n, exact: true });
   old(); await p.at('/#/settings/address'); await sw('AI keys').click(); await d.getByRole('heading', { name: 'Let AI keys in from outside?' }).waitFor(); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'ask-ok.png') });
   await d.getByRole('button', { name: 'Cancel' }).click(); await until(async () => !await sw('AI keys').isChecked(), 'it goes back'); assert.equal(await on('public_mcp'), false);
@@ -403,11 +403,11 @@ await test('a computer that is off says so, and can be removed', async () => {
   await p.at('/#/devices/' + tower); await p.getByRole('button', { name: 'Remove from account' }).click(); await p.getByLabel('Type Tower to confirm').fill('tower'); await p.btn('Remove device').click();
   await until(async () => (await p.api('/api/app/state')).devices.length === 1, 'it is gone');
 });
-// ---- a server without accounts: BURROW_SERVE_CONNECT isn't set ----
+// ---- a server without accounts: NETSPLINE_SERVE_CONNECT isn't set ----
 for (const [f, b] of [['Photos/Hill.png', png(320, 240, 5)], ['Photos/Notes.txt', 'up and down\n'], ['Music/Song.bin', noise(5000, 3)]]) write(at('plain/data', f), b);
 fs.mkdirSync(at('plain/drop')); fs.mkdirSync(at('plain/state'));
 const [ph, pp] = [await free(), await free()], PLAIN = `https://127.0.0.1:${ph}`, OUT = `https://localhost:${pp}`;
-const plainEnv = { BURROW_ADDR: `127.0.0.1:${ph}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${pp}`, BURROW_DATA: at('plain/data'), BURROW_DROP: at('plain/drop'), BURROW_STATE: at('plain/state'), BURROW_TLS_CERT: at('cert.pem'), BURROW_TLS_KEY: at('key.pem'), BURROW_CONNECT_STUN_ADDR: 'off' };
+const plainEnv = { NETSPLINE_ADDR: `127.0.0.1:${ph}`, NETSPLINE_PUBLIC_ADDR: `127.0.0.1:${pp}`, NETSPLINE_DATA: at('plain/data'), NETSPLINE_DROP: at('plain/drop'), NETSPLINE_STATE: at('plain/state'), NETSPLINE_TLS_CERT: at('cert.pem'), NETSPLINE_TLS_KEY: at('key.pem'), NETSPLINE_CONNECT_STUN_ADDR: 'off' };
 const startPlain = async (env = {}) => { run('plain', [], { ...plainEnv, ...env }); await until(() => /public port on/.test(logs.plain), 'it starts'); };
 const m = await person(), title = t => m.getByRole('heading', { name: t, level: 1 }).waitFor();
 let secret = '';
@@ -449,7 +449,7 @@ await test('without accounts: every page of Settings, a person, a key for an AI'
   assert.match(JSON.stringify(r), /Song\.bin/); assert.deepEqual(bad, []);
 });
 await test('without accounts: how a device could be added is said, and nothing is promised', async () => {
-  await m.at('/#/devices'); await m.btn('Add device').click(); await m.locator('.panel').getByText('BURROW_SERVE_CONNECT: https://netspline.example.com').waitFor();
+  await m.at('/#/devices'); await m.btn('Add device').click(); await m.locator('.panel').getByText('NETSPLINE_SERVE_CONNECT: https://netspline.example.com').waitFor();
   const [w] = await Promise.all([m.context().waitForEvent('page'), m.locator('.panel').getByRole('link', { name: 'All steps' }).click()]); await w.waitForLoadState(); assert.match(w.url(), /\/help\/.+/); await w.locator('h1').waitFor(); await w.close();
 });
 await test('without accounts: the second step, by password', async () => {
@@ -460,11 +460,11 @@ await test('without accounts: the second step, by password', async () => {
   await q.at('/#/settings'); await q.locator('.set-index a.row').first().waitFor(); assert.equal(await q.getByText('Allowed networks').count(), 0); await q.context().close();
 });
 await test('without accounts: an address that is wrong is said to an admin, and everything goes on', async () => {
-  await stopped(running.plain); await startPlain({ BURROW_SERVE_CONNECT: 'http://nas.example' }); await m.goto(PLAIN + '/'); await title('Files');
+  await stopped(running.plain); await startPlain({ NETSPLINE_SERVE_CONNECT: 'http://nas.example' }); await m.goto(PLAIN + '/'); await title('Files');
   await m.locator('.notice', { hasText: 'Other devices can\u2019t sign in to this server.' }).waitFor(); await m.getByText('must look like https://connect.example.com').waitFor();
 });
 await test('with an address after all: the same people and links, and devices can sign in', async () => {
-  await stopped(running.plain); await startPlain({ BURROW_SERVE_CONNECT: OUT }); await m.goto(PLAIN + '/#/files/this/Photos'); await title('Photos');
+  await stopped(running.plain); await startPlain({ NETSPLINE_SERVE_CONNECT: OUT }); await m.goto(PLAIN + '/#/files/this/Photos'); await title('Photos');
   assert.equal((await m.api('/api/app/state')).host.alone, undefined); assert.equal((await m.api('/api/shares')).length, 1);
   await m.at('/#/devices'); await m.btn('Add device').click(); await m.locator('.panel').getByText('Use my own server').waitFor();
 });

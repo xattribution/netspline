@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"netspline/internal/kept"
 )
 
 var kinds = map[string][]string{
@@ -164,7 +166,7 @@ func (ix *Indexer) excluded(name string) bool {
 	// case-insensitive, so a hidden name can't be reached by changing its case on
 	// a case-insensitive dataset
 	name = strings.ToLower(name)
-	if strings.HasPrefix(name, ".burrow-") { // uploads in progress, the trash
+	if kept.IsHidden(name) { // uploads in progress, the trash
 		return true
 	}
 	ix.mu.Lock()
@@ -225,7 +227,7 @@ func (ix *Indexer) Rescan() {
 	}
 }
 
-// Refresh rescans folders Burrow itself just changed, right away, so browsing,
+// Refresh rescans folders Netspline itself just changed, right away, so browsing,
 // search and the change log show the change at once. During a full scan (or
 // before the first) they are queued instead; the scan reconciles them anyway.
 func (ix *Indexer) Refresh(rels ...string) {
@@ -520,7 +522,7 @@ func (ix *Indexer) scanDir(rel string, deep, logChanges bool) error {
 var naming sync.Map
 
 // dropLeftover deletes the hidden part of a file that was being written into dir when
-// Burrow was killed. A copy goes on after a restart, so its part is kept for a week.
+// Netspline was killed. A copy goes on after a restart, so its part is kept for a week.
 func (ix *Indexer) dropLeftover(dir string, e fs.DirEntry) {
 	keep := 24 * time.Hour
 	switch {

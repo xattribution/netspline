@@ -189,8 +189,8 @@ func TestHostedCopy(t *testing.T) {
 	b.copyTo(400, "", "Music", "", "Music/again")
 	b.copyTo(404, pc, "Docs/no.txt", "", "Music/no.txt")
 	b.copyTo(404, "", "Music/no.txt", pc, "Docs/no.txt")
-	b.copyTo(404, "", "../state/burrow.db", pc, "Docs/x.db")
-	b.copyTo(404, pc, "../state/burrow.db", "", "Music/x.db")
+	b.copyTo(404, "", "../state/netspline.db", pc, "Docs/x.db")
+	b.copyTo(404, pc, "../state/netspline.db", "", "Music/x.db")
 	b.copyTo(404, "", "Music/in Music.txt", strings.Repeat("ab", 16), "Docs/x")
 	b.copyTo(404, "", "Music/in Music.txt", "../../v1/me", "Docs/x")
 	b.copyTo(400, "", "Music/in Music.txt", pc, "loose.txt")
@@ -235,7 +235,7 @@ func TestHostedCopy(t *testing.T) {
 		t.Fatal("Anna got a folder she can't open")
 	}
 	h.browser("203.0.113.7").want(401, "GET", netURL+"/api/app/copy", nil)
-	if g := b.send("POST", netURL+"/api/app/copy", map[string]any{}, "X-Burrow", ""); g.code != 403 {
+	if g := b.send("POST", netURL+"/api/app/copy", map[string]any{}, "X-Netspline", ""); g.code != 403 {
 		t.Fatal("from another site:", g.code)
 	}
 	var js []job
@@ -492,7 +492,7 @@ func TestHostedCopyStaysInTheFolders(t *testing.T) {
 	d := h.pc("Tower", false)
 	pc := b.addByCode(netURL, d)
 	b.reaches(pc)
-	secret := filepath.Join(h.cfg.StateDir, "burrow.db")
+	secret := databaseFile(h.cfg.StateDir)
 	b.copyTo(404, fromApp, secret, pc, "Docs/x.db")
 	b.copyTo(404, fromApp, secret, "", "Music/x.db")
 	b.copyTo(404, "", "Music/in Music.txt", fromApp, filepath.Join(h.cfg.StateDir, "x"))

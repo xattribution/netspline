@@ -17,7 +17,7 @@ func TestAppWithoutAccounts(t *testing.T) {
 	var link Share
 	b.want(200, "POST", homeURL+"/api/shares", map[string]any{"path": "Photos"}).into(t, &link)
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", "")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "")
 	h.start()
 
 	if g := b.want(200, "GET", homeURL+"/?view=settings", nil); !strings.Contains(g.body, "/app/main.js") {
@@ -102,7 +102,7 @@ func TestAppWithoutAccounts(t *testing.T) {
 
 	// it gets its address later: the same people, with accounts now
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	h.start()
 	if s := b.devices(homeURL); len(s.Devices) != 1 || s.Devices[0].ID == "this" || s.Devices[0].Name != "Atlas" {
 		t.Fatalf("%+v", s)
@@ -127,7 +127,7 @@ func TestCopyGoesOnWithoutAccounts(t *testing.T) {
 	}
 	row("one", "Photos/one.txt")
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", "")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "")
 	h.start()
 	there("Photos/one.txt")
 	row("two", "Photos/two.txt")
@@ -139,7 +139,7 @@ func TestCopyGoesOnWithoutAccounts(t *testing.T) {
 		t.Fatal("dropped")
 	}
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", netURL)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", netURL)
 	h.start()
 	there("Photos/two.txt")
 }

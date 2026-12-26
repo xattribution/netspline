@@ -18,7 +18,7 @@ export function signingPage(box, st, admin, again) {
     draw();
   }
   // leave goes to Google or Apple; the way back leads to this page
-  const leave = (id, what, at = err) => { put(err); put(err2); try { sessionStorage.setItem('burrow.linking', '1'); } catch { /* storage can be off */ } return post('/api/signin/start', { provider: id, for: what }).then(x => { location.href = x.url; }, x => { trouble(x, at); draw(); }); };
+  const leave = (id, what, at = err) => { put(err); put(err2); try { sessionStorage.setItem('netspline.linking', '1'); } catch { /* storage can be off */ } return post('/api/signin/start', { provider: id, for: what }).then(x => { location.href = x.url; }, x => { trouble(x, at); draw(); }); };
   function draw() {
     if (v.note) trouble(new Error(v.note));
     const { rules } = v, up = v.linked.filter(l => l.on), host = v.url && new URL(v.url).host;

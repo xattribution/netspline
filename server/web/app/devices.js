@@ -122,16 +122,16 @@ export function joinCode({ nas } = {}) {
   return box;
 }
 const compose = code => `services:
-  burrow:
+  netspline:
     image: ghcr.io/xattribution/netspline:latest
-    container_name: burrow
+    container_name: netspline
     hostname: nas
     restart: unless-stopped
     user: "1000:1000"
     ports:
       - "47823:47823"
     environment:
-      BURROW_JOIN: "${code}"
+      NETSPLINE_JOIN: "${code}"
     volumes:
       - ./state:/state
       - ./drop:/drop
@@ -153,12 +153,12 @@ function apps() {
 
 // noAccounts: what a server needs before other devices can sign in to it
 function noAccounts() {
-  const { account_at: at, admin } = S.state.host, line = 'BURROW_SERVE_CONNECT: https://netspline.example.com', c = btn('Copy line', () => copy(line, c), { ic: 'copy', cls: 'primary copy' });
+  const { account_at: at, admin } = S.state.host, line = 'NETSPLINE_SERVE_CONNECT: https://netspline.example.com', c = btn('Copy line', () => copy(line, c), { ic: 'copy', cls: 'primary copy' });
   return panel('Add a device', () => h('div', { class: 'add' }, at ? h('p', {}, 'This server is a device on an account at ', h('b', {}, at.replace(/^https:\/\//, '')), '. Add your other devices there.')
     : !admin ? h('p', {}, 'Other devices can\u2019t sign in to this server yet. An admin has to set that up.')
       : [h('p', {}, 'Computers and phones sign in at an address of this server that has a real certificate. It can be a name of your own, or one that Tailscale gives you.'),
         h('ol', { class: 'steps' }, h('li', {}, 'Add this line to the container\u2019s settings, with your address in it.', h('code', { class: 'join-code' }, line), h('div', { class: 'actions start' }, c)), h('li', {}, 'Start the container again.'), h('li', {}, 'Come back here. This page then has the apps and what to type into them.')),
-        h('div', { class: 'actions start' }, h('a', { class: 'btn', href: helpURL('burrow-connect'), target: '_blank', rel: 'noopener' }, h('span', {}, 'All steps'), icon('open')))]));
+        h('div', { class: 'actions start' }, h('a', { class: 'btn', href: helpURL('server-connect'), target: '_blank', rel: 'noopener' }, h('span', {}, 'All steps'), icon('open')))]));
 }
 
 export async function addDevice() {

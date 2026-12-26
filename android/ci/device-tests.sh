@@ -5,7 +5,7 @@ set -euo pipefail
 W="$NETSPLINE_CI"
 APKS=android/app/build/outputs/apk
 link() {
-  curl -skf -c "$W/cookies" -b "$W/cookies" -H "X-Burrow: 1" -X POST https://127.0.0.1:47823/api/devices/pair |
+  curl -skf -c "$W/cookies" -b "$W/cookies" -H "X-Netspline: 1" -X POST https://127.0.0.1:47823/api/devices/pair |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["link"])'
 }
 

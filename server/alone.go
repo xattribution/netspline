@@ -1,6 +1,6 @@
 package main
 
-// A server that has no accounts: BURROW_SERVE_CONNECT isn't set, or that part didn't start,
+// A server that has no accounts: NETSPLINE_SERVE_CONNECT isn't set, or that part didn't start,
 // or it is a device on someone else's account, which is its owner's business and not that
 // of everyone who opens its pages. People get the same app in the browser. It works with
 // an acct for each user that is on no account and never on one: the copies that run on

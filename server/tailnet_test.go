@@ -32,7 +32,7 @@ import (
 	"time"
 	"unsafe"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 
 	"tailscale.com/derp/derpserver"
 	"tailscale.com/net/netns"
@@ -752,7 +752,7 @@ func TestTailnetSwitches(t *testing.T) {
 func TestTailnetKey(t *testing.T) {
 	w := newTailWorld(t)
 	w.c.RequireAuth, w.c.RequireAuthKey = false, "tskey-auth-good"
-	t.Setenv("BURROW_TAILSCALE_KEY", "tskey-auth-wrong")
+	t.Setenv("NETSPLINE_TAILSCALE_KEY", "tskey-auth-wrong")
 	h := newHostEnv(t, "Music")
 	h.user("ann", true)
 	b := h.browser("192.168.5.7").login(homeURL, "ann")
@@ -767,7 +767,7 @@ func TestTailnetKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.stop()
-	t.Setenv("BURROW_TAILSCALE_KEY", "tskey-auth-good")
+	t.Setenv("NETSPLINE_TAILSCALE_KEY", "tskey-auth-good")
 	h.start()
 	b = h.browser("192.168.5.7").login(homeURL, "ann")
 	b.tailUntil("on")
@@ -783,7 +783,7 @@ func TestTailnetOnlyName(t *testing.T) {
 	w := newTailWorld(t)
 	h := newHostEnv(t, "Music")
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", "https://"+tailName)
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "https://"+tailName)
 	h.start()
 	h.a.st.set("public_url", "")
 	h.user("ann", true)
@@ -797,7 +797,7 @@ func TestTailnetOnlyName(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	h.stop()
-	t.Setenv("BURROW_SERVE_CONNECT", "https://netspline.tail9999.ts.net")
+	t.Setenv("NETSPLINE_SERVE_CONNECT", "https://netspline.tail9999.ts.net")
 	h.start()
 	b = h.browser("192.168.5.7").login(homeURL, "ann")
 	if v := b.tailUntil("on"); !strings.Contains(v.Note, "https://"+tailName) {
@@ -882,7 +882,7 @@ func TestTailnetApproval(t *testing.T) {
 // A key that ran out is still in the container's settings. Connect opens Tailscale's page.
 func TestTailnetOldKey(t *testing.T) {
 	w := newTailWorld(t)
-	t.Setenv("BURROW_TAILSCALE_KEY", "tskey-auth-old")
+	t.Setenv("NETSPLINE_TAILSCALE_KEY", "tskey-auth-old")
 	w.c.RequireAuthKey = "tskey-auth-good"
 	key, _ := spyOnTailnet(t)
 	h := newHostEnv(t, "Music")
@@ -1025,12 +1025,12 @@ func TestTailnetOffWhileItJoins(t *testing.T) {
 // address by itself. They need an address like 100.64.0.1 to be real, so this runs in a
 // network namespace of its own.
 func TestTailnetDevice(t *testing.T) {
-	if os.Getenv("BURROW_TEST_TAILNS") == "" {
+	if os.Getenv("NETSPLINE_TEST_TAILNS") == "" {
 		if runtime.GOOS != "linux" || os.Getuid() != 0 {
 			t.Skip("needs root")
 		}
 		cmd := exec.Command(os.Args[0], "-test.run=^TestTailnetDevice$", "-test.v", "-test.timeout=5m")
-		cmd.Env = append(os.Environ(), "BURROW_TEST_TAILNS=1", "HTTPS_PROXY=", "HTTP_PROXY=", "https_proxy=", "http_proxy=", "ALL_PROXY=", "all_proxy=")
+		cmd.Env = append(os.Environ(), "NETSPLINE_TEST_TAILNS=1", "HTTPS_PROXY=", "HTTP_PROXY=", "https_proxy=", "http_proxy=", "ALL_PROXY=", "all_proxy=")
 		cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWNET}
 		out, err := cmd.CombinedOutput()
 		if err != nil {

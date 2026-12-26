@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
 )
 
 const (

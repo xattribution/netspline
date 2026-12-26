@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/receive"
+	"netspline/internal/receive"
 )
 
 // What visitors see on a server that runs the consumer edition: whole pages in every state,
-// with nothing left of Burrow's own look and nothing that explains itself on hover.
+// with nothing left of Netspline's own look and nothing that explains itself on hover.
 func TestVisitorsSeeTheApp(t *testing.T) {
 	h := newHostEnv(t, "Photos")
 	h.user("ben", true)
@@ -40,7 +40,7 @@ func TestVisitorsSeeTheApp(t *testing.T) {
 		if !strings.Contains(g.body, "</html>") || !strings.Contains(g.body, "/assets/page.css") || strings.Count(g.body, "<h1") != 1 {
 			t.Errorf("%s: not a whole page:\n%s", at, g.body)
 		}
-		if m := regexp.MustCompile(`share\.css|base\.css|<[^>]*\stitle=|ZgotmplZ|Burrow`).FindString(g.body); m != "" && !strings.Contains(g.body, `<iframe`) {
+		if m := regexp.MustCompile(`share\.css|base\.css|<[^>]*\stitle=|ZgotmplZ|Netspline`).FindString(g.body); m != "" && !strings.Contains(g.body, `<iframe`) {
 			t.Errorf("%s: %q", at, m)
 		}
 		for _, w := range want {
@@ -86,7 +86,7 @@ func TestProgramForAnUploadLink(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "netspline-send.exe"), []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BURROW_SEND_PROGRAMS", dir)
+	t.Setenv("NETSPLINE_SEND_PROGRAMS", dir)
 	h := newHostEnv(t, "Music")
 	h.user("ben", true)
 	b, v := h.browser("203.0.113.9").login(netURL, "ben"), h.browser("203.0.113.77")
@@ -128,7 +128,7 @@ func TestTheProgramSendsIntoAnUploadLink(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "netspline-send.exe"), []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BURROW_SEND_PROGRAMS", dir)
+	t.Setenv("NETSPLINE_SEND_PROGRAMS", dir)
 	e, into, _, _ := ownServer(t)
 	e.app.cfg.App = true
 	var s Share

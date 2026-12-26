@@ -22,7 +22,7 @@ import (
 )
 
 // tlsEnv runs a handler the way main does: HTTPS only, with the self-signed
-// certificate Burrow makes when none is configured.
+// certificate Netspline makes when none is configured.
 type tlsEnv struct {
 	url   string // https://localhost:port
 	addr  string
@@ -183,14 +183,14 @@ func TestCertificateReload(t *testing.T) {
 	if certFingerprint(x1) != certFingerprint(x2) {
 		t.Fatal("self-signed certificate changed on restart")
 	}
-	kfi, _ := os.Stat(filepath.Join(sd, "tls", "burrow.key"))
+	kfi, _ := os.Stat(filepath.Join(sd, "tls", "netspline.key"))
 	if kfi.Mode().Perm() != 0o600 {
 		t.Fatalf("key mode %v", kfi.Mode().Perm())
 	}
-	b, _ := os.ReadFile(filepath.Join(sd, "tls", "burrow.crt"))
+	b, _ := os.ReadFile(filepath.Join(sd, "tls", "netspline.crt"))
 	blk, _ := pem.Decode(b)
 	crt, _ := x509.ParseCertificate(blk.Bytes)
-	if crt.VerifyHostname("burrow") != nil {
+	if crt.VerifyHostname("netspline") != nil || crt.VerifyHostname("burrow") != nil {
 		t.Fatal("self-signed certificate doesn't cover the name proxies pin")
 	}
 }
@@ -205,7 +205,7 @@ func TestPublicPortSurface(t *testing.T) {
 	defer pub.Close()
 	status := func(method, p string) int {
 		req, _ := http.NewRequest(method, pub.URL+p, strings.NewReader(`{}`))
-		req.Header.Set("X-Burrow", "1")
+		req.Header.Set("X-Netspline", "1")
 		r, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -257,7 +257,7 @@ func TestSetupNeedsKeyUnlessLocal(t *testing.T) {
 	post := func(body map[string]any, hdr map[string]string) int {
 		b, _ := json.Marshal(body)
 		req, _ := http.NewRequest("POST", srv.URL+"/api/setup", bytes.NewReader(b))
-		req.Header.Set("X-Burrow", "1")
+		req.Header.Set("X-Netspline", "1")
 		for k, v := range hdr {
 			req.Header.Set(k, v)
 		}
@@ -488,11 +488,11 @@ func TestVerifyPublic(t *testing.T) {
 	}
 }
 
-// postJSON posts the way the web UI does (JSON with the X-Burrow header).
+// postJSON posts the way the web UI does (JSON with the X-Netspline header).
 func postJSON(u string, body []byte) (*http.Response, error) {
 	req, _ := http.NewRequest("POST", u, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	r, err := http.DefaultClient.Do(req)
 	if err == nil {
 		r.Body.Close()
@@ -545,7 +545,7 @@ func TestCrossSiteFormsAreRefused(t *testing.T) {
 		}
 		r.Body.Close()
 		if r.StatusCode != 403 {
-			t.Fatalf("%s without X-Burrow: %d", p, r.StatusCode)
+			t.Fatalf("%s without X-Netspline: %d", p, r.StatusCode)
 		}
 	}
 }
@@ -744,7 +744,7 @@ func TestLastAdminRace(t *testing.T) {
 		done := make(chan struct{}, 2)
 		go func() {
 			req, _ := http.NewRequest("PATCH", e.srv.URL+"/api/users/"+itoa(second.ID), strings.NewReader(`{"admin":false}`))
-			req.Header.Set("X-Burrow", "1")
+			req.Header.Set("X-Netspline", "1")
 			if r, err := e.c.Do(req); err == nil {
 				r.Body.Close()
 			}
@@ -752,7 +752,7 @@ func TestLastAdminRace(t *testing.T) {
 		}()
 		go func() {
 			req, _ := http.NewRequest("PATCH", e.srv.URL+"/api/users/"+itoa(first.ID), strings.NewReader(`{"admin":false}`))
-			req.Header.Set("X-Burrow", "1")
+			req.Header.Set("X-Netspline", "1")
 			if r, err := other.c.Do(req); err == nil {
 				r.Body.Close()
 			}
@@ -784,7 +784,7 @@ func TestSecretsOnDiskArePrivate(t *testing.T) {
 	e.app.setupKey = ""
 	e.app.keyMu.Unlock()
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/setup", strings.NewReader(`{"user":"x","password":"longenough1","key":""}`))
-	req.Header.Set("X-Burrow", "1")
+	req.Header.Set("X-Netspline", "1")
 	req.Header.Set("X-Forwarded-For", "203.0.113.4")
 	r, _ := http.DefaultClient.Do(req)
 	r.Body.Close()

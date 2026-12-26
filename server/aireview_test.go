@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 // An AI that has folders on other devices only sees nothing here, the person's links included.

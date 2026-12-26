@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 type mailGot struct {

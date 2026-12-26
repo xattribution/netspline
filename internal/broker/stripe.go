@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // Billing through Stripe's hosted pages. No card details come near this server.
@@ -143,7 +145,7 @@ func (s *Server) checkout(ctx context.Context, acctID, interval string) (string,
 	}
 	if a.Customer == "" {
 		var c struct{ ID string }
-		f := url.Values{"metadata[burrow_account]": {a.ID}}
+		f := url.Values{"": {a.ID}}
 		if a.Email != "" {
 			f.Set("email", a.Email)
 		}
@@ -162,7 +164,7 @@ func (s *Server) checkout(ctx context.Context, acctID, interval string) (string,
 	f := url.Values{
 		"mode": {"subscription"}, "customer": {a.Customer}, "client_reference_id": {a.ID},
 		"line_items[0][price]": {price}, "line_items[0][quantity]": {"1"},
-		"subscription_data[metadata][burrow_account]": {a.ID},
+		"":            {a.ID},
 		"success_url": {s.cfg.URL + "/account?paid=1"}, "cancel_url": {s.cfg.URL + "/account"},
 		"expires_at": {strconv.FormatInt(until, 10)},
 	}
@@ -337,7 +339,7 @@ func (s *Server) syncSubscription(ctx context.Context, id string) error {
 		return err
 	}
 	if a == nil {
-		if acctID := sub.Metadata["burrow_account"]; acctID != "" && live(sub.Status) {
+		if acctID := sub.Metadata[kept.Stripe]; acctID != "" && live(sub.Status) {
 			s.cfg.Logf("billing: subscription %s is for account %s, which isn't here. If the account was deleted, cancel the subscription in Stripe", sub.ID, acctID)
 		}
 		return nil // Stripe may hold other business of the same owner

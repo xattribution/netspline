@@ -35,7 +35,7 @@ func explorer(string, bool) *exec.Cmd { return nil }
 
 func fromInternet(string) {} // no such mark on Linux; on a Mac these are the person's own files, copied like any other
 
-// lockState keeps two Burrows from using one state folder. The system drops the lock
+// lockState keeps two servers from using one state folder. The system drops the lock
 // when the program ends, however it ends.
 func lockState(dir string) (func(), error) {
 	f, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR|os.O_CREATE, 0o600)

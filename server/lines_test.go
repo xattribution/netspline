@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/ws"
+	"netspline/internal/ws"
 )
 
 // Requests over a line are answered like others, and only for the link it was opened for.

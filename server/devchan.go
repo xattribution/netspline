@@ -1,10 +1,10 @@
 package main
 
 // The phone channel's cryptography lives in internal/channel, which the sending
-// program (cmd/burrow-send) uses too. These are the names the rest of this package
+// program (cmd/netspline-send) uses too. These are the names the rest of this package
 // knows it by.
 
-import "burrow/internal/channel"
+import "netspline/internal/channel"
 
 const (
 	chVersion = channel.Version

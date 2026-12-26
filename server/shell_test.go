@@ -6,17 +6,17 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 // Two devices that share no network find a direct path through the bridge, once the
-// Connect server names relays. The bridge is burrow-tether, built from tether/.
+// Connect server names relays. The bridge is netspline-tether, built from tether/.
 func TestAccountDirectPath(t *testing.T) {
-	bin := os.Getenv("BURROW_TEST_TETHER_BIN")
+	bin := os.Getenv("NETSPLINE_TEST_TETHER_BIN")
 	if bin == "" {
-		t.Skip("BURROW_TEST_TETHER_BIN isn't set")
+		t.Skip("NETSPLINE_TEST_TETHER_BIN isn't set")
 	}
-	t.Setenv("BURROW_TETHER_BIN", bin)
+	t.Setenv("NETSPLINE_TETHER_BIN", bin)
 	srv := brokertest.NewTest(t)
 	a := newDevice(t, srv, "A", "windows", false)
 	a.write("Docs/a.txt", "straight there")
@@ -115,7 +115,7 @@ func TestShellHelpers(t *testing.T) {
 	if all := b.s.saves.list(); all[len(all)-1].State != "failed" {
 		t.Fatalf("saved something that isn't shared: %+v", all[len(all)-1])
 	}
-	if left, _ := filepath.Glob(filepath.Join(home, "Downloads", ".burrow-save-*")); len(left) > 0 {
+	if left, _ := filepath.Glob(filepath.Join(home, "Downloads", ".netspline-save-*")); len(left) > 0 {
 		t.Fatal("left behind:", left)
 	}
 

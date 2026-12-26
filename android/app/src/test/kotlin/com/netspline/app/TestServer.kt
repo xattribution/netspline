@@ -34,12 +34,12 @@ class TestServer(private val roots: List<String> = listOf("DOCS", "PHOTOS"), pri
     fun start() {
         val pb = ProcessBuilder(binary.absolutePath)
         pb.environment().apply {
-            put("BURROW_DATA", lib.absolutePath)
-            put("BURROW_STATE", state.absolutePath)
-            put("BURROW_DROP", File(dir, "drop").absolutePath)
-            put("BURROW_ADDR", "127.0.0.1:$lanPort")
-            put("BURROW_PUBLIC_ADDR", "127.0.0.1:$publicPort")
-            put("BURROW_WATCH", "true")
+            put("NETSPLINE_DATA", lib.absolutePath)
+            put("NETSPLINE_STATE", state.absolutePath)
+            put("NETSPLINE_DROP", File(dir, "drop").absolutePath)
+            put("NETSPLINE_ADDR", "127.0.0.1:$lanPort")
+            put("NETSPLINE_PUBLIC_ADDR", "127.0.0.1:$publicPort")
+            put("NETSPLINE_WATCH", "true")
             putAll(env)
         }
         pb.redirectErrorStream(true).redirectOutput(File(dir, "server.log"))
@@ -79,7 +79,7 @@ class TestServer(private val roots: List<String> = listOf("DOCS", "PHOTOS"), pri
     /** A web-UI API call as the signed-in admin. */
     fun web(method: String, path: String, body: String? = null): String {
         val rb = body?.toRequestBody("application/json".toMediaType())
-        val req = Request.Builder().url(lan + path).header("X-Burrow", "1").method(method, rb ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody()).build()
+        val req = Request.Builder().url(lan + path).header("X-Netspline", "1").method(method, rb ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody()).build()
         browser.newCall(req).execute().use { r ->
             val t = r.body.string()
             check(r.isSuccessful) { "$method $path: ${r.code} $t" }

@@ -25,13 +25,13 @@ import java.nio.file.Files
  * Reach from anywhere, end to end: the real server runs the real bridge, and the
  * app's own Connection pairs with it through the channel, then reaches the server
  * through the tethersys forward when its own addresses don't answer. Needs the
- * bridge (server/tether/target/release/burrow-tether) and a host build of the library
+ * bridge (server/tether/target/release/netspline-tether) and a host build of the library
  * (android/tether/build.sh), as CI builds; skipped without them.
  */
 @RunWith(RobolectricTestRunner::class)
 class TetherTest {
     private val repo = File(System.getProperty("netspline.repo") ?: "../..")
-    private val bridge = File(repo, "server/tether/target/release/burrow-tether")
+    private val bridge = File(repo, "server/tether/target/release/netspline-tether")
     private val lib = File(System.getProperty("jna.library.path").orEmpty(), "libtethersys_ffi.so")
 
     private suspend fun <T> eventually(what: String, ms: Long = 30_000, f: suspend () -> T?): T =
@@ -52,7 +52,7 @@ class TetherTest {
     fun reachesTheServerOverTethersys() = runBlocking {
         assumeTrue("needs the bridge: cargo build --release in server/tether/", bridge.canExecute())
         assumeTrue("needs the library: android/tether/build.sh", lib.exists())
-        TestServer(env = mapOf("BURROW_TETHER_BIN" to bridge.absolutePath, "BURROW_TETHER_LOCAL" to "1")).use { server ->
+        TestServer(env = mapOf("NETSPLINE_TETHER_BIN" to bridge.absolutePath, "NETSPLINE_TETHER_LOCAL" to "1")).use { server ->
             server.web("PUT", "/api/settings", """{"tether":true}""")
             eventually("the bridge") { server.web("GET", "/api/tether").takeIf { "\"running\":true" in it } }
 

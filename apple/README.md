@@ -58,7 +58,7 @@ For the Mac, also over SSH with nobody signed in at its screen:
 
 ```
 apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive
-apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/burrow-connect   # an update keeps sign-in, folders and drive
+apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```
 
 Both give the app a home folder of its own in `build`; only its settings are kept by macOS elsewhere, and the first deletes its own. The views draw themselves there, so glass is missing in the pictures, text on it is black in the dark, and the line chosen in the sidebar is painted by the tour. `mac-tour.sh` needs Go 1.27, because only its programs trust the certificate of the test server. `Netspline --menus` of a debug build prints the menus with their keys.
@@ -75,6 +75,6 @@ Before the first build for a real iPhone, `com.netspline.app`, `com.netspline.ap
 - **A transfer stops with the app, unless the system gives it time.** What a person sends asks for that (`BGContinuedProcessingTask`): the system shows the progress and a way to stop it. If it says no, there is half a minute. Then the transfer waits and goes on from the same piece when the app is back, also after it was ended. Uploads by the system itself (background `URLSession`) don't fit: they send a finished file to a web address, while ours are sealed piece by piece with keys that change with each session.
 - **Photos are backed up while the app is open, and when the system lets it** (`BGProcessingTask`), often at night while charging. Simulators run no background tasks, so this has to be tried on a real iPhone.
 - **The share sheet can't send by itself.** The program runs once, in the app. The share extension puts the files in the App Group's folder with the folder they are for, and leaves a notification that opens the app, which sends them. The system also lets the app do it in its own time.
-- **No direct connection from outside the home.** `burrow-tether` is a program of its own, and iOS starts none. At home and in a VPN the phone reaches devices directly, elsewhere through the server. The way there is the library of tethersys, as Android has it.
+- **No direct connection from outside the home.** `netspline-tether` is a program of its own, and iOS starts none. At home and in a VPN the phone reaches devices directly, elsewhere through the server. The way there is the library of tethersys, as Android has it.
 - **No push.** Without Apple's push service nobody can wake the app to ask for an approval. Notifications come while it runs and when the system lets it look for news, at most every quarter of an hour and often much later.
 - **A backup doesn't bring the account along.** The device's key is in the Keychain for this device only. A new iPhone signs in like any other device.

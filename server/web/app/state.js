@@ -49,8 +49,8 @@ export function listen() {
     if (!document.hidden) refresh();
   }, 20000);
 }
-addEventListener('burrow-down', () => { if (!S.down) { S.down = true; tell(); } });
-addEventListener('burrow-locked', () => { if (!S.locked) { S.locked = true; tell(); } });
+addEventListener('netspline-down', () => { if (!S.down) { S.down = true; tell(); } });
+addEventListener('netspline-locked', () => { if (!S.locked) { S.locked = true; tell(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.state) refresh(); });
 
 export const devices = () => S.state?.devices || [];

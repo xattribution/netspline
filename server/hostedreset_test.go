@@ -1,7 +1,7 @@
 package main
 
 // What someone who had a person's password, a signed-in browser or a device can still do
-// after that ended, on a Burrow that is its own Connect server.
+// after that ended, on a server that is its own Connect server.
 
 import (
 	"context"
@@ -17,7 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
+	"netspline/internal/kept"
 )
 
 func (h *hostEnv) resetURL(u *User) string { return fmt.Sprintf("%s/api/users/%d", netURL, u.ID) }
@@ -356,7 +357,7 @@ func TestHostedKnownBrowsers(t *testing.T) {
 	cookie := func(b *browser) string {
 		u, _ := url.Parse(netURL)
 		for _, c := range b.c.Jar.Cookies(u) {
-			if c.Name == "__Host-burrow_known" {
+			if c.Name == "__Host-"+kept.Cookie+"known" {
 				return c.Value
 			}
 		}
@@ -420,7 +421,7 @@ func TestHostedKnownBrowsers(t *testing.T) {
 	}
 	b.want(200, "POST", netURL+"/api/password", map[string]string{"current": "a brand new password", "new": goodPass})
 	req, _ := http.NewRequest("GET", netURL+"/", nil)
-	req.AddCookie(&http.Cookie{Name: "burrow_known", Value: cookie(b)})
+	req.AddCookie(&http.Cookie{Name: kept.Cookie + "known", Value: cookie(b)})
 	if h.a.knownBrowser(req, "ben") == "" {
 		t.Fatal("his own browser is a stranger after he changed his password in it")
 	}

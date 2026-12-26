@@ -466,7 +466,7 @@ func TestMigrateSingleAdmin(t *testing.T) {
 	data := filepath.Join(dir, "data")
 	_ = os.MkdirAll(filepath.Join(data, "DOCS"), 0o755)
 	_ = os.WriteFile(filepath.Join(data, "DOCS", "notes.txt"), []byte("hello"), 0o644)
-	dbp := filepath.Join(dir, "state", "burrow.db")
+	dbp := databaseFile(filepath.Join(dir, "state"))
 	_ = os.MkdirAll(filepath.Dir(dbp), 0o755)
 
 	// a database as the single-admin version left it

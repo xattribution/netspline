@@ -34,6 +34,7 @@ type release struct {
 func (r *release) start(program string, env ...string) {
 	r.t.Helper()
 	cmd := exec.Command(program)
+	// both programs get the settings as people have them from before
 	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + r.dir, "TZ=UTC", "BURROW_ADDR=" + r.home, "BURROW_PUBLIC_ADDR=" + r.public, "BURROW_SCAN_HOURS=6",
 		"BURROW_DATA=" + r.dir + "/data", "BURROW_DROP=" + r.dir + "/data/Drop", "BURROW_STATE=" + r.dir + "/state"}, env...)
 	cmd.Stdout, cmd.Stderr = r.log, r.log
@@ -71,7 +72,7 @@ func (r *release) stop() {
 }
 
 func TestUpgrade(t *testing.T) {
-	older, newer := os.Getenv("BURROW_TEST_OLDER"), os.Getenv("BURROW_TEST_NEWER")
+	older, newer := os.Getenv("NETSPLINE_TEST_OLDER"), os.Getenv("NETSPLINE_TEST_NEWER")
 	if older == "" || newer == "" {
 		t.Skip("run ci/upgrade-test.sh")
 	}

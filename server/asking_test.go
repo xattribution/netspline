@@ -80,7 +80,7 @@ func TestAskingOK(t *testing.T) {
 	}
 
 	// other pages, and AIs with a key
-	for _, hdr := range [][]string{{"Sec-Fetch-Site", "same-site"}, {"Sec-Fetch-Site", "cross-site"}, {"Sec-Fetch-Site", "none"}, {"Origin", "https://evil.example.com"}, {"Origin", "null"}, {"X-Burrow", ""}} {
+	for _, hdr := range [][]string{{"Sec-Fetch-Site", "same-site"}, {"Sec-Fetch-Site", "cross-site"}, {"Sec-Fetch-Site", "none"}, {"Origin", "https://evil.example.com"}, {"Origin", "null"}, {"X-Netspline", ""}} {
 		if g := b.send("POST", netURL+"/api/tokens", one, append(hdr, okHeader, ok())...); g.code != 403 || strings.Contains(g.body, `"ok"`) {
 			t.Error(hdr, g.code, g.body)
 		}

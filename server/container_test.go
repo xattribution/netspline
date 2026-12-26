@@ -15,11 +15,11 @@ import (
 )
 
 func TestContainer(t *testing.T) {
-	key := os.Getenv("BURROW_TEST_CONTAINER")
+	key := os.Getenv("NETSPLINE_TEST_CONTAINER")
 	if key == "" {
 		t.Skip("run ci/container-test.sh")
 	}
-	ca, err := os.ReadFile(os.Getenv("BURROW_TEST_CA"))
+	ca, err := os.ReadFile(os.Getenv("NETSPLINE_TEST_CA"))
 	if err != nil {
 		t.Fatal(err)
 	}

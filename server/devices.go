@@ -2,7 +2,7 @@ package main
 
 // Paired devices (the phone app) and the HTTP side of the phone channel
 // (devchan.go has the cryptography). Devices act as the user who paired them,
-// with that user's folder grants. They reach Burrow on either port through
+// with that user's folder grants. They reach Netspline on either port through
 // /api/d/*, which is outside the admin network list: the channel authenticates
 // every request itself.
 
@@ -28,7 +28,8 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
-	"burrow/internal/edge"
+	"netspline/internal/edge"
+	"netspline/internal/kept"
 )
 
 const deviceSchema = `
@@ -210,7 +211,7 @@ func peerOf(r *http.Request) string {
 	return h
 }
 
-// certPins are the SHA-256 fingerprints of the certificate Burrow presents, for
+// certPins are the SHA-256 fingerprints of the certificate Netspline presents, for
 // the app to pin when the certificate isn't publicly trusted (the self-signed one).
 func (a *App) certPins() []string {
 	if a.certs == nil {
@@ -227,7 +228,7 @@ func (a *App) certPins() []string {
 	return pins
 }
 
-// ownCert is a certificate that stays, next to one from BURROW_TLS_CERT that is renewed
+// ownCert is a certificate that stays, next to one from NETSPLINE_TLS_CERT that is renewed
 // every few weeks; nil without one of those.
 func (a *App) ownCert() *tls.Certificate {
 	if a.cfg.TLSCert == "" {
@@ -300,7 +301,7 @@ func (a *App) apiPairStart(w http.ResponseWriter, r *http.Request) {
 	u := userOf(r)
 	lan, pub := a.lanURL(r), a.st.get("public_url")
 	if lan == "" && pub == "" {
-		httpErr(w, 400, "Burrow doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.")
+		httpErr(w, 400, "This server doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.")
 		return
 	}
 	if !a.okay(w, r, "Pair a phone?", "It can open your files here until you remove it.") {
@@ -342,7 +343,7 @@ func (a *App) apiPairStart(w http.ResponseWriter, r *http.Request) {
 	if pins := a.certPins(); len(pins) > 0 {
 		q.Set("pin", pins[0])
 	}
-	link := "burrow://pair?" + q.Encode()
+	link := kept.Pair + q.Encode()
 	png, err := qrcode.Encode(link, qrcode.Medium, 480)
 	if err != nil {
 		httpErr(w, 500, err.Error())
@@ -532,7 +533,7 @@ func (a *App) handlePair(w http.ResponseWriter, r *http.Request) {
 	a.dev.mu.Lock()
 	a.dev.init()
 	c := a.dev.codes[codeID]
-	valid := c != nil && !c.used && time.Now().Before(c.expires) && hmac32Equal(chMac(chKey(c.key, "burrow-v1 pair auth"), req[:len(req)-chMAC]), mac)
+	valid := c != nil && !c.used && time.Now().Before(c.expires) && hmac32Equal(chMac(chKey(c.key, kept.Channel+"pair auth"), req[:len(req)-chMAC]), mac)
 	var kqr []byte
 	var uid int64
 	if valid {
@@ -546,7 +547,7 @@ func (a *App) handlePair(w http.ResponseWriter, r *http.Request) {
 	}
 	a.limiter.refund(ipKey)
 
-	infoKey := chKey(append(append([]byte{}, kqr...), nonce...), "burrow-v1 pair info")
+	infoKey := chKey(append(append([]byte{}, kqr...), nonce...), kept.Channel+"pair info")
 	plain, err := chOpen(infoKey, sealedInfo, req[:head+2])
 	var info struct{ Name, Platform, Model, AppVersion string }
 	if err != nil || json.Unmarshal(plain, &info) != nil {
@@ -569,7 +570,7 @@ func (a *App) handlePair(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(sNonce)
 	replyHead := concat([]byte{chVersion}, devID, sNonce, ct, sx)
 	prk, th := chPRK(kqr, ss, req, replyHead)
-	dk := chExpand(prk, "burrow-v1 device key")
+	dk := chExpand(prk, kept.Channel+"device key")
 	hid := hex.EncodeToString(devID)
 	name := trunc(strings.TrimSpace(info.Name), 80)
 	if name == "" {
@@ -591,7 +592,7 @@ func (a *App) handlePair(w http.ResponseWriter, r *http.Request) {
 	a.dev.mu.Unlock()
 	payload, _ := json.Marshal(a.serverInfo(u, hid, name, r))
 	log.Printf("devices: %s paired %q (%s)", u.Name, name, info.Platform)
-	chReply(w, concat(replyHead, chSeal(chExpand(prk, "burrow-v1 pair payload"), payload, th)))
+	chReply(w, concat(replyHead, chSeal(chExpand(prk, kept.Channel+"pair payload"), payload, th)))
 }
 
 // handleHello starts a session for a paired device.
@@ -616,7 +617,7 @@ func (a *App) handleHello(w http.ResponseWriter, r *http.Request) {
 	if err := a.st.db.QueryRow(`SELECT key,user_id,name FROM devices WHERE id=?`, devID).Scan(&dk, &uid, &name); err != nil {
 		dk = make([]byte, 32) // same work either way
 	}
-	if !hmac32Equal(chMac(chKey(dk, "burrow-v1 hello auth"), req[:len(req)-chMAC]), req[len(req)-chMAC:]) || uid == 0 || !a.stillListed(devID) {
+	if !hmac32Equal(chMac(chKey(dk, kept.Channel+"hello auth"), req[:len(req)-chMAC]), req[len(req)-chMAC:]) || uid == 0 || !a.stillListed(devID) {
 		httpErr(w, 401, "this device isn't paired")
 		return
 	}
@@ -661,7 +662,7 @@ func (a *App) openSession(id string, uid int64, dk, req []byte, info func(transc
 	replyHead := concat([]byte{chVersion}, sid, sNonce, ct, sx, e[:])
 	prk, th := chPRK(dk, ss, req, replyHead)
 
-	s := &devSession{deviceID: id, userID: uid, key: chExpand(prk, "burrow-v1 session"), created: time.Now(), expires: exp, seen: map[uint64]bool{}}
+	s := &devSession{deviceID: id, userID: uid, key: chExpand(prk, kept.Channel+"session"), created: time.Now(), expires: exp, seen: map[uint64]bool{}}
 	a.dev.mu.Lock()
 	a.dev.init()
 	a.dev.sweep()
@@ -684,7 +685,7 @@ func (a *App) openSession(id string, uid int64, dk, req []byte, info func(transc
 	a.dev.sessions[hex.EncodeToString(sid)] = s
 	a.dev.mu.Unlock()
 	payload, _ := json.Marshal(info(th))
-	return concat(replyHead, chSeal(chExpand(prk, "burrow-v1 hello payload"), payload, th)), nil
+	return concat(replyHead, chSeal(chExpand(prk, kept.Channel+"hello payload"), payload, th)), nil
 }
 
 // via tells the device list whether a device came in at home or from outside.
@@ -796,7 +797,7 @@ func (a *App) tunnel(w http.ResponseWriter, r *http.Request, admit func(*devSess
 		return
 	}
 	msgNo := string(head[1+chIDLen:])
-	in := newSegReader(br, chExpand(s.key, "burrow-v1 c2s "+msgNo), head[:], func() error {
+	in := newSegReader(br, chExpand(s.key, kept.Channel+"c2s "+msgNo), head[:], func() error {
 		if !s.accept(msg) {
 			return errChReplay
 		}
@@ -852,7 +853,7 @@ func (a *App) tunnel(w http.ResponseWriter, r *http.Request, admit func(*devSess
 		ir.ContentLength = *ih.Length
 	}
 	_ = rc.EnableFullDuplex()
-	iw := &innerWriter{outer: w, key: chExpand(s.key, "burrow-v1 s2c "+msgNo), aad: head[:], header: http.Header{}}
+	iw := &innerWriter{outer: w, key: chExpand(s.key, kept.Channel+"s2c "+msgNo), aad: head[:], header: http.Header{}}
 	serve(iw, ir, s)
 	iw.finish()
 	edge.Linger(w, r.Body)
@@ -958,11 +959,11 @@ func (a *App) apiDeviceUnpair(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-// apiDeviceLinkToken makes an API token for linking this Burrow to another one
+// apiDeviceLinkToken makes an API token for linking this server to another one
 // from a paired phone (the phone's "Link to my NAS"). It reaches what the user
 // does, over the REST API only (no MCP tools), and is listed under the user's
 // tokens, so it can be deleted there like any other. Removing the phone ends it too. It returns the certificate
-// fingerprint too, for a link made straight to this Burrow's own address.
+// fingerprint too, for a link made straight to this server's own address.
 func (a *App) apiDeviceLinkToken(w http.ResponseWriter, r *http.Request) {
 	ai := authOf(r)
 	var dev, member string

@@ -131,12 +131,12 @@ export function serve(w, port = 0) {
     let body = {};
     if ((q.headers['content-type'] || '').includes('json')) try { body = JSON.parse(raw); } catch { /* keep {} */ }
     w.log.push(`${m} ${p}`);
-    if (m !== 'GET' && q.headers['x-burrow'] !== '1') return err(403, 'missing header');
+    if (m !== 'GET' && q.headers['x-netspline'] !== '1') return err(403, 'missing header');
     const file = f => { if (!fs.existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TYPE[extOf(f)] || 'application/octet-stream', 'Content-Security-Policy': CSP, 'Cache-Control': 'no-cache' }); r.end(fs.readFileSync(f)); };
     if (p === '/') return file(path.join(APP, 'index.html'));
     if (p === '/app/send.js') return file(path.join(APP, '..', 'send.js'));
     if (p.startsWith('/app/')) return file(path.join(APP, path.normalize(p.slice(4))));
-    if (w.host && answer(w, { app: p.startsWith('/api/app/') ? p.slice(9) : '', p, m, body, u, send, err, poke, shareOut, ok: q.headers['x-burrow-ok'] }) !== false) return;
+    if (w.host && answer(w, { app: p.startsWith('/api/app/') ? p.slice(9) : '', p, m, body, u, send, err, poke, shareOut, ok: q.headers['x-netspline-ok'] }) !== false) return;
     if (p === '/api/app/state') return send(200, state());
     if (p === '/api/app/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write('event: state\ndata: {}\n\n'); w.subs.add(r); q.on('close', () => w.subs.delete(r)); return; }
     const app = p.startsWith('/api/app/') ? p.slice(9) : '';

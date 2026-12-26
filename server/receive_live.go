@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/awake"
-	"burrow/internal/direct"
-	"burrow/internal/receive"
+	"netspline/internal/awake"
+	"netspline/internal/direct"
+	"netspline/internal/receive"
 )
 
 const (

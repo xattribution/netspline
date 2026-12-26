@@ -4,8 +4,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/connect/Dockerfile
-    image: burrow-connect:local
-    container_name: burrow-connect
+    image: netspline-connect:local
+    container_name: netspline-connect
     restart: unless-stopped
     env_file: .env
     ports:

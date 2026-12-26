@@ -1,7 +1,7 @@
-// Command burrow-drive-test runs the Burrow drive over a local folder, to try the
+// Command netspline-drive-test runs the Netspline drive over a local folder, to try the
 // drive on an operating system without a second device.
 //
-//	burrow-drive-test -from ./sample
+//	netspline-drive-test -from ./sample
 //
 // The folders in ./sample act as devices, and the folders in those as shared
 // folders. While it runs, type "off Name" and "on Name" to make a device unreachable
@@ -21,16 +21,16 @@ import (
 	"syscall"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/localfs"
-	"burrow/internal/product"
+	"netspline/internal/drive"
+	"netspline/internal/drive/localfs"
+	"netspline/internal/product"
 )
 
 func main() {
 	log.SetFlags(log.Ltime | log.Lmicroseconds)
 	from := flag.String("from", "", "folder to serve; its folders act as devices (required)")
 	at := flag.String("at", "", "where the drive appears (default: "+product.Name+" in the home folder)")
-	cache := flag.String("cache", "", "folder for the cache and the outbox (default: burrow-drive-test in the user's config folder)")
+	cache := flag.String("cache", "", "folder for the cache and the outbox (default: netspline-drive-test in the user's config folder)")
 	limit := flag.Int64("cache-mb", 512, "size of the cache in MB")
 	keep := flag.Bool("keep", false, "on quit, leave the drive's folder for the next start (Windows)")
 	flag.Parse()
@@ -53,7 +53,7 @@ func run(from, at, cache string, limit int64, keep bool) error {
 		if err != nil {
 			return err
 		}
-		cache = filepath.Join(c, "burrow-drive-test")
+		cache = filepath.Join(c, "netspline-drive-test")
 	}
 	files, err := localfs.New(from)
 	if err != nil {

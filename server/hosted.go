@@ -1,6 +1,6 @@
 package main
 
-// Which account a request is about. A Burrow is on one account at most, as one of its
+// Which account a request is about. A server is on one account at most, as one of its
 // devices (App.acct). One that runs the Connect server itself is on an account for each
 // of its users instead (App.hosted), and then has no account of its own.
 
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// hostedAccts are the accounts of a Burrow that runs the Connect server, by user id.
+// hostedAccts are the accounts of a server that runs the Connect server, by user id.
 type hostedAccts struct {
 	mu     sync.Mutex
 	byUser map[int64]*acct
@@ -136,7 +136,7 @@ func (a *App) accts() []*acct {
 	return []*acct{a.acct}
 }
 
-// acctWith is the account on which this Burrow is the device id, nil if there is none.
+// acctWith is the account on which this server is the device id, nil if there is none.
 func (a *App) acctWith(id string) *acct {
 	for _, c := range a.accts() {
 		if _, me, ok := c.ready(); ok && me.ID() == id {

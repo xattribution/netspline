@@ -1,13 +1,13 @@
-//! burrow-tether: reach Burrow from anywhere without port forwarding.
+//! netspline-tether: reach Netspline from anywhere without port forwarding.
 //!
-//! `serve` runs next to Burrow (Burrow starts it when an admin turns the feature on).
-//! It forwards trusted peers' streams to Burrow's tether port, which serves what the
-//! public port does: the phone channel and share links. Burrow drives it over stdin
+//! `serve` runs next to Netspline (Netspline starts it when an admin turns the feature on).
+//! It forwards trusted peers' streams to Netspline's tether port, which serves what the
+//! public port does: the phone channel and share links. Netspline drives it over stdin
 //! and stdout, one JSON object per line, so there is no control port to protect.
 //!
 //! `connect` is the other end for a computer: it joins with an invite (read from
 //! stdin, never the command line, since an invite is a credential) and prints the
-//! loopback port that leads to Burrow.
+//! loopback port that leads to Netspline.
 //!
 //! Invites are never logged. Logs go to stderr.
 
@@ -23,8 +23,8 @@ use tokio::{
 };
 
 const USAGE: &str = "usage:
-  burrow-tether serve --target 127.0.0.1:PORT --data DIR [--port UDP] [--local] [--relay URL]...
-  burrow-tether connect --data DIR [--listen 127.0.0.1:0] [--local]
+  netspline-tether serve --target 127.0.0.1:PORT --data DIR [--port UDP] [--local] [--relay URL]...
+  netspline-tether connect --data DIR [--listen 127.0.0.1:0] [--local]
       then write {\"invite\":\"...\"} or {\"peer\":\"<id>\"} on stdin";
 
 struct Args {
@@ -69,7 +69,7 @@ fn args() -> Result<Args> {
 
 /// Public: relays, DNS, DHT and LAN discovery. `--local` is for tests on one machine:
 /// no relays and no discovery, the invite carries the addresses.
-/// `--relay` is for devices on a Burrow account: only the named relays, and addresses
+/// `--relay` is for devices on a Netspline account: only the named relays, and addresses
 /// from the account's sealed notes in place of public DNS and the DHT.
 fn config(name: &str, a: &Args) -> Result<Config> {
     let profile = if a.local {
@@ -106,7 +106,7 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("BURROW_TETHER_LOG")
+            tracing_subscriber::EnvFilter::try_from_env("NETSPLINE_TETHER_LOG")
                 .unwrap_or_else(|_| "warn".into()),
         )
         .init();
@@ -117,7 +117,7 @@ async fn main() {
         Err(e) => Err(e),
     };
     if let Err(e) = res {
-        eprintln!("burrow-tether: {e:#}");
+        eprintln!("netspline-tether: {e:#}");
         std::process::exit(1);
     }
 }
@@ -171,7 +171,7 @@ async fn serve(a: Args) -> Result<()> {
     let target = a
         .target
         .ok_or_else(|| anyhow!("--target is required\n{USAGE}"))?;
-    let node = Node::builder(config("Burrow", &a)?)
+    let node = Node::builder(config("Netspline", &a)?)
         .serve_tcp(target)
         .spawn()
         .await?;
@@ -204,14 +204,14 @@ async fn serve(a: Args) -> Result<()> {
             emit(&out, reply).await;
         });
     }
-    // Burrow closed our stdin: it stopped, or the feature was turned off.
+    // Netspline closed our stdin: it stopped, or the feature was turned off.
     node.shutdown().await
 }
 
 async fn handle(node: &Node, fwds: &Forwards, cmd: Cmd) -> Result<Value> {
     match cmd.op.as_str() {
         // One device, one use, a short life. The tag ties the peer to that device, so
-        // revoking the device on Burrow removes it here too.
+        // revoking the device on Netspline removes it here too.
         "invite" => {
             if cmd.tag.is_empty() {
                 bail!("invite needs a tag");
@@ -263,7 +263,7 @@ async fn handle(node: &Node, fwds: &Forwards, cmd: Cmd) -> Result<Value> {
             })?;
             Ok(json!({"peer": id.to_string()}))
         }
-        // A loopback port that leads to a trusted peer's Burrow; the same one each time.
+        // A loopback port that leads to a trusted peer's Netspline; the same one each time.
         "forward" => {
             let peer: NodeId = cmd.peer.parse().map_err(|e| anyhow!("peer id: {e}"))?;
             if !node.peers().iter().any(|p| p.id == peer) {

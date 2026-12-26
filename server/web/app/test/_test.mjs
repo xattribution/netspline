@@ -987,7 +987,7 @@ await test('no info icons, no explaining bubbles, nothing on hover', {}, async (
 
 // ---- a server that shows the app in the browser ----
 
-await test('server: a folder of another NAS is added under Folders, and nothing there speaks of Burrow', { scene: 'nas', size: [1440, 900], hash: '#/settings/nas' }, async ({ p, w, btn }) => {
+await test('server: a folder of another NAS is added under Folders, and nothing there speaks of Netspline', { scene: 'nas', size: [1440, 900], hash: '#/settings/nas' }, async ({ p, w, btn }) => {
   await p.getByRole('heading', { name: 'From another NAS' }).waitFor(); await p.getByText('192.168.1.20, Media').waitFor(); await p.getByRole('heading', { name: 'On this server' }).waitFor();
   await btn('Add a folder').click(); const q = p.locator('.panel'); await q.getByLabel('Name', { exact: true }).fill('Attic'); await q.getByLabel('Address').fill('192.168.1.30'); await q.getByLabel('Shared folder').fill('Films');
   assert.ok(!/burrow/i.test(await p.locator('body').innerText())); await q.getByRole('button', { name: 'Add', exact: true }).click(); await until(() => w.remotes.some(r => r.name === 'Attic' && r.config.kind === 'smb' && r.config.host === '192.168.1.30'), 'it is added');

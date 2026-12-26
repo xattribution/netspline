@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
-/** A real server that is its own Connect server (BURROW_SERVE_CONNECT), with the admin "ann" signed in to its web UI. */
+/** A real server that is its own Connect server (NETSPLINE_SERVE_CONNECT), with the admin "ann" signed in to its web UI. */
 class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Unit = {}) : AutoCloseable {
     private val dir: File = Files.createTempDirectory("nas-test").toFile()
     private val port = ConnectWorld.freePort()
@@ -31,13 +31,13 @@ class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Uni
         before(data)
         val pb = ProcessBuilder(ConnectWorld.program.absolutePath)
         pb.environment().apply {
-            keys.removeIf { it.startsWith("BURROW_") }
+            keys.removeIf { it.startsWith("NETSPLINE_") }
             put("HOME", dir.absolutePath)
-            put("BURROW_SERVE_CONNECT", url)
-            put("BURROW_ADDR", home.substringAfter("://"))
-            put("BURROW_PUBLIC_ADDR", "127.0.0.1:$port")
-            put("BURROW_TETHER_BIN", "none")
-            listOf("DATA" to "data", "STATE" to "state", "DROP" to "drop").forEach { (k, v) -> put("BURROW_$k", File(dir, v).apply { mkdirs() }.absolutePath) }
+            put("NETSPLINE_SERVE_CONNECT", url)
+            put("NETSPLINE_ADDR", home.substringAfter("://"))
+            put("NETSPLINE_PUBLIC_ADDR", "127.0.0.1:$port")
+            put("NETSPLINE_TETHER_BIN", "none")
+            listOf("DATA" to "data", "STATE" to "state", "DROP" to "drop").forEach { (k, v) -> put("NETSPLINE_$k", File(dir, v).apply { mkdirs() }.absolutePath) }
         }
         proc = pb.redirectErrorStream(true).redirectOutput(log).start()
         ConnectWorld.waitFor("the server", log) { runCatching { ann.newCall(Request.Builder().url("$home/healthz").build()).execute().use { it.code == 200 } }.getOrDefault(false) }
@@ -48,7 +48,7 @@ class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Uni
 
     /** The web UI at home, as the admin or as whoever is signed in in [by]. */
     fun web(method: String, path: String, body: String? = null, by: OkHttpClient = ann): String =
-        by.newCall(Request.Builder().url(home + path).header("X-Burrow", "1").method(method, if (method == "GET") null else (body ?: "{}").toRequestBody("application/json".toMediaType())).build()).execute().use {
+        by.newCall(Request.Builder().url(home + path).header("X-Netspline", "1").method(method, if (method == "GET") null else (body ?: "{}").toRequestBody("application/json".toMediaType())).build()).execute().use {
             val t = it.body.string()
             check(it.code == 200) { "$method $path: ${it.code} $t\n${log.readText()}" }
             t
@@ -58,7 +58,7 @@ class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Uni
     fun person(name: String) = trusting().also { web("POST", "/api/login", """{"user":"$name","password":"$PASSWORD"}""", it) }
 
     /** Straight into its database, for what takes an AI and a day otherwise. */
-    fun db(sql: String) = java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(dir, "state/burrow.db").absolutePath + "?busy_timeout=5000").use { db -> db.createStatement().use { it.executeUpdate(sql) } }
+    fun db(sql: String) = java.sql.DriverManager.getConnection("jdbc:sqlite:" + File(dir, "state/netspline.db").absolutePath + "?busy_timeout=5000").use { db -> db.createStatement().use { it.executeUpdate(sql) } }
 
     /** The requests to join, as the web UI shows them. */
     fun joins(by: OkHttpClient = ann): List<String> = Regex("\"joins\":\\[(.*?)]").find(web("GET", "/api/app/state", by = by))?.groupValues?.get(1).orEmpty().let { j -> Regex("\"id\":\"([^\"]+)\"").findAll(j).map { it.groupValues[1] }.toList() }
@@ -71,7 +71,7 @@ class NasWorld(vararg folders: String = arrayOf("Photos"), before: (File) -> Uni
         fun next(from: String) = b.newCall(Request.Builder().url(from).build()).execute().use { check(it.code == 303) { "$from: ${it.code} ${it.body.string()}" }; url + it.header("Location") }
         val form = next(page).let { if ("/?next=" in it) it else next(it) } // a page of one way to sign in leads to the usual one
         check("/?next=" in form) { form }
-        b.newCall(Request.Builder().url("$url/api/login").header("X-Burrow", "1").post("""{"user":"$name","password":"$password"}""".toRequestBody("application/json".toMediaType())).build()).execute().use { check(it.code == 200) { "login: ${it.code} ${it.body.string()}" } }
+        b.newCall(Request.Builder().url("$url/api/login").header("X-Netspline", "1").post("""{"user":"$name","password":"$password"}""".toRequestBody("application/json".toMediaType())).build()).execute().use { check(it.code == 200) { "login: ${it.code} ${it.body.string()}" } }
         val consent = next(url + URLDecoder.decode(form.substringAfter("next="), "UTF-8"))
         val html = b.newCall(Request.Builder().url(consent).build()).execute().use { it.body.string() }
         val csrf = Regex("name=\"csrf\" value=\"([^\"]+)\"").find(html)!!.groupValues[1]

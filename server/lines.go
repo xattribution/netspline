@@ -21,7 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"burrow/internal/ws"
+	"netspline/internal/kept"
+	"netspline/internal/ws"
 )
 
 const (
@@ -33,7 +34,7 @@ type lineAsk struct {
 	Method string `json:"m"`
 	Action string `json:"a"`
 	Query  string `json:"q"`
-	Code   string `json:"c"` // X-Burrow-Code, which a browser can't put on a WebSocket
+	Code   string `json:"c"` // the code's header, which a browser can't put on a WebSocket
 	Length int64  `json:"n"`
 }
 
@@ -96,7 +97,7 @@ func (a *App) serveLine(w http.ResponseWriter, r *http.Request, serve func(http.
 		one := r.Clone(r.Context())
 		one.Method, one.Header, one.ContentLength = ask.Method, head.Clone(), ask.Length
 		if ask.Code != "" {
-			one.Header.Set("X-Burrow-Code", ask.Code)
+			one.Header.Set(kept.Header+"-Code", ask.Code)
 		}
 		one.URL.RawQuery = ask.Query
 		body := &io.LimitedReader{R: conn, N: ask.Length}

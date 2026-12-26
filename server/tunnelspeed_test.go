@@ -72,10 +72,10 @@ func delayed(t testing.TB, addr string, rtt time.Duration) string {
 
 // TestTunnelSpeed compares the two kinds of tunnel. It proves nothing by itself:
 //
-//	BURROW_SPEED=1 go test -run TunnelSpeed -v ./server
+//	NETSPLINE_SPEED=1 go test -run TunnelSpeed -v ./server
 func TestTunnelSpeed(t *testing.T) {
-	if os.Getenv("BURROW_SPEED") == "" {
-		t.Skip("set BURROW_SPEED=1")
+	if os.Getenv("NETSPLINE_SPEED") == "" {
+		t.Skip("set NETSPLINE_SPEED=1")
 	}
 	throughCloudflare.Store(true)
 	defer throughCloudflare.Store(false)
@@ -115,7 +115,7 @@ func TestTunnelSpeed(t *testing.T) {
 			d.goBy(tr)
 			at := netURL + "/api/peer/" + b.addBySignin(netURL, d)
 			wantUp := func(req *http.Request) *http.Response {
-				req.Header.Set("X-Burrow", "1")
+				req.Header.Set("X-Netspline", "1")
 				res, err := hc.Do(req)
 				if err != nil || res.StatusCode != 200 {
 					t.Fatal(res, err)

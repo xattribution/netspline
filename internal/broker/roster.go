@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/edge"
+	"netspline/internal/account"
+	"netspline/internal/edge"
 )
 
 // The device list as the server sees it: it stores entries, checks each against the

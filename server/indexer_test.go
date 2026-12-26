@@ -90,7 +90,7 @@ func fakeWatch(t *testing.T, f func(ctx context.Context, dir string, began func(
 	t.Cleanup(func() { watchTree = was })
 }
 
-// TestWatchThatCantKeepUp: everything is looked at, but not over and over, and what Burrow
+// TestWatchThatCantKeepUp: everything is looked at, but not over and over, and what Netspline
 // does itself doesn't wait for it.
 func TestWatchThatCantKeepUp(t *testing.T) {
 	missedRest = 6 * time.Second

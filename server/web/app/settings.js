@@ -1,5 +1,5 @@
 // Settings for this device and the account.
-import { APP, CONNECT, h, put, btn, busy, api, post, confirm, dialog, segmented, toggle, store, size, date, toast, copy, row, section, icon, errorLine, fail, loading } from './util.js';
+import { APP, CONNECT, h, put, btn, busy, api, post, confirm, dialog, segmented, toggle, store, SAVED, size, date, toast, copy, row, section, icon, errorLine, fail, loading } from './util.js';
 import { S, here, accountURL, helpURL, refresh, devices } from './state.js';
 import { addFolder, folderRow, mine } from './folders.js';
 import { renameThis } from './devices.js';
@@ -8,7 +8,7 @@ import { host } from './nav.js';
 import { serverSettings } from './server.js';
 
 export function setTheme(v) {
-  try { if (v === 'system') localStorage.removeItem('burrow.theme'); else localStorage.setItem('burrow.theme', v); } catch { /* applies to this window only */ }
+  try { if (v === 'system') localStorage.removeItem(SAVED + 'theme'); else localStorage.setItem(SAVED + 'theme', v); } catch { /* applies to this window only */ }
   if (v === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
 }
 // why it is time for another code

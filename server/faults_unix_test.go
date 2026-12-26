@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // A pipe in the library opens only when something writes to it, so opening one would
@@ -70,7 +72,7 @@ func TestPipesAreNotFiles(t *testing.T) {
 	}
 }
 
-// fakeBridge runs sh in place of burrow-tether.
+// fakeBridge runs sh in place of netspline-tether.
 func fakeBridge(t *testing.T, e *tenv, sh string) *tether {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "bridge")
@@ -219,7 +221,7 @@ func TestSilentRemoteIsGivenUpOn(t *testing.T) {
 	defer close(stop)
 	got := make(chan error, 1)
 	go func() {
-		_, err := remoteConfig{Kind: "burrow", URL: srv.URL}.dial()
+		_, err := remoteConfig{Kind: kept.Remote, URL: srv.URL}.dial()
 		got <- err
 	}()
 	select {
@@ -259,7 +261,7 @@ func TestTetherPhonesSurviveANewCertificate(t *testing.T) {
 		r.Body.Close()
 		return certPin(r.TLS.PeerCertificates[0].Raw)
 	}
-	// before there was one in the settings, phones got the pin of Burrow's own
+	// before there was one in the settings, phones got the pin of Netspline's own
 	set := e.app.certs
 	e.app.cfg.TLSCert = ""
 	if own, err := newCertSource(Config{StateDir: e.app.cfg.StateDir}); err != nil {

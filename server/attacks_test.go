@@ -21,8 +21,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
 )
 
 // readAs: identity me reads a file from d over the LAN with the normal client protocol.
@@ -53,7 +54,7 @@ func readWith(devID, dk []byte, post func(string, []byte) (int, []byte, error), 
 	no := string(head[1+chIDLen:])
 	var buf bytes.Buffer
 	buf.Write(head)
-	sw := newSegWriter(&buf, chExpand(s.key, "burrow-v1 c2s "+no), head, nil)
+	sw := newSegWriter(&buf, chExpand(s.key, kept.Channel+"c2s "+no), head, nil)
 	h, _ := json.Marshal(innerReq{Method: "GET", URL: "/api/raw?path=" + url.QueryEscape(path)})
 	_ = writeFrame(sw, h)
 	_ = sw.Close()
@@ -61,7 +62,7 @@ func readWith(devID, dk []byte, post func(string, []byte) (int, []byte, error), 
 	if err != nil || code != 200 {
 		return "", fmt.Errorf("tunnel %d %v", code, err)
 	}
-	sr := newSegReader(bytes.NewReader(b[1:]), chExpand(s.key, "burrow-v1 s2c "+no), head, nil)
+	sr := newSegReader(bytes.NewReader(b[1:]), chExpand(s.key, kept.Channel+"s2c "+no), head, nil)
 	hd, err := readFrame(sr)
 	if err != nil {
 		return "", err
@@ -386,7 +387,7 @@ func TestAttackContentType(t *testing.T) {
 	b.n.a.devMux = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/raw") {
 			w.Header().Set("Content-Type", "application/pdf;,text/html")
-			w.Header().Set("Set-Cookie", "burrow_session=x")
+			w.Header().Set("Set-Cookie", kept.Cookie+"session=x")
 			_, _ = io.WriteString(w, "<script>top.pwned=1</script>")
 			return
 		}
@@ -552,12 +553,12 @@ func TestWholeDriveOpens(t *testing.T) {
 	f.Close()
 }
 
-func TestAnotherBurrowOnThePort(t *testing.T) {
-	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "burrow app") }))
+func TestAnotherAppOnThePort(t *testing.T) {
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, kept.Alive) }))
 	defer fake.Close()
 	r := appRun{Addr: strings.TrimPrefix(fake.URL, "http://"), Secret: "s"}
 	if r.alive() {
-		t.Fatal("anyone on the port passes for Burrow")
+		t.Fatal("anyone on the port passes for Netspline")
 	}
 	srv := brokertest.NewTest(t)
 	d := newDevice(t, srv, "A", "linux", true)
@@ -574,7 +575,7 @@ func TestAnotherBurrowOnThePort(t *testing.T) {
 	}
 }
 
-// Anyone on the computer may ask a running Burrow whether it's real. The answer must
+// Anyone on the computer may ask a running server whether it's real. The answer must
 // not open it.
 func TestAliveAnswerIsNoTicket(t *testing.T) {
 	srv := brokertest.NewTest(t)
@@ -587,21 +588,21 @@ func TestAliveAnswerIsNoTicket(t *testing.T) {
 		}
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(resp.Body)
-		return strings.TrimPrefix(strings.TrimPrefix(string(b), "burrow app"), " ")
+		return strings.TrimPrefix(strings.TrimPrefix(string(b), kept.Alive), " ")
 	}
 	n := randToken(24)
 	if alive(n) != proof(d.s.secret, "alive", n) {
-		t.Fatal("Burrow doesn't answer: this test shows nothing")
+		t.Fatal("it doesn't answer: this test shows nothing")
 	}
-	for _, ask := range []string{n, "ticket " + n, "ticket\x00" + n, "burrow app ticket " + n} {
+	for _, ask := range []string{n, "ticket " + n, "ticket\x00" + n, kept.Alive + " ticket " + n} {
 		p := alive(ask)
 		if ask != n && p != "" {
 			t.Errorf("answered %q", ask)
 		}
 		for _, nonce := range []string{n, "ticket" + n} {
 			req, _ := http.NewRequest("POST", base+"/ticket", strings.NewReader("{}"))
-			req.Header.Set("X-Burrow-Nonce", nonce)
-			req.Header.Set("X-Burrow-Proof", p)
+			req.Header.Set(kept.Header+"-Nonce", nonce)
+			req.Header.Set(kept.Header+"-Proof", p)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				t.Fatal(err)

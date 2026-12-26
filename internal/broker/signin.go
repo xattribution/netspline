@@ -16,9 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/site"
-	"burrow/internal/product"
+	"netspline/internal/account"
+	"netspline/internal/broker/site"
+	"netspline/internal/kept"
+	"netspline/internal/product"
 )
 
 // Signing in, in four steps:
@@ -153,7 +154,7 @@ func validKind(k string) bool {
 
 // checkRedirect allows a program on this same computer and the phone app, exactly.
 func checkRedirect(s string) bool {
-	if s == product.Links+"signin" || s == "burrow://signin" { // the second is the Burrow edition of the phone app
+	if s == product.Links+"signin" {
 		return true
 	}
 	u, err := url.Parse(s)
@@ -202,9 +203,9 @@ func (s *Server) signinRate(r *http.Request) error {
 
 func (s *Server) cookieName(n string) string {
 	if s.url.Scheme == "https" {
-		return "__Host-burrow_" + n // only this exact host can set it, so no other site can plant one
+		return "__Host-" + kept.Cookie + n // only this exact host can set it, so no other site can plant one
 	}
-	return "burrow_" + n
+	return kept.Cookie + n
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, name, value string, age time.Duration, site http.SameSite) {

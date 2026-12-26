@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/receive"
+	"netspline/internal/receive"
 )
 
 func TestWindow(t *testing.T) {

@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // when marks a part of a text that is only for a client that has something: a tool, by its

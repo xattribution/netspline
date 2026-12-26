@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // Where a hub says who calls: in the call's _meta by ID and name; by name alone there, in a

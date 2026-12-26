@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/edge"
+	"netspline/internal/edge"
 )
 
 func TestCacheControlBehindCloudflare(t *testing.T) {
@@ -134,7 +134,7 @@ func TestUnnamedProxyInSettings(t *testing.T) {
 	e.app.cfg.TrustedProxies = append(e.app.cfg.TrustedProxies, "192.168.1.5")
 	var st Settings
 	_ = json.Unmarshal(e.do("GET", "/api/settings", nil, 200), &st)
-	if st.Unnamed == nil || len(st.Unnamed.Addresses) != 1 || st.Unnamed.Line != "BURROW_TRUSTED_PROXIES: 192.168.1.5,172.16.3.1" {
+	if st.Unnamed == nil || len(st.Unnamed.Addresses) != 1 || st.Unnamed.Line != "NETSPLINE_TRUSTED_PROXIES: 192.168.1.5,172.16.3.1" {
 		t.Fatalf("%+v", st.Unnamed)
 	}
 }

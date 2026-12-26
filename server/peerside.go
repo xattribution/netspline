@@ -2,7 +2,7 @@ package main
 
 // Copying between this NAS and a person's other devices, or between two of those, for the
 // web UI. It runs here, as a job of that person's account, so nobody else sees it and it
-// ends with the account. When this Burrow restarts, it goes on where it was. On this NAS the person's folder access counts, read again while
+// ends with the account. When this server restarts, it goes on where it was. On this NAS the person's folder access counts, read again while
 // it runs; another device decides for itself what this one may do there.
 //
 // A device that goes away is waited for. Reading goes on at the byte where it stopped, and
@@ -691,7 +691,7 @@ var (
 	errCopyPaused = errors.New("paused") // it goes on when the person says so
 )
 
-// putOff: ctx ended because this Burrow stops, or the account does for now. The copy goes
+// putOff: ctx ended because this server stops, or the account does for now. The copy goes
 // on from where it is at the next start.
 func putOff(ctx context.Context) bool {
 	return ctx.Err() != nil && !errors.Is(context.Cause(ctx), errCopyEnded)
@@ -728,7 +728,7 @@ type copyRun struct {
 	mark    upMark
 }
 
-// goOnCopies takes up the copies that were under way when this Burrow stopped.
+// goOnCopies takes up the copies that were under way when this server stopped.
 func (c *acct) goOnCopies() {
 	mine := c.myID()
 	if !c.alone { // those of another account are over; the ones within this device go on

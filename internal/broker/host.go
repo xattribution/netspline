@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
 )
 
-// A Connect server inside another program, which has users of its own: Burrow on a
+// A Connect server inside another program, which has users of its own: Netspline on a
 // NAS. That program says who is signed in, so there are no passwords or providers
 // here. It is also a device on every account, and the one that lets others in.
 

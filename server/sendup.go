@@ -1,6 +1,6 @@
 package main
 
-// Sending a file to another Burrow through its resumable uploads: what the drive, the
+// Sending a file to another server through its resumable uploads: what the drive, the
 // connected NAS and the copies between devices have in common. The other side counts:
 // after any trouble it is asked how far the file got, and sending goes on there, also
 // after a restart of either side and over another route. Both sides hash what they send
@@ -157,7 +157,7 @@ func (s *upSource) forget() {
 
 func (s *upSource) sum() string { return hex.EncodeToString(s.h.Sum(nil)) }
 
-// upWire takes requests to the other Burrow. An answer that isn't a success is an *errStatus.
+// upWire takes requests to the other server. An answer that isn't a success is an *errStatus.
 type upWire interface {
 	ask(ctx context.Context, method, uri string, in, out any) error
 	put(ctx context.Context, uri string, body io.Reader, n int64, out any) error

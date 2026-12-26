@@ -637,8 +637,8 @@ func TestVisitorsHaveLimits(t *testing.T) {
 // visitors who hardly take anything cost. Both ends run in this process, so the memory is
 // that of the visitors, the server and the device together.
 func TestLinkToAnotherDeviceSpeed(t *testing.T) {
-	if os.Getenv("BURROW_SPEED") == "" {
-		t.Skip("set BURROW_SPEED=1")
+	if os.Getenv("NETSPLINE_SPEED") == "" {
+		t.Skip("set NETSPLINE_SPEED=1")
 	}
 	e := newFarEnv(t)
 	near := e.hostEnv.pc("Near", true)

@@ -1,6 +1,6 @@
 package main
 
-// Signing in with Google or Apple, when this Burrow is its own Connect server. It works
+// Signing in with Google or Apple, when this server is its own Connect server. It works
 // under that server's name only, because the providers send people back to one address.
 //
 // A Google or Apple identity belongs to one user, who can have several. The person links it
@@ -31,7 +31,9 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
+	"netspline/internal/kept"
+	"netspline/internal/setting"
 )
 
 // pw and trusted tie a row to the password and the two-factor secret of the time it was
@@ -72,7 +74,7 @@ var (
 	appleSignin  = broker.Apple
 )
 
-// signinWith is nil unless this Burrow runs the Connect server.
+// signinWith is nil unless this server runs the Connect server.
 type signinWith struct {
 	mu    sync.Mutex
 	ways  map[string]*providerWay
@@ -179,7 +181,7 @@ func (c providerConf) empty() bool { return c == providerConf{} }
 
 // confFromEnv reads the lines the separate Connect server uses too.
 func confFromEnv(id string) (c providerConf, err error) {
-	get := func(k string) string { return env("BURROW_CONNECT_"+k, "") }
+	get := func(k string) string { return env("NETSPLINE_CONNECT_"+k, "") }
 	file := func(k string) string {
 		f := get(k)
 		if f == "" {
@@ -187,7 +189,7 @@ func confFromEnv(id string) (c providerConf, err error) {
 		}
 		b, rerr := os.ReadFile(f)
 		if rerr != nil {
-			err = fmt.Errorf("BURROW_CONNECT_%s: %w", k, rerr)
+			err = fmt.Errorf(setting.Words("NETSPLINE_CONNECT_%s: %w"), k, rerr)
 		}
 		return strings.TrimSpace(string(b))
 	}
@@ -597,10 +599,10 @@ func (a *App) link(uid int64, id *broker.Identity, provider string, allowed func
 // nextOK: only this server's own pages, and never something a browser reads as another host.
 var nextOK = regexp.MustCompile(`^/((signin|device)?(\?|$))`)
 
-func flowCookie(provider string) string { return "__Host-burrow_with_" + provider }
+func flowCookie(provider string) string { return "__Host-" + kept.Cookie + "with_" + provider }
 
 const (
-	haltCookie   = "__Host-burrow_halted"
+	haltCookie   = "__Host-" + kept.Cookie + "halted"
 	settingsPage = "/?view=settings"
 )
 

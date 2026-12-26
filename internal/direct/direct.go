@@ -30,6 +30,8 @@ import (
 	"time"
 
 	"golang.org/x/net/quic"
+
+	"netspline/internal/kept"
 )
 
 const (
@@ -40,7 +42,7 @@ const (
 	punchEvery = 150 * time.Millisecond
 	idle       = 20 * time.Second
 	window     = 4 << 20 // what one connection may have on its way
-	alpn       = "burrow-direct/1 "
+	alpn       = kept.Direct
 	magic      = 0x2112A442 // STUN's
 )
 

@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/receive"
-	"burrow/internal/send"
+	"netspline/internal/receive"
+	"netspline/internal/send"
 )
 
 const sendsKept = 50

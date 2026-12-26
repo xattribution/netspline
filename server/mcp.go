@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // A small Model Context Protocol server over Streamable HTTP (JSON responses only).
@@ -164,7 +164,7 @@ var mcpTools = []mcpTool{
 func (a *App) handleMCP(w http.ResponseWriter, r *http.Request) {
 	u, ta := a.tokenUser(r)
 	if u == nil {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="burrow"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="netspline"`)
 		httpErr(w, http.StatusUnauthorized, "API token required (create one in Settings)")
 		return
 	}
@@ -248,10 +248,6 @@ func (a *App) mcpDispatch(r *http.Request, q rpcReq) (rpcResp, bool) {
 		if pv == "" {
 			pv = "2025-06-18"
 		}
-		name := "burrow"
-		if a.cfg.App || a.ai != nil {
-			name = product.ID
-		}
 		can := map[string]any{"tools": map[string]any{"listChanged": false}}
 		if authOf(r).scope.Hub {
 			can["experimental"] = map[string]any{"agents": map[string]any{"version": 1}} // aihub.go
@@ -259,7 +255,7 @@ func (a *App) mcpDispatch(r *http.Request, q rpcReq) (rpcResp, bool) {
 		resp.Result = map[string]any{
 			"protocolVersion": pv,
 			"capabilities":    can,
-			"serverInfo":      map[string]any{"name": name, "version": version},
+			"serverInfo":      map[string]any{"name": product.ID, "version": version},
 			"instructions":    a.about(r),
 		}
 	case "ping":

@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker/brokertest"
 )
 
 // builtFor makes this a build with its own server, with nothing set in the environment.
@@ -30,7 +30,7 @@ func builtFor(t *testing.T, srv string) {
 	was := connectURL
 	connectURL = srv
 	t.Cleanup(func() { connectURL = was })
-	t.Setenv("BURROW_CONNECT_URL", "")
+	t.Setenv("NETSPLINE_CONNECT_URL", "")
 }
 
 type serverState struct {
@@ -89,7 +89,7 @@ func TestOwnServerOrder(t *testing.T) {
 	if s := d.server(); s.Address != home.URL || s.Own || !s.Default || s.Providers != nil {
 		t.Fatalf("the build's server: %+v", s)
 	}
-	t.Setenv("BURROW_CONNECT_URL", other.URL)
+	t.Setenv("NETSPLINE_CONNECT_URL", other.URL)
 	if s := d.server(); s.Address != other.URL || !s.Own {
 		t.Fatalf("the environment comes before the build: %+v", s)
 	}
@@ -139,7 +139,7 @@ func TestOwnServerOrder(t *testing.T) {
 	if s := d.server(); s.Address != home.URL || s.Own {
 		t.Fatalf("back: %+v", s)
 	}
-	t.Setenv("BURROW_CONNECT_URL", "")
+	t.Setenv("NETSPLINE_CONNECT_URL", "")
 	d.use(mine.URL, 200)
 	d.use(home.URL, 200) // typing the build's own is the same as going back
 	if s := d.server(); s.Address != home.URL || s.Own || d.n.a.acct.s.Chosen != "" {
@@ -187,7 +187,7 @@ func TestJoinCodesAndOwnServer(t *testing.T) {
 	}
 
 	c := newDevice(t, home, "C", "windows", true)
-	t.Setenv("BURROW_CONNECT_URL", "")
+	t.Setenv("NETSPLINE_CONNECT_URL", "")
 	c.signIn(home, "ann@example.test")
 	c.ready()
 	c.do("POST", "/api/app/invites", map[string]int{"hours": 1}, 200, &inv)
@@ -358,7 +358,7 @@ func TestServerChoiceIsPrivate(t *testing.T) {
 			if session {
 				c.Jar = d.c.Jar // but not the header a page elsewhere can't send
 			} else {
-				r.Header.Set("X-Burrow", "1")
+				r.Header.Set("X-Netspline", "1")
 			}
 			resp, err := c.Do(r)
 			if err != nil {

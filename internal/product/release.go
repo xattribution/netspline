@@ -1,6 +1,6 @@
 package product
 
-// The published apps that a server offers for download. BURROW_CONNECT_DOWNLOADS_FILE
+// The published apps that a server offers for download. NETSPLINE_CONNECT_DOWNLOADS_FILE
 // replaces them. A new release changes this file and nothing else.
 const (
 	Version  = "0.1.4"

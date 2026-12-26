@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
 
 	_ "modernc.org/sqlite"
 )

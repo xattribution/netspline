@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/drive/cloudfiles"
+	"netspline/internal/drive/cloudfiles"
 
 	"golang.org/x/sys/windows"
 )

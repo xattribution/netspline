@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/direct"
-	"burrow/internal/receive"
+	"netspline/internal/broker"
+	"netspline/internal/direct"
+	"netspline/internal/receive"
 )
 
 // accounts: devices can sign in here, so each user has an account with them on it.
@@ -286,11 +286,11 @@ const stunPort = ":3478"
 func (s *stunner) how() (how, helper string) {
 	how, helper = s.a.st.get("stun"), s.a.st.get("stun_helper")
 	if helper == "" {
-		helper = env("BURROW_CONNECT_STUN", "")
+		helper = env("NETSPLINE_CONNECT_STUN", "")
 	}
 	if how == "" {
 		how = "own"
-		if env("BURROW_CONNECT_STUN_ADDR", "") == "off" {
+		if env("NETSPLINE_CONNECT_STUN_ADDR", "") == "off" {
 			how = "off"
 		}
 		if helper != "" {
@@ -342,7 +342,7 @@ func (s *stunner) apply() {
 	if how != "own" {
 		return
 	}
-	at := env("BURROW_CONNECT_STUN_ADDR", stunPort)
+	at := env("NETSPLINE_CONNECT_STUN_ADDR", stunPort)
 	c, err := net.ListenPacket("udp", at)
 	if err != nil {
 		log.Printf("connect: UDP %s can't be used, so no device is told how to connect directly: %v", at, err)
@@ -403,7 +403,7 @@ func (s *stunner) works() (bool, string) {
 	return s.ok, s.err
 }
 
-// stunServers is who tells a socket of this Burrow its public address.
+// stunServers is who tells a socket of this server its public address.
 func (a *App) stunServers() []string {
 	if a.hosted == nil {
 		return a.acct.stunServers()

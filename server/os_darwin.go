@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 
 	"golang.org/x/sys/unix"
 )

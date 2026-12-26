@@ -2,7 +2,7 @@ package main
 
 // Receive files: a code with which someone without an account sends into one folder,
 // however much it is. internal/receive has the format of the code and the requests;
-// cmd/burrow-send is the program that makes them, the app does the same (sending.go),
+// cmd/netspline-send is the program that makes them, the app does the same (sending.go),
 // and the page behind the link can make them from a browser.
 //
 // Whoever has the code can add files and learn whether files they already have
@@ -42,9 +42,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"burrow/internal/product"
-	"burrow/internal/receive"
-	"burrow/internal/sendpage"
+	"netspline/internal/kept"
+	"netspline/internal/product"
+	"netspline/internal/receive"
+	"netspline/internal/sendpage"
 )
 
 const receiveSchema = `
@@ -361,7 +362,7 @@ func (a *App) sendRoutes(mux *http.ServeMux) {
 
 // sendPage is the page behind a code's link.
 func (a *App) sendPage() sendpage.Page {
-	return sendpage.Page{Name: product.Name, Here: true, Dir: env("BURROW_SEND_PROGRAMS", "")}
+	return sendpage.Page{Name: product.Name, Here: true, Dir: env("NETSPLINE_SEND_PROGRAMS", "")}
 }
 
 func (a *App) handleSend(w http.ResponseWriter, r *http.Request) {
@@ -384,7 +385,7 @@ func (a *App) handleSend(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, 404, "nobody receives files with this code")
 		return
 	}
-	action, paged := r.PathValue("action"), hmacEqual(r.Header.Get("X-Burrow-Code"), c.PageKey())
+	action, paged := r.PathValue("action"), hmacEqual(r.Header.Get(kept.Header+"-Code"), c.PageKey())
 	if paged || action == "" || action == "hello" || action == "x" { // only misses count
 		a.limiter.refund(enumKey)
 	}
@@ -441,7 +442,7 @@ func (a *App) receiveHello(w http.ResponseWriter, r *http.Request, rx *rxLink, c
 		return
 	}
 	key := c.Key()
-	if len(req) != chHelloLen || !hmac32Equal(chMac(chKey(key, "burrow-v1 hello auth"), req[:len(req)-chMAC]), req[len(req)-chMAC:]) {
+	if len(req) != chHelloLen || !hmac32Equal(chMac(chKey(key, kept.Channel+"hello auth"), req[:len(req)-chMAC]), req[len(req)-chMAC:]) {
 		httpErr(w, 401, "wrong code")
 		return
 	}

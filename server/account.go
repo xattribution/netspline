@@ -1,10 +1,10 @@
 package main
 
-// Burrow Connect, this device's side: signing in, the account's device list, and
+// Netspline Connect, this device's side: signing in, the account's device list, and
 // staying in touch with the Connect server (docs/CONNECT.md).
 //
 // Nothing here runs, listens or connects until someone signs this device in to an
-// account (or gives it a join code). Without one, Burrow is what it always was.
+// account (or gives it a join code). Without one, Netspline is what it always was.
 //
 // The Connect server is treated as a messenger that may lie. What it says about
 // who belongs to the account counts only when the signatures check out.
@@ -34,12 +34,12 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/product"
+	"netspline/internal/account"
+	"netspline/internal/product"
 )
 
 // connectURL is the Connect server a build signs in to; set with -ldflags, or
-// BURROW_CONNECT_URL when running it. serverLocked has the whole order.
+// NETSPLINE_CONNECT_URL when running it. serverLocked has the whole order.
 var connectURL = ""
 
 const (
@@ -146,7 +146,7 @@ type approving struct {
 	opened time.Time
 }
 
-// acct is this Burrow's membership of an account.
+// acct is this server's membership of an account.
 // meReply is /v1/me: what the server says about the account and this device.
 type meReply struct {
 	Plan  plan `json:"plan"`
@@ -893,7 +893,7 @@ func (c *acct) checkedLocked() error {
 }
 
 // acctOwner is the local user the account's devices act as: the first admin, made
-// here if Burrow was never set up (its password is random; nobody needs it).
+// here if Netspline was never set up (its password is random; nobody needs it).
 func (a *App) acctOwner() (int64, error) {
 	var id int64
 	if a.st.db.QueryRow(`SELECT id FROM users WHERE admin=1 AND disabled=0 ORDER BY id LIMIT 1`).Scan(&id) == nil {

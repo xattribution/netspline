@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/channel"
-	"burrow/internal/direct"
-	"burrow/internal/receive"
-	"burrow/internal/send"
+	"netspline/internal/channel"
+	"netspline/internal/direct"
+	"netspline/internal/receive"
+	"netspline/internal/send"
 )
 
 func fill(t *testing.T, p string, b byte, n int) string {

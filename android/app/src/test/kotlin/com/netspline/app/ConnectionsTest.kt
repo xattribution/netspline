@@ -173,9 +173,9 @@ class ConnectionsTest {
         assertEquals(null, g.device.current)
     }
 
-    /** The same against a real Samba server, when ci/smb-server.sh is running (BURROW_TEST_SMB). */
+    /** The same against a real Samba server, when ci/smb-server.sh is running (NETSPLINE_TEST_SMB). */
     private fun smbPlace() {
-        val env = System.getenv("BURROW_TEST_SMB") ?: return
+        val env = System.getenv("NETSPLINE_TEST_SMB") ?: return
         val (host, port, share, user, pass, dir) = env.split(":", limit = 6).let { Six(it[0], it[1].toInt(), it[2], it[3], it[4], it[5]) }
         val sub = "app-${System.nanoTime()}"
         File(dir, "$sub/Scans").mkdirs()

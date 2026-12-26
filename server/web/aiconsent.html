@@ -30,7 +30,7 @@ import { access, readTools } from '/app/access.js';
 const page = document.getElementById('page'), id = new URLSearchParams(location.search).get('connect'), here = '/?connect=' + id;
 document.title = 'Connect an AI';
 const signIn = again => location.replace('/?' + (again ? 'again=1&' : '') + 'next=' + encodeURIComponent(here));
-addEventListener('burrow-locked', () => signIn());
+addEventListener('netspline-locked', () => signIn());
 const over = (title, x) => put(page, h('h1', {}, title), h('p', {}, x.message),
   x.data?.redirect && h('div', { class: 'actions foot' }, btn('Go back', () => location.assign(x.data.redirect))));
 
