@@ -95,7 +95,7 @@ jobs:
       - name: The server in a Tailscale network, which only the image has
         run: |
           go vet -tags tailscale,ts_omit_debug,ts_omit_peerapiserver ./server && go test -c -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -o tailnet.test ./server
-          sudo ./tailnet.test -test.run Tailnet -test.timeout 10m
+          (cd server && sudo ../tailnet.test -test.run Tailnet -test.timeout 10m)
           rm tailnet.test
       - run: go vet ./... && go test $(go list ./... | grep -vx netspline/server) && sh ci/test-shards.sh -test.timeout 10m
         env: { SHARDS: 4, NETSPLINE_TEST_TETHER_BIN: '${{ github.workspace }}/server/tether/target/release/netspline-tether' }

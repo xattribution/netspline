@@ -1,4 +1,4 @@
-/* The consumer edition's design tokens, shared by the app (web/app) and the site
+/* The design tokens, shared by the app (web/app) and the site
    (internal/broker/site keeps an identical copy; a test compares them).
    Every hue has one job: --accent is the main action and where you are; --folder is folders
    and nothing else; --ok, --warn and --bad are status only. Everything else is neutral. */

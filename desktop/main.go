@@ -1,4 +1,4 @@
-// The consumer edition's desktop app: a window, a tray icon and "start with the computer" around
+// The desktop app: a window, a tray icon and "start with the computer" around
 // the program itself, which runs next to it as a process of its own. If the window
 // crashes the drive goes on working, and if the program stops it is started again.
 package main

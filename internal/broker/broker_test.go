@@ -165,7 +165,7 @@ func TestSigninLinks(t *testing.T) {
 	}
 }
 
-// Both editions of the phone app get a code back at their own address, and it works.
+// The phone app gets a code back at its own address, and it works.
 func TestSigninEndsInTheApp(t *testing.T) {
 	s := brokertest.NewTest(t)
 	for _, app := range []string{"netspline://signin"} {

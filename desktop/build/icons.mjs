@@ -1,4 +1,4 @@
-// Draws every icon of the consumer edition, for all its apps and the site. Run with node where Playwright is installed:
+// Draws every icon, for all apps and the site. Run with node where Playwright is installed:
 //   node desktop/build/icons.mjs
 import { createRequire } from 'module';
 import fs from 'fs';

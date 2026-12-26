@@ -11,7 +11,7 @@ pids=
 i=0
 while [ $i -lt "$N" ]; do
   pat=$(awk -v n="$N" -v i="$i" 'NR % n == i' "$D/all" | paste -sd'|' -)
-  ("$D/t" -test.run "^($pat)\$" -test.timeout 5m "$@" > "$D/$i.log" 2>&1) &
+  (cd server && "$D/t" -test.run "^($pat)\$" -test.timeout 5m "$@" > "$D/$i.log" 2>&1) &
   pids="$pids $!"
   i=$((i + 1))
 done

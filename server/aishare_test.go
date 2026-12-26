@@ -644,7 +644,7 @@ func (e *aiEnv) disk() (n int) {
 
 func TestAIShare(t *testing.T) {
 	e := newAIEnv(t)
-	a, b, c := e.agent("Claude on kdesktop"), e.connect(e.b, aiShares, chatgptDoc, "https://chatgpt.com/connector_platform_oauth_redirect", "ChatGPT", nil), e.agent("Third")
+	a, b, c := e.agent("Claude on Studio PC"), e.connect(e.b, aiShares, chatgptDoc, "https://chatgpt.com/connector_platform_oauth_redirect", "ChatGPT", nil), e.agent("Third")
 	if !regexp.MustCompile(`^claude-[a-z2-9]{6}$`).MatchString(a.id) || !strings.HasPrefix(b.id, "chatgpt-") {
 		t.Error(a.id, b.id)
 	}

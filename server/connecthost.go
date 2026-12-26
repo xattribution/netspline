@@ -37,7 +37,7 @@ import (
 	"netspline/internal/setting"
 )
 
-// hosting is the Connect server of this server. The accounts themselves are in App.hosted.
+// hosting is the Connect server inside this one. The accounts themselves are in App.hosted.
 type hosting struct {
 	a         *App
 	url, host string   // https://netspline.example.com, and what a request for it has as its Host

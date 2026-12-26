@@ -1,6 +1,6 @@
 package main
 
-// `netspline app`: the consumer edition, a program on someone's own computer. The same server as on
+// `netspline app`: the program on someone's own computer. The same server as on
 // a NAS, with three differences: folders are shared one by one from anywhere on the
 // disk, the app is a window on a loopback address, and the network port only answers
 // paired and account devices and share links.

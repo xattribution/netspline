@@ -1,5 +1,5 @@
 name: connect
-# The consumer edition: tests on the three desktop systems with a real drive, and
+# The app: tests on the three desktop systems with a real drive, and
 # installers. Everything runs on GitHub's own runners. The job preview publishes images to try; channel.yml releases one.
 on:
   pull_request:

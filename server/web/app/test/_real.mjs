@@ -4,6 +4,8 @@
 //
 //   node server/web/app/test/_real.mjs [name part]
 //
+// NETSPLINE_PC_BIN=<program> is the computer's, to try an older version with this server, or
+// with NETSPLINE_BIN the other way around.
 // Needs Go, openssl and Playwright with Chromium. NETSPLINE_BIN=<program> skips building,
 // SHOTS=<folder> keeps a picture of every place.
 import assert from 'node:assert/strict';
@@ -43,7 +45,8 @@ fs.mkdirSync(at('drop')); fs.mkdirSync(at('state')); fs.mkdirSync(at('stun'));
 const [home, pub] = [await free(), await free()], CONNECT = `https://localhost:${pub}`, HOME = `https://127.0.0.1:${home}`;
 const logs = {}, running = {};
 function run(name, args, env) {
-  const p = running[name] = spawn(bin, args, { env: { PATH: process.env.PATH, HOME: at('home'), SSL_CERT_FILE: at('cert.pem'), ...env } });
+  const before = Object.fromEntries(Object.entries(env).map(([k, v]) => [k.replace('NETSPLINE_', 'BURROW_'), v])); // for an older program
+  const p = running[name] = spawn(name.startsWith('pc') && process.env.NETSPLINE_PC_BIN || bin, args, { env: { PATH: process.env.PATH, HOME: at('home'), SSL_CERT_FILE: at('cert.pem'), ...before, ...env } });
   logs[name] = '';
   p.stdout.on('data', d => { logs[name] += d; }); p.stderr.on('data', d => { logs[name] += d; });
   return p;
@@ -65,7 +68,7 @@ async function person(size = [1440, 900], more = {}) {
   p.btn = n => p.getByRole('button', { name: n, exact: true });
   p.act = async (row, what) => { const f = p.locator('.file', { hasText: row }).first(); await f.hover(); await f.getByRole('button', { name: /^Actions for/ }).click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); };
   p.add = async what => { await p.btn('New').first().click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); };
-  p.api = (u, o) => p.evaluate(async ([u, o]) => { const r = await fetch(u, { headers: { 'X-Netspline': '1', 'Content-Type': 'application/json' }, ...o }); return r.json(); }, [u, o]);
+  p.api = (u, o) => p.evaluate(async ([u, o]) => { const r = await fetch(u, { headers: { 'X-Netspline': '1', 'X-Burrow': '1', 'Content-Type': 'application/json' }, ...o }); return r.json(); }, [u, o]);
   p.at = async h => { await p.goto(p.url().split('#')[0].split('?')[0] + h); };
   return p;
 }
@@ -386,7 +389,7 @@ await test('an authenticator app for everyone: the next one to sign in sets it u
   smtp.close();
 });
 await test('a session from a while ago is asked: an OK for everyday things, a PIN for the rest', async () => {
-  const { DatabaseSync } = await import('node:sqlite'), old = () => { const db = new DatabaseSync(at('state/netspline.db')); db.exec('PRAGMA busy_timeout=5000; UPDATE sessions SET created=1'); db.close(); };
+  const { DatabaseSync } = await import('node:sqlite'), old = () => { const db = new DatabaseSync(at('state', fs.readdirSync(at('state')).find(n => n.endsWith('.db')))); db.exec('PRAGMA busy_timeout=5000; UPDATE sessions SET created=1'); db.close(); };
   const d = p.locator('dialog'), on = async k => (await p.api('/api/settings'))[k], sw = n => p.getByRole('switch', { name: n, exact: true });
   old(); await p.at('/#/settings/address'); await sw('AI keys').click(); await d.getByRole('heading', { name: 'Let AI keys in from outside?' }).waitFor(); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'ask-ok.png') });
   await d.getByRole('button', { name: 'Cancel' }).click(); await until(async () => !await sw('AI keys').isChecked(), 'it goes back'); assert.equal(await on('public_mcp'), false);

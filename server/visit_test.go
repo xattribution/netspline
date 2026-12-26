@@ -15,7 +15,7 @@ import (
 	"netspline/internal/receive"
 )
 
-// What visitors see on a server that runs the consumer edition: whole pages in every state,
+// What visitors see on a server with accounts: whole pages in every state,
 // with nothing left of Netspline's own look and nothing that explains itself on hover.
 func TestVisitorsSeeTheApp(t *testing.T) {
 	h := newHostEnv(t, "Photos")

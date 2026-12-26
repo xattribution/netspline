@@ -4,7 +4,7 @@ package main
 // staying in touch with the Connect server (docs/CONNECT.md).
 //
 // Nothing here runs, listens or connects until someone signs this device in to an
-// account (or gives it a join code). Without one, Netspline is what it always was.
+// account (or gives it a join code). Without one, files and links work all the same.
 //
 // The Connect server is treated as a messenger that may lie. What it says about
 // who belongs to the account counts only when the signatures check out.

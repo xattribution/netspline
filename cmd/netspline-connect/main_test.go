@@ -124,3 +124,31 @@ func TestLoginCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// An .env from before names its settings BURROW_CONNECT_…, and it goes on as it is. A line with
+// today's name counts more, also when one of the two names a file.
+func TestSettingsFromBefore(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "google")
+	_ = os.WriteFile(file, []byte("from-a-file"), 0o600)
+	from := func(kv ...string) func(string) string {
+		m := map[string]string{"BURROW_CONNECT_URL": "https://connect.example.com", "BURROW_CONNECT_GOOGLE_CLIENT_ID": "id", "BURROW_CONNECT_DATA": "/old"}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return func(k string) string { return m[k] }
+	}
+	const old, now = "BURROW_CONNECT_GOOGLE_CLIENT_SECRET", "NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET"
+	for want, env := range map[string]func(string) string{
+		"x":           from(old, "x"),
+		"y":           from(old+"_FILE", file, now, "y"),
+		"from-a-file": from(old, "x", now+"_FILE", file),
+	} {
+		s, err := load(env)
+		if err != nil || s.URL != "https://connect.example.com" || s.DBPath != "/old/connect.db" || s.Providers[0].ClientSecret != want {
+			t.Errorf("%s: %v %+v", want, err, s)
+		}
+	}
+	if _, err := load(from(old, "x", old+"_FILE", file)); err == nil || !strings.Contains(err.Error(), "set "+old+" or "+old+"_FILE, not both") {
+		t.Error("the message has to name the lines in the file:", err)
+	}
+}

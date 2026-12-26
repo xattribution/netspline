@@ -557,11 +557,11 @@ func TestDeviceKeysArePrivateAtRest(t *testing.T) {
 
 func TestDeviceLinkRoutes(t *testing.T) {
 	e := setup(t)
-	d := pairedDevice(t, e, "Jared's phone")
+	d := pairedDevice(t, e, "Mara's phone")
 	r := d.do("POST", "/api/device/link-token", nil, []byte(`{}`))
 	var out struct{ Token, Name, Pin string }
 	_ = json.Unmarshal(r.body, &out)
-	if r.status != 200 || !strings.HasPrefix(out.Token, "brw_") || out.Name != "Linked from Jared's phone" {
+	if r.status != 200 || !strings.HasPrefix(out.Token, "brw_") || out.Name != "Linked from Mara's phone" {
 		t.Fatalf("link token: %d %s", r.status, r.body)
 	}
 	// it works on the REST API as its user, and offers no MCP tools
