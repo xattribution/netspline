@@ -3,7 +3,7 @@ package product
 // The published apps that a server offers for download. NETSPLINE_CONNECT_DOWNLOADS_FILE
 // replaces them. A new release changes this file and nothing else.
 const (
-	Version  = "0.1.4"
+	Version  = "0.1.5"
 	releases = "https://github.com/xattribution/netspline/releases/download/" + ID + "-v" + Version + "/"
 )
 
@@ -11,8 +11,8 @@ type App struct{ Platform, URL, Size, SHA256 string }
 
 // Apps has one entry per platform; without a URL there is nothing to download yet.
 var Apps = []App{
-	{"windows", releases + Name + "-Setup.exe", "21 MB", "adae4abede05cfddbac0d9a6c6a510457f35e7e39ffa80602a0f13d9765d4c84"},
-	{"mac", releases + Name + ".dmg", "50 MB, macOS 26 or later", "c4b280ff41217fb6a3e6f5cb386c4f8bb3ea81d4431e2adc2faf16d5bfe4008f"},
+	{"windows", releases + Name + "-Setup.exe", "11 MB", "b2754358c1a9c8692996a01d4075fcd930ba56fd2ebfd74bd90dd8b11450f697"},
+	{"mac", releases + Name + ".dmg", "29 MB, macOS 26 or later", "eb2385e13a5133f5aab6a38e64c7d6db3f151bf0fa6c4f64c2547e30db430d4f"},
 	{"linux", "", "", ""},
-	{"android", releases + Name + ".apk", "15 MB", "6aada7ded924e53b3d96dad64403607561ccb3a06ec5ca992bc23f6e3ca66603"},
+	{"android", releases + Name + ".apk", "15 MB", "563745d6708cb56ad3afcc61ae67289c5ee102433c8b58a4c092e7f4ee01ce95"},
 }
