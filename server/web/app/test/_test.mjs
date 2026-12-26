@@ -1376,6 +1376,11 @@ await test('the Windows app: its buttons are in the page and work with a dialog 
   await p.goBack();
   await until(async () => await y() === 600, 'back is where it was');
 });
+for (const size of [[1264, 860], [600, 700]]) await test(`the Windows app: signing in fills the window, ${size[0]}`, { scene: 'welcome', init: winApp, size }, async ({ p, btn }) => {
+  await btn('Continue with Google').waitFor();
+  const [a, m] = await p.evaluate(() => [document.querySelector('#app'), document.querySelector('main')].map(e => [e.clientWidth, e.scrollHeight - e.clientHeight, e.getBoundingClientRect().right]));
+  assert.deepEqual([a[0], a[1], m[2]], [size[0], 0, size[0]]);
+});
 await test('the Windows app: a little too low for the first page, it asks for that much once', { init: winApp, size: [1264, 560] }, async ({ p, go, text }) => {
   const asks = () => p.evaluate(() => window.told.filter(x => x.startsWith('window:taller')));
   await until(async () => (await asks()).length, 'it asks');

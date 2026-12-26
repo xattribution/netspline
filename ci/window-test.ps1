@@ -77,8 +77,8 @@ if (-not [W]::IsZoomed($h)) { throw 'the button in the page did not make the win
 if ($f.p.Y -ne 0 -or $f.p.X -ne 0) { throw 'a full window has its page partly outside the screen' }
 Click ($f.p.X + $f.c.Right - 69) 20
 if ([W]::IsZoomed($h)) { throw 'the button did not make it small again' }
-# dragged by its top row, right of the search field
-$y = $a.p.Y + 60; $x = $a.p.X + $a.c.Right - 20
+# dragged by the empty part of its top row, left of the buttons
+$y = $a.p.Y + 20; $x = $a.p.X + $a.c.Right - 200
 [void][W]::SetCursorPos($x, $y); [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
 foreach ($i in 1..10) { Start-Sleep -Milliseconds 40; [void][W]::SetCursorPos($x - 3 * $i, $y + 2 * $i) }
 [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1

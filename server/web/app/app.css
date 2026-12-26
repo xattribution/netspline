@@ -572,7 +572,7 @@ main.gate { border-radius: 0; } .gate { min-height: 100dvh; display: grid; place
 /* ---- the window of the Windows app (frame.js): the page goes up to its top edge ---- */
 .own-frame { --caption: 138px; }
 .own-frame, .own-frame body { height: 100%; overflow: hidden; }
-.own-frame #app { height: 100dvh; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.own-frame #app { height: 100dvh; min-height: 0; overflow-y: auto; } .own-frame #app:has(> .body) { scrollbar-gutter: stable; }
 .own-frame #app::-webkit-scrollbar { width: 12px; }
 .own-frame #app::-webkit-scrollbar-track { margin: 68px 0 12px; }
 .own-frame #app::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--field-line) content-box; }
@@ -592,7 +592,7 @@ main.gate { border-radius: 0; } .gate { min-height: 100dvh; display: grid; place
 @media (min-width: 700.1px) { .own-frame .body { padding-right: 0; } .own-frame .bar { margin-right: 0; } } /* the scroll bar's place is the gap */
 @media (max-width: 859.9px) { .own-frame .side-page .body { padding-top: 44px; } }
 @media (max-width: 700px) {
-  .own-frame #app { padding-top: 40px; scrollbar-gutter: auto; } .own-frame #app::-webkit-scrollbar-track { margin: 40px 0 var(--bottom); }
+  .own-frame #app { padding-top: 40px; } .own-frame #app:has(> .body) { scrollbar-gutter: auto; } .own-frame .gate { min-height: calc(100dvh - 40px); } .own-frame #app::-webkit-scrollbar-track { margin: 40px 0 var(--bottom); }
   .own-frame .wingrip { z-index: 9; background: var(--surface); } .own-frame .bar { padding-right: 16px; app-region: no-drag; } .own-frame .side-page .body { padding-top: 0; }
   .own-frame .dialog { max-height: calc(100dvh - 52px); }
 }
