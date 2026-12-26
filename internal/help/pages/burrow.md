@@ -1,9 +1,9 @@
 ---
 title: Set up the self-hosted server
-about: {server} is one container on your NAS or server with search, a file manager, share links, phones and AI access. Start it, make the first login, open it to the internet, update it and back it up.
+about: {server} is one container on your NAS or server with search, a file manager, share links and AI access. Start it, make the first login, open it to the internet, update it and back it up.
 for: server
 words: truenas app, custom app, install via yaml, docker run, setup key, first launch, burrow setup, nginx proxy manager, reverse proxy, public port, port 47823, port 47824, certificate warning, self signed, update burrow, back up burrow, restore, downgrade, go back to an older version, verify-public, uninstall
-related: burrow-connect, burrow-web, burrow-settings, burrow-users
+related: burrow-connect, server-app, burrow-settings, burrow-users
 ---
 
 {server} runs next to your files and never copies them. It's for people who have a NAS or a home server with Docker. It works alone. With [one more line](burrow-connect) it's also the server that {app} on your computers and phones signs in to.
@@ -28,12 +28,13 @@ curl -fsSL https://raw.githubusercontent.com/xattribution/netspline/main/install
 ## The first launch
 
 1. Type the **Setup key**. It's in the container's log: `docker logs burrow`, or **Logs** on the app's page in TrueNAS.
-2. Choose an **Admin username** and a **Password** with at least 10 characters.
-3. Type the **Public address** if you have one already, such as `https://share.example.com`. Links and QR codes use it. You can add it later.
-4. Under **Folders to index and share**, take out what nobody should find. What you leave out can't be searched, opened or shared.
-5. Choose **Finish setup**.
+2. Choose a **Username** and a **Password** with at least 10 characters. This is the first admin.
+3. Under **Folders to show**, take out what nobody should find. What you leave out can't be searched, opened or shared.
+4. Choose **Finish**.
 
-   ![The page Set up with the admin username, the password, the public address, the folders and Finish setup](web-setup)
+   ![The setup page with the username, the password, the folders and Finish](web-setup)
+
+If you have a public address already, such as `https://share.example.com`, type it under **Settings**, **Addresses**. Links and QR codes use it.
 
 The first scan takes seconds for thousands of files and about half a minute for a few hundred thousand.
 
@@ -43,8 +44,8 @@ The first scan takes seconds for thousands of files and about half a minute for 
 
 | Port | What it serves | Open it? |
 |---|---|---|
-| 47823 | Everything: the web UI, search, settings, AI access | No. Keep it at home |
-| 47824 | Share links and the phone app. The web UI only if you turn it on, or under the [address for {app}](burrow-connect) | Yes, through your reverse proxy |
+| 47823 | Everything: the app in the browser, search, settings, AI access | No. Keep it at home |
+| 47824 | Links for other people. The app only if you turn it on, or under the [address for your devices](burrow-connect) | Yes, through your reverse proxy |
 
 No proxy, or no way to open a port? [Use a Cloudflare tunnel](cloudflare-tunnel).
 
@@ -66,15 +67,13 @@ In Nginx Proxy Manager:
    proxy_ssl_protocols TLSv1.3;
    ```
 
-5. Set `BURROW_TRUSTED_PROXIES` to the proxy's address and start the container again. Without it, all visitors look like one, and the limits on wrong passwords count them together. **Settings** shows the address and the line under **Name your proxy** as soon as someone comes through a proxy that isn't named.
+5. Set `BURROW_TRUSTED_PROXIES` to the proxy's address and start the container again. Without it, all visitors look like one, and the limits on wrong passwords count them together. **Settings** shows the address and the line to copy as soon as someone comes through a proxy that isn't named.
 
 To check it from outside, run `docker run --rm ghcr.io/xattribution/netspline verify-public https://share.example.com`. It says what can be reached and what shouldn't be.
 
-Phones don't need any of this: see [Reach from anywhere](burrow-settings#reach-from-anywhere).
-
 ## Update it
 
-Everything {server} knows is in the state folder, so only the container is replaced. Links, phones, tokens and sign-ins go on working.
+Everything {server} knows is in the state folder, so only the container is replaced. Links, devices, keys and sign-ins go on working.
 
 | How you installed it | What to do |
 |---|---|
@@ -82,7 +81,7 @@ Everything {server} knows is in the state folder, so only the container is repla
 | Docker Compose | `docker compose pull && docker compose up -d` |
 | The install script | the same command as above with `update` in place of `install` and the path |
 
-The version that runs is at the bottom of **Settings**.
+The version that runs is under **Settings**, **About**.
 
 **To go back**, put a version in place of `latest` in the image line, such as `:1.0.0`, and start again. An older version ignores what a newer one added.
 
@@ -111,9 +110,9 @@ Look at `docker logs burrow` first.
 | setup key required: it is printed in the container log | Type the key from the log. A new one is made at each start until the setup is done |
 | setup key required | The same |
 | already set up | Someone has finished the setup. Sign in, or [set a new password](burrow-users#when-a-password-is-lost-or-stolen) |
-| No folders found. | The `/data` line in the settings doesn't lead to your files, or the user in `user:` can't read them |
+| No folders are mounted at /data yet. | The `/data` line in the settings doesn't lead to your files, or the user in `user:` can't read them |
 | couldn't open the database …: … | The state folder has to belong to the user in `user:`, on a disk with room |
 | self-signed certificate: … | It couldn't write its certificate. The same reason |
 | tls certificate: … | Your own certificate or its key can't be read, or they don't belong together |
 | set both BURROW_TLS_CERT and BURROW_TLS_KEY, or neither | As it says |
-| not available from this network | **Admin access** in Settings only lets some networks in. See [locked out](burrow-settings#who-may-open-the-web-ui) |
+| not available from this network | **Allowed networks** in Settings only lets some networks in. See [locked out](burrow-settings#who-may-open-the-app) |

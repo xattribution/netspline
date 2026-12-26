@@ -116,10 +116,10 @@ Look at every picture on the page, wide and narrow, light and dark, before you c
 The Android tests can leave a screen together with a list of what is on it (`places` in `WikiPlaces.kt`; `wiki("name")` in a test takes it in light and dark):
 
 ```bash
-cd android && ./gradlew :app:testNetsplineDebugUnitTest --tests '*AccountUiTest*' -Proborazzi.test.record=true --max-workers=2
+cd android && ./gradlew :app:testDebugUnitTest --tests '*AccountUiTest*' -Proborazzi.test.record=true --max-workers=2
 ```
 
-That fills `android/app/build/outputs/roborazzi/netspline`. In the description, `"from": "android"`, `"screen": "account-ask-cover"`, and targets are `text=…`, `desc=…` or `button=…`. `text=` also takes the beginning. `area` crops, as `[x, y, width, height]` in dp. It may reach past the screen, which leaves room for marks beside it.
+That fills `android/app/build/outputs/roborazzi`. In the description, `"from": "android"`, `"screen"` is the name, and targets are `text=…`, `desc=…` or `button=…`. `text=` also takes the beginning. `area` crops, as `[x, y, width, height]` in dp. It may reach past the screen, which leaves room for marks beside it. No page has such a picture now.
 
 ## What has to be explained
 

@@ -272,3 +272,19 @@ func TestSearch(t *testing.T) {
 		t.Errorf("%v\n%s", err, out)
 	}
 }
+
+// An address from before leads to where the page's content is now.
+func TestMovedPages(t *testing.T) {
+	w, h := built(t), Handler(Options{})
+	for from, to := range moved {
+		slug, id, _ := strings.Cut(to, "#")
+		if p := w.pages[slug]; w.pages[from] != nil || p == nil || id != "" && !p.ids[id] {
+			t.Errorf("%s to %s", from, to)
+		}
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, httptest.NewRequest("GET", Path+"/"+from, nil))
+		if r.Code != 301 || r.Header().Get("Location") != Path+"/"+to {
+			t.Errorf("%s: %d %s", from, r.Code, r.Header().Get("Location"))
+		}
+	}
+}

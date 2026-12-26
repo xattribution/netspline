@@ -1,45 +1,36 @@
 ---
 title: Show the folders of another machine
-about: Show a Windows share, a Synology, TrueNAS or Unraid folder, or another {server} as one more library in yours.
+about: Show a Windows share or a Synology, TrueNAS or Unraid folder next to the folders of your server.
 for: server
-words: connected nas, smb, samba, cifs, windows share, network share, unraid, second machine, mount share, another burrow, api token, fingerprint, remote library, link to my nas
-related: burrow-web, burrow-users, burrow-settings, add-nas
+words: connected nas, smb, samba, cifs, windows share, network share, unraid, second machine, mount share, another server, find shares, remote library
+related: server-app, burrow-users, burrow-settings, add-nas
 ---
 
-Your {server} can reach other machines at home and show their folders as libraries of its own. Only admins can add one. If you want a NAS to be a **device** on an account, with {app}'s container on it, [do this instead](add-nas).
+Your {server} can reach other machines at home and show their folders next to its own. Only admins can add one. If you want a NAS to be a **device** on your account, with {app}'s container on it, [do this instead](add-nas).
 
 ## Connect a share
 
-1. Choose **Settings** and go to **Connected NAS**.
-2. Type a **Name**. It's the library's name for everyone, and can't be changed later. Leave **Kind** at **SMB share**.
-3. Type the **Address**, and the **User name** and **Password** you use on that machine. Leave **Port** empty.
-4. Type the name of the **Share**, or choose **Find shares** and pick one.
-5. Choose **Connect**.
+1. Choose **Settings**, **Folders**. Under **From another NAS**, choose **Add a folder**.
+2. Type a **Name**. Everyone sees it, and it can't be changed later.
+3. Type the **Address**, and the **Username** and **Password** you use on that machine.
+4. Type the name of the **Shared folder**, or choose **Find shared folders** and pick one.
+5. Choose **Add**.
 
-   ![Connected NAS with a name, an address, a user name, a password, the share Media, and Connect](web-remote)
+   ![Add a folder from another NAS, with its name, address, username, password and shared folder](web-remote)
 
-It shows up under **Library**. Admins see it at once. Give others [access](burrow-users#folder-access) as with any folder.
+It shows up under **Files**, next to the server's own folders. Admins see it at once. Give others [access](burrow-users#folder-access) as with any folder.
 
-**Start in folder** shows only a part of the share, such as `Projects/2026`.
+Under **More**, **Start in this folder of it** shows only a part of the share, such as `Projects/2026`. The port and the **Domain** are there too.
 
-## Connect another {server}
+## Another {server}
 
-1. On the other one, choose **Settings**, **MCP and API tokens**, **New token**. Choose the folders, tick **Scripts can also use this token on the REST API**, and copy the token.
-2. On yours, choose **Another Burrow** as the **Kind**. Type its **Address** and paste the **API token**.
-3. If it uses its own certificate, also paste the **Certificate fingerprint**. It's in the other one's log at each start.
-4. Choose **Connect**.
+A server that was connected with a key before goes on working, and is in the same list. New ones sign in as [a device](add-nas).
 
-An admin who has another {server} on the phone can also hand it over from there with [Link to my NAS](phone-pair).
-
-## Use it
-
-Open, watch, upload, rename and delete as anywhere else. You can drag files between it and your own libraries: they're copied first, and the original goes to **Recently deleted** afterwards.
-
-**Remove** under **Connected NAS** ends the connection. No files are touched.
+**Remove** next to a name ends the connection. No files are touched.
 
 ## What happens behind it
 
-{server} speaks to the share itself. Your browser and your phones only talk to {server}. Passwords and tokens are kept encrypted, with a key in the state folder, and are never shown again.
+{server} speaks to the share itself. Your browser and your devices only talk to {server}. Passwords and keys are kept encrypted, with a key in the state folder, and are never shown again.
 
 ## Limits
 
@@ -52,7 +43,7 @@ Open, watch, upload, rename and delete as anywhere else. You can drag files betw
 |---|---|
 | couldn't connect to …: … | Check the address, that the machine is on, and that SMB is turned on there |
 | the NAS turned down that user name and password | Try them on a computer. Some need the **Domain** |
-| couldn't open the share …: … | Check the name with **Find shares**, and that this user may open it |
+| couldn't open the share …: … | Check the name with **Find shared folders**, and that this user may open it |
 | signed in, but couldn't list the shares: … | Type the name of the share yourself |
 | enter the NAS's address, like 192.168.1.20 | Only the address, without `smb://` or slashes |
 | enter the NAS's address | The same |
@@ -62,10 +53,10 @@ Open, watch, upload, rename and delete as anywhere else. You can drag files betw
 | another connection already has that name | Choose another |
 | a folder on this NAS already has that name | The same |
 | a connection can't be renamed; remove it and add it again | As it says |
-| connected, but couldn't list it: … | The user may not read that folder, or **Start in folder** has a typo |
+| connected, but couldn't list it: … | The user may not read that folder, or **Start in this folder of it** has a typo |
 | could not add it: … | The reason stands behind it |
 | could not read the stored connection | The file `remotes.key` in the state folder is gone or another one. Remove the connection and add it again |
-| paste an API token made on that Burrow | The field is empty |
+| paste an API token made on that Burrow | Said to scripts that connect another server without a key |
 | that Burrow didn't accept the token; make a new one there | It was deleted, or doesn't allow the REST API |
 | that Burrow's certificate doesn't match the fingerprint | It has a new certificate, or something else answers there. Compare the fingerprint in its log |
 | the certificate fingerprint should be 64 hex digits | Copy all of it |

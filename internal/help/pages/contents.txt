@@ -46,11 +46,7 @@ ai-hub
 
 # On your phone
 phone-app
-phone-files
 phone-share
-phone-sync
-phone-settings
-phone-pair
 
 # Account and settings
 settings
@@ -68,9 +64,7 @@ burrow
 cloudflare-tunnel
 burrow-connect
 tailscale
-burrow-web
 burrow-devices
-burrow-links
 burrow-users
 burrow-nas
 burrow-settings

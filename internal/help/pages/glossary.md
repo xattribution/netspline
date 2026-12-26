@@ -24,12 +24,11 @@ related: how-it-works, app-map
 | **Link** | An address that opens a file or folder in any browser. See [make a link](make-link) |
 | **MCP** | The common way for AI apps to use other programs |
 | **NAS** | A small server for files at home, always on |
-| **Pairing** | Connecting a phone to one {server} server without an account. See [pairing](phone-pair) |
 | **Plan** | What you pay for the public server, if you use that one. See [your plan](plan) |
 | **QR code** | A square pattern that a phone's camera reads as an address or a code |
 | **Recently deleted** | Where deleted files wait for 30 days. See [get a file back](recently-deleted) |
 | **Recovery code** | A code that starts with BR- and gets you back in without any of your devices. See [recovery code](recovery-code) |
 | **Relay**, **Through {connect}** | The server passes sealed data along, because two devices have no direct way |
 | **Shared folder** | A folder that your own devices may open. For other people you make a link |
-| **Sync** | Keeping a folder on the phone and one on another device the same. See [sync](phone-sync) |
+| **Sync** | Keeping a folder on the phone and one on another device the same. See [backing up the phone](phone-app#back-up-this-phone) |
 | **Zip** | Many files in one. Your computer or phone can unpack it |

@@ -2,11 +2,11 @@
 title: {app} on your own server, in the browser
 about: Your NAS shows the same app as your computers. Find the files of every device, let people in, take files from others, and set what only an owner sets.
 for: server
-words: web app, browser, nas in the browser, server settings, people, add user, invitation, second step, two-factor, authenticator, connected nas, smb, index, scan, direct connection, stun, notifications, favorites, shared folder, receive files, upload link, paired phone, burrow phone app, settings search
-related: burrow-connect, server-signin, burrow-devices, make-link, transfers, ai-share
+words: web app, web ui, web interface, file manager, browser, activity, storage chart, file drop, collection, nas in the browser, server settings, people, add user, invitation, second step, two-factor, authenticator, connected nas, smb, index, scan, direct connection, stun, notifications, favorites, shared folder, receive files, upload link, paired phone, burrow phone app, settings search
+related: burrow-connect, server-signin, burrow-devices, burrow-users, burrow-settings, make-link
 ---
 
-This is for a {server} that is [the server for your devices](burrow-connect). Open its address and sign in: you see {app}, with the folders of the NAS and of every computer that's on. A {server} without that line shows [its own page](burrow-web).
+Open the address of your NAS or server and sign in: you see {app}, with the folders of the NAS. If it's also [the server for your devices](burrow-connect), the folders of every computer that's on are there too.
 
 ![The first page with the folders of the NAS and of two computers, the search on top and the button New](app-home)
 
@@ -24,6 +24,8 @@ Most of it works as on a computer, and has its own pages: [open files](open-file
 | **Activity** | What was added, changed and deleted, and who opened a link |
 | **Settings** | Everything below. The search on top looks through the settings while you're there. **Help** is at the end |
 
+A server that isn't the one for your devices has the same places, for its own files. Everything about other devices, invitations, Google, Apple, email and Tailscale isn't there then. **Add device** says what is missing.
+
 On a phone the first four are at the bottom and the rest is under **More**.
 
 **Add to favorites** is in the menu of a folder or file, and so is **Take off favorites**. **Copy path** is there as well, and answers **Path copied**. **Copy to** brings something to another device, and keeps the original.
@@ -38,7 +40,7 @@ On a phone the first four are at the bottom and the rest is under **More**.
 3. Choose whether files are sorted into folders, by sender or by day. With a password they can be sorted by day only: **a link with a password doesn't ask who is sending; sort by day instead**.
 4. Choose **Make link** and send the link or the QR code.
 
-The people you send it to need no account. They drop files or whole folders on the page, or use [the sending program](transfers) for very large ones.
+The people you send it to need no account. Such a link is a file drop: they see nothing of yours, and not what others sent. They drop files or whole folders on the page, or use [the sending program](transfers) for very large ones.
 
 **You can change the folder later** and the link stays the same: open the link and choose another folder. The page says **New files go to …**. What is halfway goes on there. You can bring along what has arrived, too. A link stays on the device it was made on. For another device, choose **Make another like this**. If that device says **… has an older version that can't change the folder. Update it first.**, bring it up to date.
 
@@ -89,13 +91,15 @@ If a folder is mounted read-only in the container, nobody can edit it, whatever 
 
 All of this is under **Settings**, for admins.
 
+If {app} says **Other devices can't sign in to this server.**, the line in the container's settings that turns that on is wrong, or that part didn't start. The reason stands next to it. Files and links go on working, and [the messages](burrow-connect#if-something-goes-wrong) say what to do.
+
 ### Folders
 
 **On this server** has a switch for each folder in the container's data folder. A folder that's off can't be opened, searched or shared by anyone. **Folders** also takes names to leave out everywhere, one on each line, such as `*.tmp`.
 
 ### Folders from another NAS
 
-A NAS or computer without {app} can show its shared folders here too. Under **From another NAS**, choose **Add a folder**. In **Add a folder from another NAS**, type its address and a username there. **Find shared folders** lists what it shares. Under **More** are the port and the folder to start in. One with {app} on it needs none of this: sign in there, and it is one of your devices.
+A NAS or computer without {app} can show its shared folders here too. Under **From another NAS**, choose **Add a folder**. In **Add a folder from another NAS**, type its address and a username there. **Find shared folders** lists what it shares. Under **More** are the port and the folder to start in. [Folders of another machine](burrow-nas) has the details. One with {app} on it needs none of this: sign in there, and it is one of your devices.
 
 ### Storage and index
 
@@ -137,9 +141,9 @@ If a line on top of Settings says that a proxy isn't named, everyone who comes t
 
 A key made under **AIs** works for scripts as well if you choose it there and turn on **Scripts can use it too**. The [API page](api) has the calls.
 
-## Phones with the older app
+## Paired phones
 
-A phone with the {server} app that was paired before goes on working. It shows under **Devices**, **Paired phones**, and **Remove** takes it off. New phones get {app} and sign in.
+A phone that was paired with a code, without an account, is under **Devices**, **Paired phones**. **Remove** takes it off. New phones get {app} and sign in.
 
 ## If something goes wrong
 
@@ -175,3 +179,25 @@ A phone with the {server} app that was paired before goes on working. It shows u
 | … isn't on your account any more | It was removed. [Add it again](burrow-devices) |
 | the other device no longer has the part that was sent | Start the copy again |
 | That copy isn't there any more. | It ended, or the NAS was restarted. Look in the target folder |
+| sign in required | You were signed out. Sign in again |
+| that file or folder isn't there any more, or you can't open it | Someone moved or deleted it, or your access changed. Go back to the folder |
+| the connection to the other Burrow broke | The other server went away. Try again when it's back |
+| give the shared folder a name | Type one |
+| custom link name: 6-64 letters, digits, - or _ | Said to scripts and AIs that choose the end of a link's address |
+| that link name is taken | The same. Choose another one |
+| links to a connected NAS aren't available yet; move or copy the files here first | As it says |
+| only admins can let recipients upload | Ask an admin to turn it on |
+| this link has expired or was turned off | Turn it on again, or make a new one |
+| this link's owner is no longer active | The person who made it was turned off. Make the link yourself |
+| share not found | Someone deleted it. Reload the page |
+| shared folder not found | The same |
+| no share with that id | The same, said to an AI |
+| no shared folder with that id | The same |
+| upload folder unavailable | The folder for uploads is missing, or {server} may not write there. Check `/drop` in the container's settings |
+| could not pick a drop folder name | The same |
+| could not pick an upload folder name | The same |
+| could not delete the uploaded files | They may belong to another user. Delete them on the NAS |
+| that file is over the … limit | An admin can raise [the limit](#new-links) |
+| too many unfinished uploads on this link; try again later | 200 at once is the most. They go away a week after they stopped |
+| could not start the upload | The disk is full, or {server} may not write to that folder |
+| the unfinished file is gone; start again | Choose the file again |

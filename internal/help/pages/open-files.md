@@ -6,7 +6,7 @@ words: browse, view photos, preview, play video, play music, pdf, download folde
 related: search, upload, change-files, drive
 ---
 
-On a phone it works a bit differently. See [files on the phone](phone-files).
+On a phone it works a bit differently. See [{app} on your phone](phone-app#files).
 
 ## Find a file
 

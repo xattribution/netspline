@@ -343,6 +343,7 @@ recently-deleted | Nothing here
 server-app | Nothing is on its way
 server-app | Notifications are blocked for this page in the browser's own settings.
 server-signin | Open … to change this.
+server-app#the-server-itself | Other devices can't sign in to this server.
 server-signin#confirming-changes | PIN saved
 server-app | Password changed
 server-app | Password set
@@ -427,15 +428,10 @@ ai-tools | search_files
 ai-tools | write_text_file
 
 == phone: words on the Android app's screens
-never: a filled-in value or an everyday word | 192.168.1.20
-never: a filled-in value or an everyday word | 445
 phone-share | A link needs one of your computers or your NAS to be on and sharing a folder.
 phone-app | A …
 phone-app | About
 phone-app | Activity
-never: a filled-in value or an everyday word | Add
-phone-pair | Add a connection
-phone-sync | Add a folder
 phone-app | Add connection
 phone-app | Add device
 phone-app | Add folder
@@ -443,56 +439,40 @@ phone-app | Add it to … too
 phone-share | Add to folder
 never: a filled-in value or an everyday word | Address
 phone-app | Address to use
-never: a filled-in value or an everyday word | Addresses
 phone-app | All settings of …
-phone-files | Allow
+phone-app | Allow
 phone-app#allow-access | Allow access on this phone
 phone-app | Allow …
-phone-sync | Almost done
-phone-pair | Already paired
-phone-pair | Anywhere: tethersys …
 phone-app | Appearance
 phone-app | Approve
 phone-app | Approved
 phone-app | Asking for more time
-phone-pair | At home: …
-phone-pair | Automatic uses the home address on Wi-Fi and the public one elsewhere. Trying the home address on someone else's Wi-Fi is safe: nothing reusable is sent, and only your Burrow can answer.
-never: a filled-in value or an everyday word | Away: …
+never: read out by a screen reader for the arrow at the top | Back to …
 phone-app | Backup
 never: a filled-in value or an everyday word | Cancel
-phone-pair | Cancel scanning
 phone-app | Change
-phone-settings | Check for updates
 phone-app | Choose
 phone-app | Choose a folder
-phone-settings | Clear finished
 phone-app | Close
 never: a filled-in value or an everyday word | Code
 phone-app | Connect
-phone-app | Connect to this server?
-phone-pair | Connections
+never: only a pairing code leads there, and no page of a server shows one any more | Connect to this server?
+phone-app | Connections
 never: a filled-in value or an everyday word | Continue
 phone-app | Continue with Apple
 phone-app | Continue with Google
 never: a filled-in value or an everyday word | Copy
 phone-app | Copy code
 phone-app | Copy to
-phone-files | Copy to…
-phone-settings | Couldn't be saved there: ….
 never: a filled-in value or an everyday word | Create
-phone-share | Create link
 never: a filled-in value or an everyday word | Delete
 phone-app | Delete for good
-phone-share | Delete link
 phone-app | Delete the link …?
-phone-share | Delete this link?
 phone-app | Delete … for good?
-phone-files | Delete …?
-phone-pair | Deletes this phone's key and stops all syncing. Files stay where they are.
+phone-app | Delete …?
 phone-app | Details
 devices | Devices
 phone-app | Direction
-never: a filled-in value or an everyday word | Discard
 drive | Discard …?
 phone-app | Disconnect
 phone-app | Disconnect from …?
@@ -501,182 +481,126 @@ never: a filled-in value or an everyday word | Domain
 phone-app | Don't allow
 never: a filled-in value or an everyday word | Done
 phone-app | Download
-phone-share | Download limit (optional)
-phone-pair | End-to-end encrypted: keys from ML-KEM-768 and X25519 (post-quantum hybrid) plus a secret from pairing, AES-256-GCM for every request. A reverse proxy sees only scrambled data.
 phone-app | Ends after
 phone-app#back-up-this-phone | Every day at
-phone-settings | Every feature, with pictures. Opens in the browser, from …
-phone-pair | Everything between this phone and Burrow is end-to-end encrypted with post-quantum keys. A reverse proxy in between only sees scrambled data.
 phone-app | Favorites
 phone-app | Files
-phone-settings | Files on this phone
+phone-app | Files on this phone
 phone-app | Folders
 never: a filled-in value or an everyday word | From …
-phone-settings | Help
-phone-sync | How should … sync?
+phone-app | Help
 start-android | I don't have any of my devices
 start-android | I don't have the code
 phone-app | I saved it
 phone-app | If it shows other digits, says anything else, or shows nothing, tap No.
 phone-app | It isn't shown again.
 phone-app | It will be able to open, change and delete files in every shared folder on all your devices
-phone-pair | It will no longer reach Burrow, and folder syncing stops. Nothing is deleted. You can pair it again later.
 phone-app | Join code or recovery code
 join-code | Join with this code?
 make-link | Keep a copy on …
 phone-app | Keep it on this phone
 phone-app | Last changes
-never: a filled-in value or an everyday word | Later
 phone-app | Latest
 phone-app | Let this … join?
-phone-share | Link ready
-phone-pair | Link to my NAS
-phone-share | Link works
 phone-share | Links
 phone-app | Make another like this
 phone-app | Make link
 phone-app | Make recovery code
 phone-share | Making the link…
-never: a filled-in value or an everyday word | Media
 phone-app | More time?
 phone-app | Move to
-phone-files | Move to…
 never: a filled-in value or an everyday word | Name
-phone-pair | Name for this phone
 phone-app | Name of this phone
-phone-settings | Name this phone
 phone-app | Netspline can't open this phone's files yet
 phone-app | Netspline goes on here once you have.
 phone-app | New
-phone-files | New folder
-never: a filled-in value or an everyday word | Next
+phone-app | New folder
 never: a filled-in value or an everyday word | No
 phone-app | No links yet
 phone-share | None of your devices is on
 phone-app#allow-access | Not now
-phone-files | Not on the other device yet
-phone-share | Not working
 phone-app | Nothing found
 phone-app | Nothing happened in this time
 phone-app | Nothing is backed up yet
-phone-sync | Nothing is deleted on the phone or on …; the two just stop being kept in step.
 phone-app | Nothing is on its way
 phone-app | Nothing was deleted in the last 30 days
-phone-pair | Nothing you deleted in the last 30 days.
 phone-app | Notifications
 phone-app | Now tap Yes on the new device if it shows the same digits. If it shows others, tap No there.
-never: a filled-in value or an everyday word | OK
 phone-app | Off
 phone-app | On
-phone-pair | On a computer, open Burrow, go to Settings, find Phones and choose Pair a phone. Then scan the code it shows.
-phone-share | On the phone: …
 phone-app | On this phone
 phone-app | On your account
-never: a filled-in value or an everyday word | On …: …
 phone-app | Only go on if this device is yours and in front of you.
 phone-app | Only on Wi-Fi
 phone-app | Only while charging
 never: a filled-in value or an everyday word | Open
 phone-app | Open Android's settings
 phone-app | Open beside
-phone-share | Open the Burrow app and scan the code from Burrow's Settings.
 phone-app | Open the browser again
-phone-files | Open with
+phone-app | Open with
 never: a filled-in value or an everyday word | Open …
 phone-share | Open … and sign in, then share again.
 phone-app | Or with a code
-phone-pair | Pair
-phone-share | Pair Burrow first
-phone-pair | Pair with Burrow
-phone-pair | Pairing link
-phone-pair | Password
-phone-share | Password (optional)
+phone-app | Password
 never: a filled-in value or an everyday word | Paste
-phone-pair | Paste a pairing link
-phone-pair | Paste link
-phone-pair | Paste the link shown under "Can't scan?" in Burrow.
-phone-files | Pick a folder from an app
-phone-settings | Plan and payment
-phone-pair | Point the camera at the code in Burrow's Settings, under Phones.
+phone-app | Plan and payment
 never: a filled-in value or an everyday word | Port
 phone-app | Put back
 phone-share | QR code
-phone-pair | Reaches it at …
 phone-app | Receive files
 phone-app | Receive files here
-phone-sync | Recent activity
 phone-app | Recently deleted
-phone-pair | Recently deleted on Burrow
 start-android | Recovery code
-never: a filled-in value or an everyday word | Refresh
 never: a filled-in value or an everyday word | Remove
 phone-app | Remove from account
-phone-pair | Remove this phone from Burrow
-phone-pair | Remove this phone?
 devices | Remove …?
 never: a filled-in value or an everyday word | Rename
 phone-app | Rename this phone
 phone-app | Review
 phone-app | Run now
 never: a filled-in value or an everyday word | Save
-phone-files | Save to phone
 phone-app | Scan
 start-android | Scan a code
-phone-pair | Scan the code
 phone-app | Scan the code under Add device
 phone-app | Search
-never: a filled-in value or an everyday word | Select
 never: a filled-in value or an everyday word | Select all
 never: a filled-in value or an everyday word | Send
 phone-share | Sending … of …
-phone-settings | Sending, … of …
 start-android | Server address
 phone-app#back-up-this-phone | Set
-phone-settings | Settings
+phone-app | Settings
 phone-share | Share
 phone-share | Share link
-phone-share | Share link to this folder
-never: a filled-in value or an everyday word | Share …
 phone-app | Show QR code
-phone-files | Show in folder
 phone-app | Show in its folder
 phone-app | Show its files
-phone-files | Show the PDF
+phone-app | Show the PDF
 phone-app | Sign in
 ai-tools | Sign in first
 phone-app | Sign in in your browser
 phone-app | Sign in with a password
-phone-settings | Sign out
+phone-app | Sign out
 phone-app | Sign out first, then open the code again.
 phone-app | Sign out of Netspline?
-phone-pair | Signed in as …
+start-android | Signed in as …
 phone-app | Signing in
 phone-app | Sort into folders
 phone-app | Start
-phone-pair | Start in folder
+phone-app | Start in folder
 start-android | Start over with this phone?
-phone-sync | Start syncing
 phone-app | Stop backing up …?
-phone-sync | Stop syncing
-phone-sync | Stop syncing this folder
-phone-sync | Stop syncing …?
-phone-sync | Sync and backup
-phone-sync | Sync now
 phone-app | That device isn't on your account any more
 phone-app | The code you have stops working.
 phone-app | The way back in when you have none of your devices. Nobody else has it, so keep it somewhere that isn't this phone.
 phone-share | There was nothing to share.
-phone-settings | These files stay on this phone until the other device has them.
 phone-app | This folder couldn't be opened
 phone-app | This folder isn't backed up any more
-phone-settings | This phone
+phone-app | This phone
 phone-app | This phone can't reach your devices any more, and backups to them stop. No file is deleted.
 phone-app | This phone connects to …
 phone-app | This phone is already on an account
-phone-pair | This phone is paired with …. To pair it with a different Burrow, remove it here first, then scan the code again.
 phone-app | This phone isn't connected to it any more
 phone-app | This phone isn't on an account
-phone-pair | This phone will reach your Burrow at:
 phone-app | This server has no way to sign in yet. Set one up on the server first.
 phone-app | Transfers
 phone-app | Try again
@@ -685,55 +609,25 @@ phone-app | Turn off
 phone-app | Type a code
 phone-app | Type the code
 phone-app | Type the six digits it shows
-phone-settings | Update Burrow
 phone-app | Upload files
-phone-files | Upload files here
-app-map | Uploads and downloads
-phone-pair | Use a different code
 phone-app | Use my recovery code
 phone-app | Use this server
 phone-app | Use your recovery code. Without one, start over with this phone.
 phone-app | Used last
-phone-pair | User name
 phone-app | Username
 phone-app | Version
-phone-settings | Version … is ready. This phone has …
 phone-app | Visits
 phone-app | Waiting for files
 phone-app | Waiting to join
-phone-sync | What on this phone?
 phone-app#back-up-this-phone | When
-phone-sync | Which folder on the phone?
-phone-share | Works for
 start-android | Yes, the same digits
 phone-app | You
 phone-app | Your recovery code no longer works. You can make a new one after this.
 phone-app | Your server
-never: a filled-in value or an everyday word | file
-never: a filled-in value or an everyday word | folder
-never: a filled-in value or an everyday word | right pane
-phone-sync | … files in sync
 phone-app | … is offline
-never: a filled-in value or an everyday word | … of …
-never: a filled-in value or an everyday word | … selected
-never: a filled-in value or an everyday word | … …
-never: a filled-in value or an everyday word | … →
-phone-share | …, so its links aren't listed.
-phone-sync | …: … ↔ …
+never: read out by a screen reader for how far something is | …, … percent
 
 == web: sections of the self-hosted server's own pages
-burrow-web | Account
-burrow-web | Activity
-burrow-web | Changes per day
-burrow-links | Links
-cloudflare-tunnel#name-the-tunnel-in-your-settings | Name your proxy
-burrow-web | Overview
-burrow-web | Recently deleted
-burrow-web | Settings
-burrow-web | Size by library
-burrow-web | Size by type
-burrow-users | Two-factor sign-in
-burrow-users | Users
 
 == error: errors of the programs
 trouble-signin | %LocalAppData% isn't set
@@ -765,7 +659,7 @@ trouble-server | BURROW_CONNECT_TRUSTED_PROXIES: … isn't an address or network
 trouble-server | BURROW_CONNECT_… must be a number, not …
 burrow-settings | BURROW_LAN_URL must look like https://192.168.1.20:47823
 burrow-connect | BURROW_SERVE_CONNECT must look like https://connect.example.com, not …
-burrow-settings | Burrow doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.
+never: only said when a pairing code is made, which no page does any more | Burrow doesn't know an address your phone can use. Set the public address, or the home address for phones, in Settings.
 burrow-users | Change your own password and two-factor sign-in under Settings.
 ai-share | Choose at least one agent, and … at most.
 transfers | Choose files or folders to send
@@ -987,7 +881,7 @@ burrow-nas | could not add it: …
 trouble-files | could not create the folder
 trouble-files | could not delete
 trouble-files | could not delete it
-burrow-links | could not delete the uploaded files
+server-app | could not delete the uploaded files
 trouble-signin | could not draw the QR code
 trouble-files | could not keep the old version in the trash
 never: only a broken or foreign program gets to see it | could not keep the report
@@ -996,8 +890,8 @@ trouble-files | could not make room for the file
 trouble-files | could not make room in the trash
 trouble-files | could not make the folder …
 trouble-files | could not move it to the trash
-burrow-links | could not pick a drop folder name
-burrow-links | could not pick an upload folder name
+server-app | could not pick a drop folder name
+server-app | could not pick an upload folder name
 trouble-files | could not read the file
 burrow-nas | could not read the stored connection
 trouble-files | could not record the deletion
@@ -1007,7 +901,7 @@ trouble-files | could not save that change
 trouble-files | could not save the device
 trouble-signin | could not save this device's key: …
 trouble-files | could not save …
-burrow-links | could not start the upload
+server-app | could not start the upload
 trouble-files | could not start the upload here
 trouble-files | could not store it
 trouble-files | could not write
@@ -1026,7 +920,7 @@ trouble-files | couldn't read … from the middle
 trouble-files | couldn't read …: …
 burrow-connect | couldn't sign out the devices of … yet: …
 burrow-users | current password is wrong
-burrow-links | custom link name: 6-64 letters, digits, - or _
+server-app | custom link name: 6-64 letters, digits, - or _
 trouble-files | device not found
 trouble-signin | device.key is damaged: …
 trouble-drive | devices and shared folders are added and removed in the app
@@ -1047,7 +941,7 @@ burrow-nas | give it a name that works as a folder name
 never: only an AI gets to see it, with what to do next | give text or base64, not both
 burrow-settings | give the device a name
 never: only an AI gets to see it, with what to do next | give the share a title
-burrow-links | give the shared folder a name
+server-app | give the shared folder a name
 ai-tools | give the token a name
 never: only a broken or foreign program gets to see it | got it
 never: only an AI gets to see it, with what to do next | hours must be between … and …. This is for handing something over, not for keeping it. Share it for … or less. Only the owner can extend it…
@@ -1070,7 +964,7 @@ burrow-users | keep at least one active admin
 never: only a broken or foreign program gets to see it | kind must be smb or burrow
 trouble-files | library folders can't be moved or deleted from here
 link-people | links for certain people need sign-in with Google or Apple on this server
-burrow-links | links to a connected NAS aren't available yet; move or copy the files here first
+server-app | links to a connected NAS aren't available yet; move or copy the files here first
 make-link | links to other devices need a server of your own
 trouble-drive | macOS didn't mount the drive: …
 never: only a broken or foreign program gets to see it | method not allowed
@@ -1091,8 +985,8 @@ never: inside the app on a phone, or shown by it in its own words | no place for
 never: only for the program itself; the file is opened again | no range
 trouble-server | no server found at …. Check the address, and that the server is running
 never: only an AI gets to see it, with what to do next | no share with that id. IDs that begin with sh- are for …
-burrow-links | no share with that id…
-burrow-links | no shared folder with that id…
+server-app | no share with that id…
+server-app | no shared folder with that id…
 burrow-nas | no such connection
 trouble-files | no such job
 ai-tools | no such token
@@ -1127,7 +1021,7 @@ server-app | one file after another couldn't be copied: …
 ai-tools | one of those devices isn't on the account any more
 never: inside the program | only a server that runs on someone's own NAS can carry links to other devices: it sees the files in them
 burrow-settings | only admins can do that
-burrow-links | only admins can let recipients upload
+server-app | only admins can let recipients upload
 burrow-users | only an admin can do this
 never: only an AI gets to see it, with what to do next | only the agent that made it can end it
 never: only a broken or foreign program gets to see it | outside of the file
@@ -1168,13 +1062,13 @@ burrow | setup key required
 burrow | setup key required: it is printed in the container log
 never: only a broken or foreign program gets to see it | sha256 must be 64 hex digits
 trouble-server | share links need this server's own TLS port: set BURROW_CONNECT_ADDR, or leave BURROW_CONNECT_LINKS_DOMAIN empty. An HTTP proxy can't pass them on
-burrow-links | share not found
-burrow-links | shared folder not found
+server-app | share not found
+server-app | shared folder not found
 never: only an AI gets to see it, with what to do next | sharing doesn't work right now: the server has no place for the files. The owner sees why in {app}
 link-people | sign in again
 trouble-signin | sign in first
 recovery-code | sign in first, then use the recovery code
-burrow-web | sign in required
+server-app | sign in required
 never: programs tell each other this, people see something else | sign in to …
 trouble-server | sign-in with … has no secret
 trouble-server | sign-in with … isn't fully set up
@@ -1206,9 +1100,9 @@ trouble-reach | that device isn't on this account
 trouble-files | that file can't be opened
 trouble-files | that file can't be opened any more
 never: programs tell each other this, people see something else | that file has to be opened again
-burrow-links | that file is over the … limit
+server-app | that file is over the … limit
 trouble-server | that file isn't a backup of this server, or it is damaged. Nothing was changed
-burrow-web | that file or folder isn't there any more, or you can't open it
+server-app | that file or folder isn't there any more, or you can't open it
 share-folder | that folder holds the {app} drive, so it can't be shared; choose a folder inside it, such as Documents
 share-folder | that folder holds {app}'s own keys, so it can't be shared; choose a folder inside it, such as Documents
 share-folder | that folder is already shared as part of …
@@ -1227,7 +1121,7 @@ never: inside the app on a phone, or shown by it in its own words | that isn't a
 server-signin | that isn't an email address
 trouble-server | that isn't the .p8 key file Apple gives out
 recovery-code | that isn't this account's current recovery code
-burrow-links | that link name is taken
+server-app | that link name is taken
 burrow-users | that list would lock out the network you're on now; include …
 share-folder | that name can't be used for a shared folder
 burrow-nas | that port isn't valid
@@ -1256,7 +1150,7 @@ never: inside the app on a phone, or shown by it in its own words | the connecti
 open-files | the connection broke off before the whole file arrived
 burrow-connect | the connection can't be upgraded
 server-app | the connection keeps breaking off
-burrow-web | the connection to the other Burrow broke
+server-app | the connection to the other Burrow broke
 server-app | the connection to … keeps breaking off
 never: only an AI gets to see it, with what to do next | the copy was stopped
 trouble-server | the developer sign-in has no password, so it only runs with a public address on 127.0.0.1
@@ -1341,7 +1235,7 @@ never: programs tell each other this, people see something else | the token is s
 never: programs tell each other this, people see something else | the token is unreadable
 never: programs tell each other this, people see something else | the token's signature is wrong
 trouble-signin | the two devices' clocks are more than five minutes apart; set the time on both
-burrow-links | the unfinished file is gone; start again
+server-app | the unfinished file is gone; start again
 never: only an AI gets to see it, with what to do next | the upload was interrupted
 trouble-files | the upload's partial file is gone; start again
 trouble-reach | the {app} window didn't answer
@@ -1381,7 +1275,7 @@ trouble-signin | this device isn't allowed to manage devices
 trouble-signin | this device isn't on an account
 trouble-signin | this device isn't on the account
 trouble-signin | this device isn't on the account's device list
-phone-pair | this device isn't paired
+never: a phone shows it in its own words | this device isn't paired
 never: only an AI gets to see it, with what to do next | this file comes in calls: send the next part in text or base64, with at: …
 never: only an AI gets to see it, with what to do next | this file has … bytes
 never: only an AI gets to see it, with what to do next | this file is complete, so nothing can be added to it
@@ -1395,12 +1289,12 @@ burrow-devices | this has to be done on a page of this server
 trouble-drive | this is a file, not a folder
 trouble-drive | this is a folder, not a file
 ai-tools | this key can't read a device called …; list_devices shows the ones it can
-burrow-links | this link has expired or was turned off
+server-app | this link has expired or was turned off
 link-people | this link is for certain people
 server-app | this link takes … in all, and that would make it …
-burrow-links | this link's owner is no longer active
+server-app | this link's owner is no longer active
 trouble-drive | this name can't be used
-phone-pair | this pairing code is wrong, expired or already used
+never: only said for a pairing code, which no page shows any more | this pairing code is wrong, expired or already used
 ai-share | this program doesn't say who it is in a way {app} understands
 ai-share | this program's registration isn't from this server. Remove the connection there and add it again
 never: programs tell each other this, people see something else | this refresh token is wrong or too old. Sign in again
@@ -1430,9 +1324,9 @@ server-app | too many copies are under way; let some finish first
 link-people | too many emails wait to be sent
 trouble-files | too many files with that name
 burrow-users | too many folder grants (200 max)
-phone-pair | too many pairing codes open; close one or wait ten minutes
+never: only said for a pairing code, which no page shows any more | too many pairing codes open; close one or wait ten minutes
 transfers | too many tries; wait 15 minutes
-burrow-links | too many unfinished uploads on this link; try again later
+server-app | too many unfinished uploads on this link; try again later
 trouble-files | too many unfinished uploads; finish or cancel some first
 never: only a broken or foreign program gets to see it | too much for one request: 1 MB at most
 never: only an AI gets to see it, with what to do next | two files are called …. Give them different names
@@ -1441,7 +1335,7 @@ trouble-server | type only the server's name, like connect.example.com
 server-app | type the helper as a name and a port, like stun.example.com:3478
 trouble-server | unknown option …
 never: only a broken or foreign program gets to see it | unknown tool …
-burrow-links | upload folder unavailable
+server-app | upload folder unavailable
 trouble-files | upload interrupted
 trouble-files | upload state is damaged; start again
 trouble-files | use zip for folders
@@ -1616,7 +1510,7 @@ api | DELETE /api/favorites
 burrow-nas | DELETE /api/remotes/{id}
 api | DELETE /api/shares/{id}
 api | DELETE /api/shares/{id}/items
-burrow-links | DELETE /api/shares/{id}/uploads
+server-app | DELETE /api/shares/{id}/uploads
 api | DELETE /api/tokens/{id}
 api | DELETE /api/trash/{id}
 api | DELETE /api/uploads/{id}
@@ -1636,7 +1530,7 @@ never: programs talk to it, not people | GET /api/device/me
 never: programs talk to it, not people | GET /api/device/roster
 never: programs talk to it, not people | GET /api/devices
 never: programs talk to it, not people | GET /api/devices/pair/{id}
-burrow-web | GET /api/events
+server-app | GET /api/events
 api | GET /api/favorites
 api | GET /api/info
 api | GET /api/jobs
@@ -1657,9 +1551,9 @@ api | GET /api/shares/{id}/items
 api | GET /api/shares/{id}/qr.png
 api | GET /api/shares/{id}/send/{action}
 api | GET /api/shares/{id}/sends
-burrow-links | GET /api/shares/{id}/upload-state
-burrow-web | GET /api/state
-burrow-web | GET /api/stats
+server-app | GET /api/shares/{id}/upload-state
+server-app | GET /api/state
+server-app | GET /api/stats
 burrow-settings | GET /api/status
 api | GET /api/sync/changed
 api | GET /api/sync/hash
@@ -1735,8 +1629,8 @@ api | POST /api/shares
 never: only the phone app asks this | POST /api/shares/{id}/have
 api | POST /api/shares/{id}/items
 api | POST /api/shares/{id}/send/{action}
-burrow-links | POST /api/shares/{id}/upload
-burrow-links | POST /api/shares/{id}/upload-start
+server-app | POST /api/shares/{id}/upload
+server-app | POST /api/shares/{id}/upload-start
 api | POST /api/tokens
 api | POST /api/trash/{id}/restore
 api | POST /api/uploads

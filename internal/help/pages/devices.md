@@ -33,8 +33,6 @@ A browser that shows {app} from your server gets everything from there, so it sa
 
 The apps can move to a better way and a browser can't: it stays at the address you typed. [At home you can shorten that](burrow-connect#the-browser-at-home).
 
-![The list of devices on a phone](phone-devices)
-
 ## What you can do with a device
 
 - **Show its files** opens its folders.

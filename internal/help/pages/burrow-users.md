@@ -3,20 +3,21 @@ title: People and two-factor sign-in
 about: Give everyone a username of their own on your server, decide which folders they may open, set a new password for someone, and turn on two-factor sign-in.
 for: server
 words: add user, family, wife, kids, new user, permissions, folder access, grant, no access, read only user, admin, role, turn off account, disable user, delete user, burrow password, locked out, change password, two factor, totp, authenticator app, recovery codes, sign out everywhere, burrow reset-password, someone has my password
-related: server-signin, burrow-devices, burrow-links, burrow-settings, password
+related: server-app, server-signin, burrow-devices, burrow-settings, password
 ---
 
-Each person signs in with a username. They have their own links, favorites, tokens, phones and, if this is [the server for your devices](burrow-connect), their own computers. Nobody sees another person's devices, not even an admin.
+Each person signs in with a username. They have their own links, favorites, keys for AIs and, if this is [the server for your devices](burrow-connect), their own computers. Nobody sees another person's devices, not even an admin.
 
 ## Add someone
 
-1. Choose **Users**, then **New user**.
-2. Type a **Username** and a **Password** with at least 10 characters. Tell them both. They can change the password.
-3. Choose the **Role**. A **User** sees the folders you give them. An **Admin** sees every folder and manages users and settings.
-4. Choose **Add folder** and what they may do there.
-5. Choose **Create user**.
+1. Choose **Settings**, **People**, then **Add person**.
+2. Type a **Username** and a **Password** with at least 10 characters. Tell them both. They can change the password. With Google or Apple set up, you can [send an invitation](server-app#people) in place of a password.
+3. Choose **Add folder** and what they may do there.
+4. Choose **Add person**.
 
-   ![A new user with a username, a password, a role, access to the folder Photos, and Create user](web-user)
+   ![Add person, with a username, a password, Add folder and the button Add person](web-user)
+
+Everyone starts as a **Member**, who sees the folders you give them. An **Admin** sees every folder and manages people and settings. Open the person to change the **Role**.
 
 ## Folder access
 
@@ -32,19 +33,17 @@ Each line counts for the folder and everything in it. If two fit, the more exact
 
 ## Change your own password
 
-Under **Settings**, **Password**, type the current one and the new one. Other browsers are signed out. Your computers and phones stay signed in: remove one you don't trust under [Devices](burrow-devices#remove-a-device).
+Under **Settings**, **Signing in**, next to **Password**, choose **Change**. Type the current one and the new one. Other browsers are signed out. Your computers and phones stay signed in: remove one you don't trust under [Devices](burrow-devices#remove-a-device).
 
 ## When a password is lost or stolen
 
 An admin can do this for anyone else:
 
-1. Choose the person under **Users**.
-2. Type the **New password**.
-3. Choose **Save changes**.
+1. Choose the person under **Settings**, **People**.
+2. Next to **Password**, choose **Set a new one**.
+3. Type it and choose **Set password**.
 
-   ![The page of the user jonas with a new password typed in, and Save changes](web-reset)
-
-**This signs the person out everywhere.** Browsers, tokens, paired phones and open codes end, and their computers and phones are taken off the account. So it's also what to do if someone else got the password or a device. They sign in again on each device and [approve it](burrow-devices). No files are touched.
+**This signs the person out everywhere.** Browsers, keys, paired phones and open codes end, and their computers and phones are taken off the account. So it's also what to do if someone else got the password or a device. They sign in again on each device and [approve it](burrow-devices). No files are touched.
 
 **Forgot your own?** If the sign-in page has **Forgot password?**, [it mails you a link](server-signin#recovery-email).
 
@@ -60,22 +59,22 @@ On TrueNAS use `sudo docker exec $(sudo docker ps -qf name=burrow)` in front. It
 
 After the password, signing in then also asks for a code from an app on your phone. Turn it on for every username that can sign in from the internet.
 
-1. Choose **Settings**, and under **Two-factor sign-in** choose **Set up two-factor sign-in**.
+1. Choose **Settings**, **Signing in**, and next to **Authenticator app** choose **Set up**.
 2. Scan the QR code with an authenticator app, such as Aegis, 1Password or Google Authenticator.
-3. Type the **Code from the app** and **Your password**.
+3. Type the **Code from the app**, and **Your password** if it asks for that.
 4. Choose **Turn on**.
 
-   ![Two-factor sign-in with a QR code, a field for the code, a field for the password, and Turn on](web-twofa)
+   ![Authenticator app, with the QR code, the field for the code, and Turn on](web-twofa)
 
 5. Save the recovery codes. Each works once in place of a code, if you lose the phone.
 
-**Lost the phone and the codes?** An admin chooses you under **Users** and **Turn off two-factor**.
+**Lost the phone and the codes?** An admin chooses you under **People** and **Turn off** next to **Second step**.
 
 ## Turn someone off, or delete them
 
-Tick **Account turned off** and choose **Save changes**. The person is signed out, their links stop, and their devices can't connect. Everything comes back when you take the tick away.
+Open the person and turn off **Can sign in**. They are signed out, their links stop, and their devices can't connect. Everything comes back when you turn it on again.
 
-**Delete user** ends their links for good and deletes their account and device list. Their files on the NAS and on their computers stay.
+**Remove** with their name ends their links for good and deletes their account and device list. Their files on the NAS and on their computers stay.
 
 ## What happens behind it
 
@@ -106,15 +105,15 @@ A new password for someone puts a mark in the database. Until their devices are 
 | that username is taken | Choose another. Capital letters make no difference |
 | username: 1-64 characters, no spaces, slashes, colons or @ | Leave them out |
 | two-factor sign-in is already on | Reload the page |
-| start setup first | Choose **Set up two-factor sign-in** again |
-| Change your own password and two-factor sign-in under Settings. | For yourself it's there and not under **Users** |
+| start setup first | Choose **Set up** again |
+| Change your own password and two-factor sign-in under Settings. | For yourself it's under **Signing in** and not under **People** |
 | An admin deletes this user on the NAS. | On this server an account can't be deleted from a device |
 | keep at least one active admin | Make someone else an admin first |
 | you can't delete yourself | Another admin has to |
 | user not found | They were deleted. Reload the page |
 | too many folder grants (200 max) | Give access to a folder further up |
-| not a library folder: … | Check the spelling, and that the library is ticked under **Settings**, **Libraries** |
+| not a library folder: … | Check the spelling, and that the folder is on under **Settings**, **Folders** |
 | admins only | Ask an admin |
 | only an admin can do this | The same |
-| not an IP address or range: … | For [Admin access](burrow-settings#who-may-open-the-web-ui). Write `192.168.1.0/24` or one address |
+| not an IP address or range: … | For [Allowed networks](burrow-settings#who-may-open-the-app). Write `192.168.1.0/24` or one address |
 | that list would lock out the network you're on now; include … | Add the address it names |

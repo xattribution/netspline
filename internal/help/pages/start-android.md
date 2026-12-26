@@ -3,7 +3,7 @@ title: Get started on an Android phone
 about: Install {app} on your phone, sign in, let it in from another device, and open your computers' folders.
 for: android
 words: install on phone, mobile app, android app, phone setup, apk, sign in on phone, first time phone
-related: approve-device, password, phone-files, phone-share, phone-sync
+related: approve-device, password, phone-app, phone-share
 ---
 
 If you have a computer, [set that up first](start-computer). The phone opens the folders your computers and NAS share, so it needs one of them.
@@ -11,43 +11,34 @@ If you have a computer, [set that up first](start-computer). The phone opens the
 ## Set it up
 
 1. Install {app} from the website of the server you use and open it.
-2. Tap **Continue with Google** or **Continue with Apple**, the same one as on your computer. With your own server, tap **Use my own server** first and type its address. Then the button may be **Sign in with a password**.
+2. Tap **Use my own server**, type its address under **Server address**, and tap **Use this server**. A copy of the app that has a server of its own offers its buttons right away.
+3. Tap **Continue with Google**, **Continue with Apple** or **Sign in with a password**, the same way as on your computer.
+4. Sign in in the browser that opens and choose **Add this device**. The phone says **Sign in in your browser** meanwhile, and goes on by itself after that.
+5. With a server that isn't your NAS, another device lets the phone in. Open {app} on your computer, choose **Review**, and type the six digits the phone shows. The phone says **Signed in as** and your name meanwhile. [Approve a new device](approve-device) has all of it with pictures. When the computer says **Approved** with the same digits, tap **Yes, the same digits**.
 
-   ![The first screen on the phone, with the buttons for Google and Apple, and Scan a code](phone-welcome)
-
-3. Sign in in the browser that opens and agree there. The phone says **Finish signing in in your browser** and goes on by itself after that.
-4. The phone asks to be let in from another device. Open {app} on your computer, choose **Review**, and type the six digits the phone shows. [Approve a new device](approve-device) has all of it with pictures.
-5. When the computer says **Approved** with the same digits, tap **Yes, the same digits**.
-
-   ![The phone asks whether the other device says Approved with these same digits](phone-confirm)
-
-You see **All devices** with every computer and NAS that shares folders. Tap one to [open its files](phone-files).
+**Files** then has every computer and NAS that shares folders. Tap one to [open its files](phone-app#files).
 
 ## Other ways in
 
-- **Scan a code**, or **Scan a code instead** once you're signed in, is the quickest if your computer shows a QR code under **Add device**. It needs no digits.
-- **Use a join code or recovery code** is for typing or pasting a code. If you typed a recovery code first, sign in after it: it's used right then.
-- **Use my own server** is for [a Connect server](own-connect) that you or someone you know runs. The window says: For a Connect server that you or someone you know runs. Your devices sign in there. Type the **Server address**. After that the first screen says **Signing in to** with its name.
-- **Scan a code** also connects to one server directly, [without an account](phone-app#sign-in), with the code from its Settings.
-
-![The window on the phone where you type the address of your own server](phone-own)
+- **Scan a code** is the quickest if your computer shows a QR code under **Add device**. It needs no digits.
+- **Type a code** is for a **Join code or recovery code**. If you typed a recovery code first, sign in after it: it's used right then.
 
 ## If you have none of your devices
 
-Tap **I don't have any of my devices**. It asks **Start over with this phone?** If you have your recovery code, use that instead. Starting over signs out every other device on this account. Their files stay where they are, and you can sign each one in again. Then tap **Start over**. [When you've lost a device](lost-devices) explains both ways.
+Tap **I don't have any of my devices**. It asks **Start over with this phone?** If you have your recovery code, use that instead. Starting over signs out every other device on this account. Their files stay where they are, and you can sign each one in again. [When you've lost a device](lost-devices) explains both ways.
 
 If only a NAS is left, the phone offers **Use my recovery code** and **I don't have the code**.
 
 ## Good first steps
 
-- [Back up your photos](phone-sync) to a computer or NAS.
+- [Back up your photos](phone-app#back-up-this-phone) to a computer or NAS.
 - [Send a file](phone-share) to someone from any app, with a QR code.
 - Make a [recovery code](recovery-code) if you haven't.
 
 ## Limits
 
 - {app} needs Android 10 or later.
-- Your other devices can't open the phone's own files. Copy them over, or use sync.
+- Your other devices can't open the phone's own files. Send them, or back them up.
 - The phone and at least one other device have to be connected to the internet or the same Wi-Fi.
 
 ## If something goes wrong

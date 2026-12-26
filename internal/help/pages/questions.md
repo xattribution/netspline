@@ -2,17 +2,17 @@
 title: Questions people ask
 about: Short answers about what {app} is, what it isn't, and what it can't do. Each one links to the page that says more.
 for: computer, android
-words: faq, frequently asked questions, what is this, common questions, can i, does it, alternative, compare, what can it do, limitations, is this a backup, sync folders between two computers, sync between computers, let people upload, receive files from someone, file request, upload link, family account, share with family, go out of business, shut down, add my wife, port forwarding
+words: update app, new version, faq, frequently asked questions, what is this, common questions, can i, does it, alternative, compare, what can it do, limitations, is this a backup, sync folders between two computers, sync between computers, let people upload, receive files from someone, file request, upload link, family account, share with family, go out of business, shut down, add my wife, port forwarding
 related: how-it-works, start-computer, plan
 ---
 
 ## What is {app}?
 
-A way to open the files on your computers and your NAS from all your devices. You choose folders, and they show up in the app, on [a drive](drive) and [on your phone](phone-files). The files stay where they are. They aren't uploaded to a cloud.
+A way to open the files on your computers and your NAS from all your devices. You choose folders, and they show up in the app, on [a drive](drive) and [on your phone](phone-app). The files stay where they are. They aren't uploaded to a cloud.
 
 ## Is it a backup, or like Dropbox, OneDrive or Google Drive?
 
-No. Those keep a copy on their servers. {app} opens the original on your device. So there's no storage to pay for, but if a disk breaks, what was only on it is gone. Keep a second copy of what matters. The one thing it copies by itself is [the photos and folders of your phone](phone-sync), to a computer or NAS you choose.
+No. Those keep a copy on their servers. {app} opens the original on your device. So there's no storage to pay for, but if a disk breaks, what was only on it is gone. Keep a second copy of what matters. The one thing it copies by itself is [the photos and folders of your phone](phone-app#back-up-this-phone), to a computer or NAS you choose.
 
 ## Is it free?
 
@@ -28,15 +28,15 @@ Yes, on one account: your wife, husband, children, or roommates. Everyone whose 
 
 ## Can someone send me files, or upload to my folder?
 
-Yes. [Make a link for receiving files](transfers), of any size and into a folder you choose. They need no account. Someone who opens an ordinary link can only look and download. For a device that's on your account, use [Upload](upload). A self-hosted {server} server also has [file drops](burrow-links#let-someone-send-you-files), which are upload links.
+Yes. [Make a link for receiving files](transfers), of any size and into a folder you choose. They need no account. Someone who opens an ordinary link can only look and download. For a device that's on your account, use [Upload](upload).
 
 ## Does it keep folders on two computers in sync?
 
-No. Both computers open the same file, on the one it's on, so there's nothing to sync. If you want a copy on both, copy the folder over [the drive](drive). Only [the phone](phone-sync) can keep a folder the same as one on another device.
+No. Both computers open the same file, on the one it's on, so there's nothing to sync. If you want a copy on both, copy the folder over [the drive](drive). Only [the phone](phone-app#back-up-this-phone) can keep a folder the same as one on another device.
 
 ## How do I copy or move files between devices?
 
-On [the drive](drive), copy them from one device's folder to another's. In the app, download them and [upload](upload) them to the other device. On the phone, [Copy to and Move to](phone-files#copy-between-devices) reach every device.
+On [the drive](drive), copy them from one device's folder to another's. In the app, download them and [upload](upload) them to the other device. On the phone, [Copy to and Move to](phone-app#files) reach every device.
 
 ## Is there a limit for the size of a file?
 
@@ -94,7 +94,7 @@ Not now. The app and these pages are in English, not in Spanish, French, German 
 
 ## How do I update {app}?
 
-On a computer, download the new version from the website of the server you use and install it over the old one. Your sign-in and folders stay. For a phone see [the app](phone-settings#the-app), for a NAS [update it](add-nas#update-it).
+On a computer, download the new version from the website of the server you use and install it over the old one. Your sign-in and folders stay. For a phone see [get started on a phone](start-android), for a NAS [update it](add-nas#update-it).
 
 ## What if the company goes out of business?
 
