@@ -57,6 +57,9 @@ import java.util.Date
 
 fun helpAddress(g: AppGraph): String? = helpAddress(g.account.state.value.server, g.device.current, g.connection.status.value)
 
+/** Where the code of this program is, as in internal/product, which says why it is linked. */
+const val SOURCE = "https://github.com/xattribution/netspline"
+
 /** Asks to show notifications, when something was started that ends in one. */
 @Composable
 fun rememberNotify(onResult: () -> Unit = {}): () -> Unit {
@@ -121,7 +124,8 @@ fun SettingsPage() {
         }
         section("About") {
             helpAddress(g)?.let { h -> Line("Help", note = "In the browser", lead = { LeadIcon(Ic.help) }, go = true) { page(h) }; Hairline(Modifier.padding(start = 48.dp, end = 10.dp)) }
-            Line("Version", value = BuildConfig.VERSION_NAME, lead = { LeadIcon(Ic.file) })
+            Line("Version", value = BuildConfig.VERSION_NAME, lead = { LeadIcon(Ic.file) }); Hairline(Modifier.padding(start = 48.dp, end = 10.dp))
+            Line("Source code", note = "In the browser", lead = { LeadIcon(Ic.link) }, go = true) { page(SOURCE) }
         }
     }
     if (naming) RenamePhone { naming = false }

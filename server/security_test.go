@@ -483,7 +483,7 @@ func TestVerifyPublic(t *testing.T) {
 	tl := startTLS(t, e.app.routes(), t.TempDir(), false)
 	verifyRoots = tl.roots
 	verifyPublic(&out, tl.url, "")
-	if !strings.Contains(out.String(), "web UI or API is public") {
+	if !strings.Contains(out.String(), "the app or its API is public") {
 		t.Fatalf("exposed UI not flagged:\n%s", out.String())
 	}
 }

@@ -30,6 +30,8 @@ func cases() map[string]struct {
 	}
 	s, own := sample(), sample()
 	own.SelfHosted = true
+	part := own
+	part.Hosted = true
 	pw := own
 	pw.Passwords = true
 	only := pw
@@ -44,6 +46,7 @@ func cases() map[string]struct {
 			Devices: []AccountDevice{{Kind: "nas", Online: true}, {Kind: "mac", LastSeen: when}, {Kind: "android"}}}
 	}
 	out := map[string]c{
+		"part of a server": {"landing.html", part},
 		"landing": {"landing.html", s}, "landing full": {"landing.html", full}, "landing own": {"landing.html", own},
 		"signin":          {"signin.html", SignIn{Site: s, DeviceKind: "windows", Providers: []Provider{{"google", "/a"}, {"apple", "/b"}}}},
 		"signin both":     {"signin.html", SignIn{Site: pw, Providers: []Provider{{"google", "/a"}}, Password: "/signin/password?a=b", CSRF: "tok"}},
@@ -113,6 +116,9 @@ func TestPages(t *testing.T) {
 				if !strings.Contains(b, `id="`+m[1]+`"`) {
 					t.Errorf("link to #%s goes nowhere", m[1])
 				}
+			}
+			if !strings.Contains(b, `">Source code</a>`) { // the license asks for it
+				t.Error("no link to the source")
 			}
 			if n := strings.Count(b, "<h1"); n != 1 {
 				t.Errorf("%d h1", n)

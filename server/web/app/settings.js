@@ -1,5 +1,5 @@
 // Settings for this device and the account.
-import { APP, CONNECT, h, put, btn, busy, api, post, confirm, dialog, segmented, toggle, store, SAVED, size, date, toast, copy, row, section, icon, errorLine, fail, loading } from './util.js';
+import { APP, CONNECT, SOURCE, h, put, btn, busy, api, post, confirm, dialog, segmented, toggle, store, SAVED, size, date, toast, copy, row, section, icon, errorLine, fail, loading } from './util.js';
 import { S, here, accountURL, helpURL, refresh, devices } from './state.js';
 import { addFolder, folderRow, mine } from './folders.js';
 import { renameThis } from './devices.js';
@@ -56,7 +56,8 @@ export function settingsScreen(main) {
         h('div', { class: 'row wrap' }, h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, 'Appearance')), segmented('Appearance', [['system', 'Same as system'], ['light', 'Light'], ['dark', 'Dark']], document.documentElement.dataset.theme || 'system', setTheme)),
         auto !== null && row('Start with the computer', toggle(auto, async v => { try { const x = await post('/api/app/autostart', { on: v }); auto = !!x.on; autoErr = ''; } catch (x) { autoErr = x?.message || 'That couldn\u2019t be changed.'; shown = ''; draw(); } }, { 'aria-label': 'Start with the computer', 'data-k': 'auto' }), { note: autoErr || `This device\u2019s files can only be reached while ${APP} runs` }),
         helpURL() && row('Help', ext('Open help', helpURL()), { note: `Every feature, with pictures. Opens in the browser, from ${new URL(helpURL()).host}` }),
-        s.version && row('Version', h('span', { class: 'value num' }, s.version))),
+        s.version && row('Version', h('span', { class: 'value num' }, s.version)),
+        row('Source code', ext('Open source code', SOURCE))),
       section('Leave',
         row('Sign out', btn('Sign out', signOut, { 'data-k': 'out' }), { note: 'Takes this device off the account. Its files stay here.' }),
         url && row('Delete account', ext('Delete account', accountURL('#delete')), { note: 'Opens the account page. No files are deleted.' })));

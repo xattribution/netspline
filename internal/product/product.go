@@ -8,4 +8,8 @@ const (
 	ID      = "netspline" // the same for file names and links: lowercase letters only
 	Connect = Name + " Connect"
 	Links   = ID + "://" // links that open the app
+
+	// Source is where the code of this program is. The license asks for a link to it wherever people
+	// use the program over a network, so whoever changes the program links to their own.
+	Source = "https://github.com/xattribution/netspline"
 )

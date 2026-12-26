@@ -13,6 +13,10 @@ func TestSameNameEverywhere(t *testing.T) {
 		{"../../desktop/main.go", `appName\s+= "([^"]*)"`, Name},
 		{"../../desktop/main.go", `scheme\s+= "([^"]*)"`, Links},
 		{"../../server/web/app/index.html", `<title>([^<]*)</title>`, Name},
+		{"../../server/web/app/util.js", `SOURCE = '([^']*)'`, Source},
+		{"../../server/web/aiconsent.html", `<a href="([^"]*)">Source code</a>`, Source},
+		{"../../android/app/src/main/kotlin/com/netspline/app/ui/net/Settings.kt", `SOURCE = "([^"]*)"`, Source},
+		{"../../apple/App/Model.swift", `sourceCode = URL\(string: "([^"]*)"`, Source},
 	} {
 		b, err := os.ReadFile(c.file)
 		if err != nil {

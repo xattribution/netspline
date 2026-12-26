@@ -90,7 +90,7 @@ You can change all of it later: open the backup. **Last run** says when it last 
 - **Add connection:** a shared folder in your network (**SMB share**) or a folder of another app. They are listed under **Connections**. **Start in folder** opens a folder of the share instead of its top. **Connect** tries it. **Add it to My server too** makes a NAS open to your other devices. A server you connected with its code stays here, and **Remove** ends it.
 - For a server you connected with its code, **Address to use** says whether the phone takes the one at home or the one outside. **Disconnect** ends it. **Disconnect from …?** asks first.
 - **All settings of …:** opens the server's own settings in the browser.
-- **About:** the **Version** and this help.
+- **About:** the **Version**, this help and the **Source code** on GitHub.
 
 **Your server** has its folders. In **Devices**, a device has **Show its files** and **Remove from account**.
 

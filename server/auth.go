@@ -404,7 +404,7 @@ func (a *App) requireUser(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if u, ta := a.tokenUser(r); u != nil {
 			if !ta.scope.API {
-				httpErr(w, http.StatusForbidden, "this token is for MCP only (Settings > MCP and API tokens)")
+				httpErr(w, http.StatusForbidden, "this token is for MCP only (Settings, AIs)")
 				return
 			}
 			next(w, withAuth(r, authInfo{user: u, viaAPI: true, tokenID: ta.id}))

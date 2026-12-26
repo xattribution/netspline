@@ -22,7 +22,7 @@
 
 {{define "foot"}}<footer>
 <nav aria-label="Legal">
-<a href="/">{{.Name}}</a><a href="/help">Help</a>{{if not .Hosted}}<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/security">Security</a>{{if .SourceURL}}<a href="{{.SourceURL}}">Source code</a>{{end}}<a href="/account#delete">Delete account</a>{{if .Contact}}<a href="mailto:{{.Contact}}">Email us</a>{{end}}{{end}}
+<a href="/">{{.Name}}</a><a href="/help">Help</a>{{if not .Hosted}}<a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/security">Security</a><a href="/account#delete">Delete account</a>{{if .Contact}}<a href="mailto:{{.Contact}}">Email us</a>{{end}}{{end}}{{if .SourceURL}}<a href="{{.SourceURL}}">Source code</a>{{end}}
 </nav>
 </footer>
 </body>
@@ -36,7 +36,8 @@
 {{define "i-on"}}<svg class="i solid" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.5"/></svg>{{end}}
 {{define "i-folder"}}<svg class="i folder" viewBox="0 0 24 24" aria-hidden="true"><path class="f-back" d="M2.5 6.7c0-1.2.9-2.1 2.1-2.1h4c.6 0 1.1.2 1.5.6l1.5 1.5h7.8c1.2 0 2.1.9 2.1 2.1V14h-19z"/><path class="f-front" d="M2.5 10.5c0-1.1.8-1.9 1.9-1.9h15.2c1.1 0 1.9.8 1.9 1.9v6.8c0 1.2-.9 2.1-2.1 2.1H4.6c-1.2 0-2.1-.9-2.1-2.1z"/></svg>{{end}}
 {{define "mark"}}<img class="mark" src="/site/favicon.svg" alt="" width="48" height="48">{{end}}
-{{define "end"}}</body>
+{{define "end"}}{{if .SourceURL}}<footer class="src"><a href="{{.SourceURL}}">Source code</a></footer>
+{{end}}</body>
 </html>{{end}}
 {{define "i-file"}}<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 17V3h6.5L15 6.5V17zM11.5 3v3.5H15"/></svg>{{end}}
 {{define "i-device"}}{{if eq . "android" "phone" "iphone" "ios"}}<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 15h2"/></svg>{{else if eq . "nas"}}<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5.5" rx="1.5"/><rect x="3" y="11" width="14" height="5.5" rx="1.5"/><path d="M6 6.2h.1M6 13.8h.1"/></svg>{{else}}<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6"/></svg>{{end}}{{end}}

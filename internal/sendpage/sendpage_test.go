@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"netspline/internal/product"
 )
 
 func TestPageAndPrograms(t *testing.T) {
@@ -25,7 +27,7 @@ func TestPageAndPrograms(t *testing.T) {
 		return w
 	}
 	w := get("/send")
-	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, base+".exe") || !strings.Contains(b, "Any&lt;Name&gt;") || strings.Contains(b, "secret") || strings.Contains(b, ".dmg") || strings.Contains(b, "data-here") {
+	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, base+".exe") || !strings.Contains(b, "Any&lt;Name&gt;") || strings.Contains(b, "secret") || strings.Contains(b, ".dmg") || strings.Contains(b, "data-here") || !strings.Contains(b, product.Source) {
 		t.Fatal(w.Code, b)
 	}
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") {

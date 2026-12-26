@@ -179,9 +179,9 @@ func (v *verifier) checkSurface(u *url.URL) {
 		v.report("WARN", "%s answers %d from the internet", p, resp.StatusCode)
 	}
 	if uiOpen {
-		v.report("WARN", "the web UI or API is public. If you didn't turn on Settings > Public port > web UI, point the proxy at the public port (47824), not the LAN port")
+		v.report("WARN", "the app or its API is public. If you didn't turn on Settings, Addresses, This app under every address, point the proxy at the public port (47824), not the LAN port")
 	} else {
-		v.report("PASS", "web UI, API and health check are not reachable from the internet")
+		v.report("PASS", "the app, its API and health check are not reachable from the internet")
 	}
 	req, _ := http.NewRequest("POST", base+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	if resp, err := v.client.Do(req); err == nil {

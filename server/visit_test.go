@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"netspline/internal/product"
 	"netspline/internal/receive"
 )
 
@@ -37,7 +38,7 @@ func TestVisitorsSeeTheApp(t *testing.T) {
 	page := func(code int, at string, want ...string) string {
 		t.Helper()
 		g := v.want(code, "GET", shareURL+at, nil)
-		if !strings.Contains(g.body, "</html>") || !strings.Contains(g.body, "/assets/page.css") || strings.Count(g.body, "<h1") != 1 {
+		if !strings.Contains(g.body, "</html>") || !strings.Contains(g.body, "/assets/page.css") || strings.Count(g.body, "<h1") != 1 || !strings.Contains(g.body, `<a href="`+product.Source+`">Source code</a>`) {
 			t.Errorf("%s: not a whole page:\n%s", at, g.body)
 		}
 		if m := regexp.MustCompile(`share\.css|base\.css|<[^>]*\stitle=|ZgotmplZ|Netspline`).FindString(g.body); m != "" && !strings.Contains(g.body, `<iframe`) {

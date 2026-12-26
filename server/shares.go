@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"netspline/internal/kept"
+	"netspline/internal/product"
 	"netspline/internal/receive"
 
 	qrcode "github.com/skip2/go-qrcode"
@@ -757,10 +758,11 @@ var visitTmpl = template.Must(template.New("").Funcs(template.FuncMap{
 			return d.Format("Jan 2, 3:04 PM")
 		}
 	},
-	"iso":  func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
-	"day":  func(t int64) string { return time.Unix(t, 0).Format("Jan 2, 2006") },
-	"join": func(a, b string) string { return strings.TrimPrefix(a+"/"+b, "/") },
-	"icon": visitIcon,
+	"iso":    func(t int64) string { return time.Unix(t, 0).UTC().Format(time.RFC3339) },
+	"day":    func(t int64) string { return time.Unix(t, 0).Format("Jan 2, 2006") },
+	"join":   func(a, b string) string { return strings.TrimPrefix(a+"/"+b, "/") },
+	"icon":   visitIcon,
+	"source": func() string { return product.Source },
 }).ParseFS(webFS, "web/visit.html"))
 
 // the app's own icons (web/app/util.js)

@@ -81,7 +81,7 @@ Everything the server knows is in the state folder, so only the container is rep
 | Docker Compose | `docker compose pull && docker compose up -d` |
 | The install script | the same command as above with `update` in place of `install` and the path |
 
-The version that runs is under **Settings**, **About**.
+The version that runs is under **Settings**, **About**, with a link to the **Source code**.
 
 **To go back**, put a version in place of `latest` in the image line, such as `:1.0.0`, and start again. An older version ignores what a newer one added.
 

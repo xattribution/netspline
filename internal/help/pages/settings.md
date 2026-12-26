@@ -25,6 +25,7 @@ Open **Settings**, the last screen in the list.
 - **Start with the computer** opens {app} in the background when you sign in to the computer. Turn it on if other devices need this one's files: they can only be reached while {app} runs. This setting is only in the desktop app.
 - **Help** opens these pages in your browser, on the server your account uses.
 - **Version** is what to name when you report a problem.
+- **Source code**, **Open source code** opens the page on GitHub with the code of {app}.
 
 ## The account line
 

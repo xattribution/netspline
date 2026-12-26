@@ -81,7 +81,7 @@ Only if you charge for the service. Without them every account is free.
 | `NETSPLINE_CONNECT_OPERATOR` | Who runs the server, for the privacy page |
 | `NETSPLINE_CONNECT_CONTACT` | An email address for questions and complaints |
 | `NETSPLINE_CONNECT_LEGAL_DATE` | When the privacy and terms pages last changed, as in "January 5, 2027" |
-| `NETSPLINE_CONNECT_SOURCE_URL` | The link to the source code |
+| `NETSPLINE_CONNECT_SOURCE_URL` | The link to the source code at the foot of every page. The default is the repository of {app}. If you changed the program, link to your code: the license asks for that |
 | `NETSPLINE_CONNECT_IMAGE` | The container image that the instructions for AI agents name |
 | `NETSPLINE_CONNECT_DOWNLOADS_FILE` | A JSON file with the downloads the website offers |
 

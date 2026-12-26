@@ -23,4 +23,4 @@
 {{if .Others}}<p><a href="{{.Others}}">Other ways to sign in</a></p>{{end}}
 <p class="fine">{{if .Password}}Forgot your password? The person who runs this server can give you a link to set a new one. {{end}}By continuing you accept the <a href="/terms">terms</a> and <a href="/privacy">privacy page</a>.</p>
 </main>
-{{template "end"}}
+{{template "end" .}}

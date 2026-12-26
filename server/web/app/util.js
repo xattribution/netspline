@@ -3,6 +3,7 @@
 // The product's name, from the page's title (index.html): the one place it is written here.
 export const APP = document.title;
 export const CONNECT = `${APP} Connect`; // the server that finds and relays
+export const SOURCE = 'https://github.com/xattribution/netspline'; // as in internal/product, which says why
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];

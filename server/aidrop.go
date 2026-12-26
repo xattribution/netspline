@@ -112,13 +112,10 @@ func (a *App) offered(r *http.Request, named bool) []mcpTool {
 
 // aiPlace is where the person changes what an AI may do.
 func (a *App) aiPlace() string {
-	switch {
-	case a.ai != nil:
-		return product.Name + ", under AIs"
-	case a.cfg.App:
+	if a.cfg.App && a.ai == nil {
 		return product.Name + ", under AI access"
 	}
-	return "Settings > MCP and API tokens"
+	return product.Name + ", under AIs"
 }
 
 // ---- who it is ----

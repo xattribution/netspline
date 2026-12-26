@@ -117,7 +117,7 @@ You may see these in your AI app.
 | one of those devices isn't on the account any more | Start again without it |
 | this device isn't on an account | Sign in first, to use folders on other devices |
 
-A program that makes keys itself can also get these: "give the token a name", "each tool is off, ask or on", "there is no tool called" with a name, "no such token", and "this token is for MCP only (Settings > MCP and API tokens)" when it calls [other addresses](api) with a key made for AI apps.
+A program that makes keys itself can also get these: "give the token a name", "each tool is off, ask or on", "there is no tool called" with a name, "no such token", and "this token is for MCP only (Settings, AIs)" when it calls [other addresses](api) with a key made for AI apps.
 
 ## What happens behind it
 

@@ -82,7 +82,7 @@ Things that are easy to get wrong:
 | `Downloads` | every platform, none available | set `Version` and `URL` when a build is published. An entry without a URL reads "Not available yet" |
 | `Operator`, `Contact`, `LegalDate` | empty | needed before the hosted service opens. `Site.Missing()` lists what's absent, so the server can say so at start |
 | `Image` | `ghcr.io/xattribution/netspline:latest` | the container image named in `llms.txt` |
-| `SourceURL` | empty: no source links | |
+| `SourceURL` | the repository, from `internal/product` | at the foot of every page, as the AGPL asks |
 | `Passwords`, `OnlyPasswords` | false | set by the server: people sign in with a username and password, and in no other way. The privacy and security pages follow |
 | `SelfHosted` | false | true: no price, no sales copy, legal pages say the server's owner is responsible |
 

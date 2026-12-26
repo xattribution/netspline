@@ -1,6 +1,6 @@
 // Settings of a server that shows this app: what an owner sets once, in groups, each on its
 // own page, and all of them found by typing.
-import { h, put, icon, api, post, btn, busy, segmented, toggle, field, size, plural, when, row, section, empty, errorLine, fail, toast, confirm, cap, copy } from './util.js';
+import { SOURCE, h, put, icon, api, post, btn, busy, segmented, toggle, field, size, plural, when, row, section, empty, errorLine, fail, toast, confirm, cap, copy } from './util.js';
 import { S, here, href, go, helpURL } from './state.js';
 import { setTheme } from './settings.js';
 import { signingPage } from './account.js';
@@ -38,7 +38,7 @@ const PAGES = [
     ['tailscale', 'Tailscale', 'net', c => tailValue(c.st.tailscale), 'vpn tailnet ts.net private network https', true],
     ['email', 'Email', 'mail', c => (c.mail.error ? 'Needs a look' : c.mail.on ? c.mail.from : 'Not set up'), 'mail smtp server recovery forgot password send test', true],
     ['direct', 'Direct connections', 'swap', c => ({ own: 'On, own port', helper: 'On, with a helper', off: 'Off' }[c.st.stun] || 'Paired phones'), 'stun udp relay phones tether away', true],
-    ['about', 'About', 'server', () => S.state.version, 'version help name']]],
+    ['about', 'About', 'server', () => S.state.version, 'version help name source code license']]],
 ];
 
 export function serverSettings(main) {
@@ -96,7 +96,8 @@ export function serverSettings(main) {
       !alone && c.st.stun !== 'off' && row(c.st.stun === 'own' ? 'Reached from outside' : 'Helper answers', [h('span', { class: 'value' }, c.st.stun_ok ? 'Yes' : c.st.stun === 'own' ? 'Not yet' : 'No'), btn('Check', e => busy(e.currentTarget, async () => { try { Object.assign(c.st, { stun_note: '' }, await post('/api/app/stun')); show(); } catch (x) { toast(x.message); } }))], { note: c.st.stun_note || (c.st.stun === 'own' ? 'Port 3478, UDP' : 'It sees only the public addresses of the two sides') }),
       section('', onoff('Paired phones without a port forward', 'tether'), c.st.tether && tether())],
     tailscale: () => (c.st.tailscale ? tailPage(c.st.tailscale, v => { c.st.tailscale = v; draw(); }) : null),
-    about: () => section('', row('Name of this server', h('span', { class: 'value' }, here().name, admin && btn('Rename', () => renameThis().then(show)))), row('Version', h('span', { class: 'value num' }, S.state.version)), helpURL() && h('a', { class: 'row', href: helpURL(), target: '_blank', rel: 'noopener' }, h('span', { class: 'row-text' }, 'Help'), icon('open', 'go'))),
+    about: () => section('', row('Name of this server', h('span', { class: 'value' }, here().name, admin && btn('Rename', () => renameThis().then(show)))), row('Version', h('span', { class: 'value num' }, S.state.version)), helpURL() && h('a', { class: 'row', href: helpURL(), target: '_blank', rel: 'noopener' }, h('span', { class: 'row-text' }, 'Help'), icon('open', 'go')),
+      h('a', { class: 'row', href: SOURCE, target: '_blank', rel: 'noopener' }, h('span', { class: 'row-text' }, 'Source code'), icon('open', 'go'))),
   };
 
   const homes = () => { const f = h('textarea', { rows: 3, class: 'mono', spellcheck: 'false', autocomplete: 'off', placeholder: 'https://192.168.1.10:47823\nhttps://100.101.102.103:47823', onchange: () => set({ lan_urls: f.value }, f) }, c.st.lan_urls ?? c.st.lan_url); return h('label', { class: 'field' }, h('span', {}, 'Addresses at home and in a VPN, one on each line', saved()), f); };
