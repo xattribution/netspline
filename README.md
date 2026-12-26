@@ -91,7 +91,7 @@ Back up, `docker pull ghcr.io/xattribution/netspline:latest`, then `docker stop 
 
 ### From source
 
-Stop Burrow, run `git pull && go build -o burrow .`, and start it again with the same `BURROW_STATE`.
+Stop Burrow, run `git pull && go build -o burrow ./server`, and start it again with the same `BURROW_STATE`.
 
 ### Phones
 
@@ -474,7 +474,7 @@ Folders named `.zfs`, `@eaDir`, `#recycle`, `.Trash-*`, `$RECYCLE.BIN` and a few
 
 ```bash
 go test ./...
-BURROW_DATA=./testdata BURROW_STATE=./state BURROW_DROP=./drop go run .   # then https://localhost:47823
+BURROW_DATA=./testdata BURROW_STATE=./state BURROW_DROP=./drop go run ./server   # then https://localhost:47823
 ```
 
 The phone app is in `android/`: a Kotlin Multiplatform core (`shared`: the encrypted channel, API client and sync engine) and the Jetpack Compose app (`app`). Its tests start the Go server and talk to it for real. It builds in two editions: `burrow` for a self-hosted Burrow, and `netspline`, the consumer edition with accounts (`:app:assembleNetsplineDebug`); `android/app/build.gradle.kts` says how they differ.
@@ -488,8 +488,8 @@ cd android
 Reach from anywhere needs Rust. The tests that use it are skipped without these builds:
 
 ```bash
-(cd tether && cargo build --release)                                            # the bridge
-BURROW_TEST_TETHER_BIN=$PWD/tether/target/release/burrow-tether go test ./...
+(cd server/tether && cargo build --release)                                            # the bridge
+BURROW_TEST_TETHER_BIN=$PWD/server/tether/target/release/burrow-tether go test ./...
 ANDROID_NDK_HOME=/path/to/ndk android/tether/build.sh                           # the app's library (cargo-ndk)
 ```
 
@@ -505,12 +505,12 @@ This runs a Connect server that anyone on this computer can sign in to without a
    ```
 2. Start the app in another terminal. It opens in your browser:
    ```bash
-   BURROW_CONNECT_URL=http://127.0.0.1:47834 go run . app --open
+   BURROW_CONNECT_URL=http://127.0.0.1:47834 go run ./server app --open
    ```
    Without the variable, choose **Use my own server** on the first screen and type `http://127.0.0.1:47834`. That is also how the app is pointed at [your own Connect server](deploy/connect/README.md).
 3. Add a second "device" on the same computer, with its own folder for keys:
    ```bash
-   BURROW_CONNECT_URL=http://127.0.0.1:47834 BURROW_STATE=/tmp/netspline-two BURROW_ADDR=:47923 go run . app --open
+   BURROW_CONNECT_URL=http://127.0.0.1:47834 BURROW_STATE=/tmp/netspline-two BURROW_ADDR=:47923 go run ./server app --open
    ```
 
 **A NAS or server** runs the Burrow image and joins with a code from **Devices > Add device** in the app, no browser needed. Every folder mounted under `/data` is shared with your other devices:

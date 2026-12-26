@@ -2,7 +2,7 @@
 // that joins it, each with folders of its own, and a browser at both. Nothing is stood in
 // for except Google itself.
 //
-//   node web/app/test/_real.mjs [name part]
+//   node server/web/app/test/_real.mjs [name part]
 //
 // Needs Go, openssl and Playwright with Chromium. BURROW_BIN=<program> skips building,
 // SHOTS=<folder> keeps a picture of every place.
@@ -21,7 +21,7 @@ import { png } from './_mock.mjs';
 const need = createRequire(import.meta.url);
 let pw;
 try { pw = need('playwright'); } catch { pw = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const root = fileURLToPath(new URL('../../..', import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'real-'));
+const root = fileURLToPath(new URL('../../../..', import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'real-'));
 const at = (...p) => path.join(tmp, ...p), pick = process.argv[2] || '', SHOTS = process.env.SHOTS || '';
 const PASS = 'correct horse battery';
 const wait = ms => new Promise(ok => setTimeout(ok, ms));
@@ -32,7 +32,7 @@ const sum = b => crypto.createHash('sha256').update(b).digest('hex');
 const noise = (n, seed) => { const b = Buffer.alloc(n); let x = seed * 2654435761 >>> 0; for (let i = 0; i < n; i++) { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; b[i] = x; } return b; };
 
 const bin = process.env.BURROW_BIN || at('burrow');
-if (!process.env.BURROW_BIN) execFileSync('go', ['build', '-o', bin, '.'], { cwd: root, stdio: 'inherit' });
+if (!process.env.BURROW_BIN) execFileSync('go', ['build', '-o', bin, './server'], { cwd: root, stdio: 'inherit' });
 execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1', '-keyout', at('key.pem'), '-out', at('cert.pem')], { stdio: 'ignore' });
 
 // ---- the server's folders ----

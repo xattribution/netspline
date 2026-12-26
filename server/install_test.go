@@ -56,7 +56,7 @@ func (x installer) run(fail string, args ...string) (out, docker string, ok bool
 	x.t.Helper()
 	log := filepath.Join(x.in, "log")
 	_ = os.Remove(log)
-	c := exec.Command("bash", append([]string{"install.sh"}, args...)...)
+	c := exec.Command("bash", append([]string{"../install.sh"}, args...)...)
 	c.Env = append(os.Environ(), "PATH="+x.in+":"+os.Getenv("PATH"), "BURROW_DIR="+x.dir, "LOG="+log, "FAIL="+fail)
 	b, err := c.CombinedOutput()
 	d, _ := os.ReadFile(log)

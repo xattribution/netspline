@@ -1,4 +1,4 @@
-// The program inside the app. lib.go in the repository's root is the other side.
+// The program inside the app. server/lib.go is the other side.
 #ifndef NETSPLINE_H
 #define NETSPLINE_H
 

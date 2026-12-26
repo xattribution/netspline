@@ -1,6 +1,6 @@
 # What the app in the browser asks of a server
 
-The browser gets the app (`web/app`), at home and, with `BURROW_SERVE_CONNECT`, under the server's
+The browser gets the app (`server/web/app`), at home and, with `BURROW_SERVE_CONNECT`, under the server's
 own name. The calls below come on top of the ones for files, links and people. They are `pageRoutes`
 and `connectState` in `connecthost.go`; shapes marked *as is* come from `appapi.go`. What the app
 needs beyond them is at the end, under "The app in the browser".
@@ -145,7 +145,7 @@ With hosting off or not started they are sent back as they were, if the token ha
 
 ## Files
 
-`/favicon.svg` is `web/app/icon.svg`, on every port.
+`/favicon.svg` is `server/web/app/icon.svg`, on every port.
 
 ## Copying between devices
 
@@ -294,7 +294,7 @@ too, through their channel (`/api/peer/<this server>/api/ai/…` in the app). AP
 ## The app in the browser (`appweb.go`)
 
 ```
-GET  /, /app/{file}             the app. web/app/main.js turns ?view=…&path=… of the page before into its own places
+GET  /, /app/{file}             the app. server/web/app/main.js turns ?view=…&path=… of the page before into its own places
 GET  /api/app/state             also "moving": how many transfers run, "free" and "total" of a device (bytes; admins for this server), and
                                 "host": {"user", "admin", "link_hours", "favorites": 3 (how many), "ways": ["google"], "ai": {"files", "share", "requests"} as in /api/state and "asks": [request], "agents": [{"id", "name", "user"? (someone else's)}] that wait for an admin, "folders": [{"name", "ok", "files", "bytes", "path"? (admins)}]}
                                 host is there only in the browser of a server. Another "version" than before: the page loads itself once

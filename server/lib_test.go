@@ -4,7 +4,7 @@ package main
 
 // The library as the app on a phone uses it: calls without a port, the key outside the
 // files, signing in with a link, sending, and being put to sleep.
-//   go test -tags applib -run TestLib .
+//   go test -tags applib -run TestLib ./server
 
 import (
 	"bytes"

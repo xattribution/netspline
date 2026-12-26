@@ -12,7 +12,7 @@ func TestSameNameEverywhere(t *testing.T) {
 	for _, c := range []struct{ file, pattern, want string }{
 		{"../../desktop/main.go", `appName\s+= "([^"]*)"`, Name},
 		{"../../desktop/main.go", `scheme\s+= "([^"]*)"`, Links},
-		{"../../web/app/index.html", `<title>([^<]*)</title>`, Name},
+		{"../../server/web/app/index.html", `<title>([^<]*)</title>`, Name},
 	} {
 		b, err := os.ReadFile(c.file)
 		if err != nil {

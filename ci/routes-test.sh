@@ -7,4 +7,4 @@
 # iPhone, instead of looking every two seconds.
 set -e
 cd "$(dirname "$0")/.."
-BURROW_TEST_NETNS=1 go test -count=1 -v -timeout 30m -run "^TestRoutes\$${1:+/$1}" .
+BURROW_TEST_NETNS=1 go test -count=1 -v -timeout 30m -run "^TestRoutes\$${1:+/$1}" ./server

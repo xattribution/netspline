@@ -3,5 +3,7 @@
 *.db
 *.db-*
 /burrow
+/netspline
 /jar[0-9]*
 *.cookies
+/server/tether/target/

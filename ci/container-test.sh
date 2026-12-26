@@ -75,5 +75,5 @@ $app up -d --wait --wait-timeout 90 burrow # the image's own health check
 $app up -d proxy
 KEY=$($app logs --no-color burrow | sed -n 's/.*Setup key: \([^ ]*\).*/\1/p' | tail -1)
 [ -n "$KEY" ] || { echo "no setup key in the log"; exit 1; }
-BURROW_TEST_CONTAINER="$KEY" BURROW_TEST_CA="$D/proxy/crt.pem" go test -count=1 -timeout 5m -run '^TestContainer$' "$@" .
+BURROW_TEST_CONTAINER="$KEY" BURROW_TEST_CA="$D/proxy/crt.pem" go test -count=1 -timeout 5m -run '^TestContainer$' "$@" ./server
 $app logs --no-color burrow | grep -F 'connect: serving https://nas.test'

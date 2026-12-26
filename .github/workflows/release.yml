@@ -29,7 +29,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", WORKFLOW: release.yml, BRANCH: "${{ github.head_ref }}" }
   # tethersys, for Reach from anywhere: the bridge that runs next to Burrow, and
   # the app's library (Android ABIs, a host copy for the JVM tests, the Kotlin
-  # bindings), all at the revision pinned in tether/Cargo.toml.
+  # bindings), all at the revision pinned in server/tether/Cargo.toml.
   native:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native')
@@ -44,10 +44,10 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           workspaces: |
-            tether
+            server/tether
             android/tether/build/tethersys
       - name: Bridge
-        working-directory: tether
+        working-directory: server/tether
         run: cargo fmt --check && cargo clippy --release --locked -- -D warnings && cargo build --release --locked
       - name: App library
         env: { TETHERSYS_SRC: android/tether/build/tethersys }
@@ -62,13 +62,13 @@ jobs:
         run: |
           find "$HOME/ci-artifacts" -mindepth 1 -maxdepth 1 -mtime +2 -exec rm -rf {} + 2> /dev/null || true
           D="$HOME/ci-artifacts/$GITHUB_RUN_ID" && mkdir -p "$D"
-          cp -a --parents tether/target/release/burrow-tether android/app/src/main/jniLibs android/tether/build/host "$D/"
+          cp -a --parents server/tether/target/release/burrow-tether android/app/src/main/jniLibs android/tether/build/host "$D/"
       - uses: actions/upload-artifact@v4
         if: runner.environment == 'github-hosted'
         with:
           name: native
           path: |
-            tether/target/release/burrow-tether
+            server/tether/target/release/burrow-tether
             android/app/src/main/jniLibs
             android/tether/build/host
           retention-days: 1
@@ -87,18 +87,18 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/burrow-tether
       - name: Test SMB server, for the connected-NAS tests
         run: |
           command -v smbd > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q samba > /dev/null; }
           sudo --preserve-env=BURROW_SMB_DIR,BURROW_SMB_PORT ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
       - name: The server in a Tailscale network, which only the image has
         run: |
-          go vet -tags tailscale,ts_omit_debug,ts_omit_peerapiserver . && go test -c -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -o tailnet.test .
+          go vet -tags tailscale,ts_omit_debug,ts_omit_peerapiserver ./server && go test -c -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -o tailnet.test ./server
           sudo ./tailnet.test -test.run Tailnet -test.timeout 10m
           rm tailnet.test
-      - run: go vet ./... && go test $(go list ./... | grep -vx burrow) && sh ci/test-shards.sh -test.timeout 10m
-        env: { SHARDS: 4, BURROW_TEST_TETHER_BIN: '${{ github.workspace }}/tether/target/release/burrow-tether' }
+      - run: go vet ./... && go test $(go list ./... | grep -vx burrow/server) && sh ci/test-shards.sh -test.timeout 10m
+        env: { SHARDS: 4, BURROW_TEST_TETHER_BIN: '${{ github.workspace }}/server/tether/target/release/burrow-tether' }
   image:
     needs: test
     if: github.event_name != 'pull_request'
@@ -146,7 +146,7 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/burrow-tether
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-java@v4
@@ -193,7 +193,7 @@ jobs:
       - name: The native outputs, from the desktop's disk
         if: runner.environment == 'self-hosted'
         run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - run: chmod +x tether/target/release/burrow-tether
+      - run: chmod +x server/tether/target/release/burrow-tether
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: "${{ runner.environment == 'github-hosted' }}" }
       - uses: actions/setup-java@v4

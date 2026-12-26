@@ -223,13 +223,13 @@ func TestStatic(t *testing.T) {
 }
 
 func TestTokensMatchTheApp(t *testing.T) {
-	app, err := os.ReadFile("../../../web/app/tokens.css")
+	app, err := os.ReadFile("../../../server/web/app/tokens.css")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ours, _ := files.ReadFile("tokens.css")
 	if !bytes.Equal(app, ours) {
-		t.Error("tokens.css differs from web/app/tokens.css; copy it over")
+		t.Error("tokens.css differs from server/web/app/tokens.css; copy it over")
 	}
 }
 

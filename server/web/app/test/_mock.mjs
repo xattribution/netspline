@@ -305,7 +305,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) { const s = await serve(
 
 // ---- the page behind a code's link, and the window of the sending program ----
 
-const ROOT = path.join(APP, '../..'), PAGE = path.join(ROOT, 'internal/sendpage'), WINDOW = path.join(ROOT, 'desktop/send');
+const ROOT = path.join(APP, '../../..'), PAGE = path.join(ROOT, 'internal/sendpage'), WINDOW = path.join(ROOT, 'desktop/send');
 export const CODE = 'BS-000G-40R4-0M30-E209-185G-R3EZ'; // the bytes 0 to 13; the last one checks them
 export const HANDLE = crypto.createHash('sha256').update(Buffer.concat([Buffer.from('burrow-v1 receive handle'), Buffer.from([...Array(14).keys()])])).digest('hex').slice(0, 32);
 const PAGEKEY = crypto.createHash('sha256').update(Buffer.concat([Buffer.from('burrow-v1 receive page'), Buffer.from([...Array(14).keys()])])).digest('base64url');

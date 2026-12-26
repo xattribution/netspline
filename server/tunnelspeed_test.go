@@ -72,7 +72,7 @@ func delayed(t testing.TB, addr string, rtt time.Duration) string {
 
 // TestTunnelSpeed compares the two kinds of tunnel. It proves nothing by itself:
 //
-//	BURROW_SPEED=1 go test -run TunnelSpeed -v .
+//	BURROW_SPEED=1 go test -run TunnelSpeed -v ./server
 func TestTunnelSpeed(t *testing.T) {
 	if os.Getenv("BURROW_SPEED") == "" {
 		t.Skip("set BURROW_SPEED=1")

@@ -136,7 +136,7 @@ class TestServer(private val roots: List<String> = listOf("DOCS", "PHOTOS"), pri
             val repo = File(System.getProperty("netspline.repo") ?: "../..")
             val out = File(repo, "android/build/test-server")
             out.parentFile.mkdirs()
-            val p = ProcessBuilder("go", "build", "-o", out.absolutePath, ".").directory(repo).redirectErrorStream(true).start()
+            val p = ProcessBuilder("go", "build", "-o", out.absolutePath, "./server").directory(repo).redirectErrorStream(true).start()
             val log = p.inputStream.bufferedReader().readText()
             check(p.waitFor() == 0) { "go build failed: $log" }
             out

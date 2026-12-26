@@ -30,32 +30,33 @@ It takes ideas from copyparty and FileBrowser Quantum, and keeps the footprint s
 `main` is the released version. CI builds and publishes `ghcr.io/xattribution/netspline:main` on every push to it. `:latest` is the image named in `deploy/netspline-image`.
 
 ```
-main.go          entry point, env config, CLI subcommands (version, healthcheck, backup, reset-password)
-store.go         SQLite open, schema, migrations, settings key/value, random helpers
-indexer.go       filesystem scanner, inotify watcher, change log
-files.go         path resolution and safety, directory listing, search, change queries
-auth.go          client IP and proxy trust, HTTPS detection, rate limiter, sessions, tokens, route guards
-users.go         users, folder grants, the permission checks and their SQL form, user admin API, upgrade from single-admin
-api.go           HTTP routes and API handlers, settings, tokens, favorites
-sends.go         whole folders from a browser: list, checked blocks, bundles
-shares.go        share links, file drops, public share pages, zip streaming, download counting
-collections.go   "shared folders": one link with editable contents
-totp.go          two-factor sign-in (TOTP + recovery codes)
-signinrules.go   what a server asks of everyone: an authenticator app, no passwords
-recovery.go      the recovery address and the link for a forgotten password
-mail.go          sending mail through the admin's SMTP server
-thumbs.go        image thumbnails with EXIF orientation and cache
-mcp.go           Model Context Protocol endpoint (JSON-RPC over HTTP)
-tls.go           TLS 1.3 on every port, certificates, plain-HTTP handling
-verify.go        `burrow verify-public`: checks a deployment from outside
-devchan.go       the phone channel's cryptography: handshakes, sealed segments
-devices.go       pairing, paired devices, the channel endpoints and the tunnel
-sendup.go        sending a file to another Burrow: resume and checksum
-writes.go        new folders, moves, delete to trash, resumable uploads, sync listings
-tether.go        Reach from anywhere: runs burrow-tether, invites phones, the bridged listener
-tether/          burrow-tether (Rust): the tethersys bridge, and `connect` for a computer
-*_test.go        integration tests through real HTTP (httptest): permissions, security, devices, writes
-web/             embedded: app/ (the app in the browser and in the desktop window), visit.html with share.js and send.js (the page behind a link), ailink.html, aiconsent.html
+server/          the server and everything it serves; the same program runs on computers
+  main.go          entry point, env config, CLI subcommands (version, healthcheck, backup, reset-password)
+  store.go         SQLite open, schema, migrations, settings key/value, random helpers
+  indexer.go       filesystem scanner, inotify watcher, change log
+  files.go         path resolution and safety, directory listing, search, change queries
+  auth.go          client IP and proxy trust, HTTPS detection, rate limiter, sessions, tokens, route guards
+  users.go         users, folder grants, the permission checks and their SQL form, user admin API, upgrade from single-admin
+  api.go           HTTP routes and API handlers, settings, tokens, favorites
+  sends.go         whole folders from a browser: list, checked blocks, bundles
+  shares.go        share links, file drops, public share pages, zip streaming, download counting
+  collections.go   "shared folders": one link with editable contents
+  totp.go          two-factor sign-in (TOTP + recovery codes)
+  signinrules.go   what a server asks of everyone: an authenticator app, no passwords
+  recovery.go      the recovery address and the link for a forgotten password
+  mail.go          sending mail through the admin's SMTP server
+  thumbs.go        image thumbnails with EXIF orientation and cache
+  mcp.go           Model Context Protocol endpoint (JSON-RPC over HTTP)
+  tls.go           TLS 1.3 on every port, certificates, plain-HTTP handling
+  verify.go        `burrow verify-public`: checks a deployment from outside
+  devchan.go       the phone channel's cryptography: handshakes, sealed segments
+  devices.go       pairing, paired devices, the channel endpoints and the tunnel
+  sendup.go        sending a file to another Burrow: resume and checksum
+  writes.go        new folders, moves, delete to trash, resumable uploads, sync listings
+  tether.go        Reach from anywhere: runs burrow-tether, invites phones, the bridged listener
+  tether/          burrow-tether (Rust): the tethersys bridge, and `connect` for a computer
+  *_test.go        integration tests through real HTTP (httptest): permissions, security, devices, writes
+  web/             embedded: app/ (the app in the browser and in the desktop window), visit.html with share.js and send.js (the page behind a link), ailink.html, aiconsent.html
 internal/look/   the components and typeface of every page visitors see: web/visit.html (share pages), web/ailink.html, web/aiconsent.html, internal/sendpage, internal/broker/site, desktop/send
 android/         the phone app: shared/ (Kotlin Multiplatform core) and app/ (Jetpack Compose); see section 16
 deploy/truenas-app.yaml   TrueNAS "Install via YAML" template
@@ -241,7 +242,7 @@ Every file access goes through `resolve`. Share access additionally checks that 
 - **Serving files** uses `http.ServeContent` on the open file, so Range requests work and whole files go out through `sendfile` (no copy through Go's memory).
 
 ### Uploads (drops, shared folders)
-- **Whole folders (`sends.go`, `web/send.js`):** the page behind a link, the web UI and the app all send this way, under `/s/<id>/send-…`, `/api/send/…?dir=` and `/api/shares/{id}/send/…`.
+- **Whole folders (`sends.go`, `server/web/send.js`):** the page behind a link, the web UI and the app all send this way, under `/s/<id>/send-…`, `/api/send/…?dir=` and `/api/shares/{id}/send/…`.
   - **Lines** (`lines.go`): behind a proxy that speaks HTTP/2 the page has one connection, and one lost packet holds up everything. The page then opens up to ten WebSockets at `send-line` (`/send/line/<handle>` for a code), and pieces and bundles go over them one after another, answered by the same handlers. Without WebSockets they go as ordinary requests.
   - `list` takes path, size and date of every file, 1,000 at a time, and answers what is there already. A file is known by where it goes and those three, never by what the browser remembers, so the same folder dropped again in another browser, at another address, days later, goes on where it stopped. With the last part, the room for everything missing is checked (507) and held against other sends for a day.
   - `piece` takes bytes of one 8 MB block. Blocks come five at a time in any order, in as many requests as the line or a proxy (413) demands. Each counts once its SHA-256 matches the page's; what arrives before a break is kept. A new request for a block ends a hanging older one, and 60 silent seconds end a request.
@@ -358,7 +359,7 @@ File drops and recipient uploads write to `/drop`, which sits outside every fold
 
 ## 13. UI design rules
 
-The browser gets the app in `web/app` from every server (`pageRoutes` in `connecthost.go`). A server without accounts tells it so with `alone` in its state (`alone.go`), and what needs an account isn't shown. All colors and sizes are tokens in `web/app/tokens.css`, with a light and a dark set, and the pages for visitors use the same ones (`internal/look`). Nothing explains itself in a bubble or an info icon; a test in `web/app/test/_test.mjs` looks for that. The phone app has the same colors in `ui/net/Look.kt`.
+The browser gets the app in `server/web/app` from every server (`pageRoutes` in `connecthost.go`). A server without accounts tells it so with `alone` in its state (`alone.go`), and what needs an account isn't shown. All colors and sizes are tokens in `server/web/app/tokens.css`, with a light and a dark set, and the pages for visitors use the same ones (`internal/look`). Nothing explains itself in a bubble or an info icon; a test in `server/web/app/test/_test.mjs` looks for that. The phone app has the same colors in `ui/net/Look.kt`.
 
 ---
 
@@ -525,7 +526,7 @@ The QR code carries the home address (`lan_url`, or the address the browser used
 - **Its certificate.** Over the bridge a phone can check nothing but the pins it was told last. So with `BURROW_TLS_CERT`, phones are told a second pin: that of the self-signed certificate in `state/tls`, which stays. The bridged listener shows the certificate from the settings until that is replaced for the first time, for phones that were paired before, and its own from then on (`tetherCert`).
 - **Phones.** `POST /api/device/tether` (inside the channel) returns a one-use invite that lasts 10 minutes, tagged `device:<id>`. The server info carries the bridge id while it runs. Invites are credentials and are never logged. `reconcile` forgets every tagged peer whose device is gone. It runs on start, after any device or user removal, and every 10 minutes, so the offline `reset-password` command is caught up too. tethersys checks trust on every forwarded stream, so a removed phone is cut off even on a connection it already had open.
 - **App.** One tethersys node per app (`Tether`), started only when a paired Burrow reports a bridge. `Connection` joins in the background after a successful request, then `NetworkRoutes` adds `https://127.0.0.1:<port>` as the last address on every network. The TLS client accepts it through the certificate pin (the name doesn't match, the pin does), and the channel inside is unchanged. A friend's Burrow (`Place.Peer`) works the same way through its own `Connection`. If the native library can't load, `Tether.usable` is false and nothing else changes.
-- **Builds.** `tether/Cargo.toml` pins the tethersys revision. `android/tether/build.sh` builds the app's library at that same revision (cargo-ndk: arm64-v8a and x86_64, size-optimized), plus a host copy for the JVM tests, and copies the Kotlin bindings, which are committed. CI checks that they match. Release APKs carry the arm64 library only, compressed (about 7 MB of the APK); phones with other ABIs install as before and simply don't use tethersys. The Docker image cross-compiles both programs on the build machine (Go with `GOARCH`, Rust with cargo-zigbuild to static musl), so the multi-arch build doesn't compile under emulation.
+- **Builds.** `server/tether/Cargo.toml` pins the tethersys revision. `android/tether/build.sh` builds the app's library at that same revision (cargo-ndk: arm64-v8a and x86_64, size-optimized), plus a host copy for the JVM tests, and copies the Kotlin bindings, which are committed. CI checks that they match. Release APKs carry the arm64 library only, compressed (about 7 MB of the APK); phones with other ABIs install as before and simply don't use tethersys. The Docker image cross-compiles both programs on the build machine (Go with `GOARCH`, Rust with cargo-zigbuild to static musl), so the multi-arch build doesn't compile under emulation.
 - **Tests.** `tether_test.go` checks the bridged listener on its own (public routes only, no loopback trust, the device list) and, with `BURROW_TEST_TETHER_BIN`, the real bridge: turned on, an invite through the channel, `burrow-tether connect` joining it, the channel over the forward with the certificate pin, the phone removed and cut off, and turned off again. The app's `TetherTest` runs the real server and bridge with the app's own `Connection` and the native library through JNA. It joins in the background, reaches Burrow over the forward once the public address stops answering, and forgets the bridge when the phone is removed.
 
 ## 16e. Crashes, freezes and getting going again (`android/.../work/Problems.kt`, `reports.go`)
@@ -547,6 +548,6 @@ The QR code carries the home address (`lan_url`, or the address the browser used
 
 ## 18. Contributing
 
-- **Run the tests:** `go test ./...`. For a manual run: `BURROW_DATA=./testdata BURROW_STATE=./state BURROW_DROP=./drop go run .`, then open `https://localhost:47823`. For the phone app, see `android/` and the README.
+- **Run the tests:** `go test ./...`. For a manual run: `BURROW_DATA=./testdata BURROW_STATE=./state BURROW_DROP=./drop go run ./server`, then open `https://localhost:47823`. For the phone app, see `android/` and the README.
 - **Conventions:** errors go through `httpErr`, JSON through `readJSON` and `writeJSON`, and handlers get the user with `userOf(r)`. A new library-facing endpoint needs a grant check (`resolveFor`, `canReach` or `scope`) and a test in `users_test.go`.
 - **Keep it pointer-based:** links and shared folders must never copy library files or create folders before they're needed.

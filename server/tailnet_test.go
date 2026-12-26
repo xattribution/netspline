@@ -3,7 +3,7 @@
 package main
 
 // The server in a Tailscale network, against Tailscale's own test control server: no
-// account, no internet. go test -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -run Tailnet .
+// account, no internet. go test -tags tailscale,ts_omit_debug,ts_omit_peerapiserver -run Tailnet ./server
 
 import (
 	"context"

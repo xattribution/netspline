@@ -1,7 +1,7 @@
 // The page behind a link that takes files, in Chromium with real files and folders,
 // against a real server.
 //
-//   node web/test/_share.mjs [name part]
+//   node server/web/test/_share.mjs [name part]
 //
 // Builds Burrow with go, or uses the program in BURROW_BIN. Needs Playwright with Chromium.
 import assert from 'node:assert/strict';
@@ -21,9 +21,9 @@ try { pw = need('playwright'); } catch { pw = createRequire(process.env.NODE_PAT
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // Burrow's own certificate, on this machine only
 process.removeAllListeners('warning');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'burrow-share-'));
-const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
 const bin = process.env.BURROW_BIN || path.join(tmp, 'burrow');
-if (!process.env.BURROW_BIN) execSync(`go build -o ${bin} .`, { cwd: root, stdio: 'inherit' });
+if (!process.env.BURROW_BIN) execSync(`go build -o ${bin} ./server`, { cwd: root, stdio: 'inherit' });
 const pick = process.argv[2] || '';
 let failed = 0, ran = 0, nr = 0;
 

@@ -49,7 +49,7 @@ jobs:
       - name: App
         run: |
           mkdir -p dist/linux
-          CGO_ENABLED=0 go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/linux/$APP_SLUG-node" .
+          CGO_ENABLED=0 go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/linux/$APP_SLUG-node" ./server
           (cd desktop && go vet ./... && go test ./send && go build -tags production -trimpath -ldflags "-s -w" -o "../dist/linux/$APP_SLUG-desktop" .)
           desktop/package/linux.sh "$VERSION" dist/linux
           sh desktop/package/send.sh "$VERSION"
@@ -69,13 +69,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install -g playwright@1.63.0 && playwright install --with-deps chromium
-      - run: node web/app/test/_test.mjs
-      - run: node web/app/test/_real.mjs   # the real program: a server, a computer that joins it, a browser at both
+      - run: node server/web/app/test/_test.mjs
+      - run: node server/web/app/test/_real.mjs   # the real program: a server, a computer that joins it, a browser at both
         if: success() || failure()
       # real folders dropped on the page behind a link, against a real Burrow
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: node web/test/_share.mjs
+      - run: node server/web/test/_share.mjs
 
   # One state folder: a released Burrow, this one as its own Connect server, and back.
   upgrade:
@@ -121,7 +121,7 @@ jobs:
       - run: go vet ./...
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' . 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Explorer
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -182,10 +182,10 @@ jobs:
       - name: Names, from desktop/main.go
         shell: bash
         run: sh desktop/package/names.sh | tee -a "$GITHUB_ENV"
-      - run: go vet ./... && go vet -tags applib . # that is how it goes into the iPhone app
+      - run: go vet ./... && go vet -tags applib ./server # that is how it goes into the iPhone app
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' . 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Finder
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -194,7 +194,7 @@ jobs:
         run: |
           mkdir -p dist/mac
           for a in arm64 amd64; do
-            CGO_ENABLED=0 GOARCH=$a go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/mac/node-$a .
+            CGO_ENABLED=0 GOARCH=$a go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/mac/node-$a ./server
           done
           lipo -create -output "dist/mac/$APP_SLUG-node" dist/mac/node-arm64 dist/mac/node-amd64
           desktop/package/mac.sh "$VERSION" dist/mac

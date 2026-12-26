@@ -53,7 +53,7 @@ func TestPageAndPrograms(t *testing.T) {
 }
 
 func TestSameAsTheApp(t *testing.T) {
-	for ours, theirs := range map[string]string{"tokens.css": "../../web/app/tokens.css", "icon.svg": "../../web/app/icon.svg"} {
+	for ours, theirs := range map[string]string{"tokens.css": "../../server/web/app/tokens.css", "icon.svg": "../../server/web/app/icon.svg"} {
 		a, _ := files.ReadFile(ours)
 		b, err := os.ReadFile(theirs)
 		if err != nil || !bytes.Equal(a, b) {

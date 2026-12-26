@@ -17,7 +17,7 @@ files() { # one path a line -> jobs
       apple/*.md) echo server ;;
       apple/*) echo mac ;;
       desktop/*) echo linux windows mac ;;
-      web/*|internal/help/*) echo web server container preview native test ;;
+      server/web/*|internal/help/*) echo web server container preview native test ;;
       docs/*|README.md|deploy/*.md|deploy/netspline-image|.github/workflows/channel.yml) echo server ;;
       '') ;;
       *) echo "$ALL" ;;

@@ -4,11 +4,11 @@ One SwiftUI code base in Apple's own controls. iOS 26, iPadOS 26 and macOS 26 or
 
 | | |
 |---|---|
-| `NetsplineKit/` | The calls of the app (the same that `web/app` makes) as Swift functions. `Netspline` is what screens use. Below it is a `Wire`: `Inside` or `Program` |
+| `NetsplineKit/` | The calls of the app (the same that `server/web/app` makes) as Swift functions. `Netspline` is what screens use. Below it is a `Wire`: `Inside` or `Program` |
 | `App/` | The screens and the model. `Engine.swift` is the only file that knows which of the two it is. `Desk.swift` is what one window shows and where it can go. `Memory.swift` keeps what was seen for the next start and for times without a connection. `Phone/` is only for iPhone and iPad: photo backup, time in the background, Quick Look and the player. `Mac/` is only for the Mac: the window with its sidebar, table, icons and preview, menus, settings, first start, menu bar item, drag and drop |
 | `Share/`, `Handover/` | Netspline in the share sheet of other apps, and what it and the app leave for each other |
 | `Netspline.xcodeproj` | The targets **Netspline** (iPhone and iPad, `com.netspline.app`), **Netspline Share** (`com.netspline.app.share`, inside it), **Netspline Mac** (`com.netspline.desktop`) and **UITests**. New files in these folders belong to them by themselves |
-| `../lib.go` | The program as a library, only in builds with the tag `applib` |
+| `../server/lib.go` | The program as a library, only in builds with the tag `applib` |
 
 **iPhone and iPad** have the program inside the app (`Inside`). A call goes straight to the handler, without a port that other apps could reach and that would die whenever the system suspends the app.
 
@@ -35,7 +35,7 @@ On a server someone chose, signing in and **Add this device** on its page is all
 ```
 apple/test.sh                       # NetsplineKit against a real server on this Mac, both ways
 apple/simulator.sh "iPhone 18 Pro"  # the app itself: sign in, open, send, be suspended and come back, a link for certain people
-go test -tags applib -run TestLib . # the library alone, on any system
+go test -tags applib -run TestLib ./server # the library alone, on any system
 ```
 
 `linkForTwoPeople` and `nobodyElseGetsIn` try the doors: a stranger with a link that is for two others, a browser that was left signed in, an answer meant for another device, another person of the same server, and a device that was taken off the list. `mail.py` is the mail server for the codes people get.

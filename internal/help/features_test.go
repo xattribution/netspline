@@ -182,7 +182,7 @@ func goErrors(t *testing.T) (out []string) {
 			out = append(out, s)
 		}
 	}
-	for _, g := range []string{"*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/burrow-connect/*.go", "desktop/*.go"} {
+	for _, g := range []string{"server/*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/burrow-connect/*.go", "desktop/*.go"} {
 		fs, _ := filepath.Glob("../../" + g)
 		for _, f := range fs {
 			if strings.HasSuffix(f, "_test.go") {
@@ -243,7 +243,7 @@ func features(t *testing.T) []feature {
 		}
 	}
 
-	app := read(t, "web/app/*.js")
+	app := read(t, "server/web/app/*.js")
 	titles := regexp.MustCompile(`const TITLES = \{(.*)\};`).FindStringSubmatch(app)
 	if titles == nil {
 		t.Fatal("main.js has no TITLES any more")
@@ -265,7 +265,7 @@ func features(t *testing.T) []feature {
 		}
 	}
 
-	find("tool", read(t, "mcp.go", "aidevices.go"), `Name: "([a-z_]+)", group`)
+	find("tool", read(t, "server/mcp.go", "server/aidevices.go"), `Name: "([a-z_]+)", group`)
 
 	// the phone app: plain composables, and its own parts (ui/net/Kit.kt)
 	phone := "android/app/src/main/kotlin/com/netspline/app/ui/"
@@ -282,7 +282,7 @@ func features(t *testing.T) []feature {
 		add("error", e)
 	}
 
-	for _, m := range regexp.MustCompile(`"(BURROW_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "*.go", "cmd/burrow-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
+	for _, m := range regexp.MustCompile(`"(BURROW_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "server/*.go", "cmd/burrow-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
 		if !strings.Contains(m[1], "_TEST") {
 			add("env", m[1])
 		}
@@ -292,7 +292,7 @@ func features(t *testing.T) []feature {
 	}
 
 	find("page", read(t, "internal/broker/server.go"), `page\("(?:GET|POST) (/[^"]*)"`)
-	for _, m := range regexp.MustCompile(`"((?:GET |POST |PUT |PATCH |DELETE )?/(?:api|mcp|s|open|ticket|healthz)[^"]*)"[,:]`).FindAllStringSubmatch(read(t, "appapi.go", "api.go", "devices.go", "writes.go"), -1) {
+	for _, m := range regexp.MustCompile(`"((?:GET |POST |PUT |PATCH |DELETE )?/(?:api|mcp|s|open|ticket|healthz)[^"]*)"[,:]`).FindAllStringSubmatch(read(t, "server/appapi.go", "server/api.go", "server/devices.go", "server/writes.go"), -1) {
 		add("route", m[1])
 	}
 

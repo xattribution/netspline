@@ -29,7 +29,7 @@ printf 'candles\n' > "$D/data/Family/List.txt"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve -nodes -days 30 -subj /CN=localhost \
   -addext subjectAltName=DNS:localhost,IP:127.0.0.1 -addext extendedKeyUsage=serverAuth \
   -keyout "$D/key.pem" -out "$D/cert.pem" 2>/dev/null
-(cd "$HERE/.." && go build -o "$HERE/build/burrow" .)
+(cd "$HERE/.." && go build -o "$HERE/build/burrow" ./server)
 BURROW_ADDR=127.0.0.1:48823 BURROW_PUBLIC_ADDR=127.0.0.1:48824 BURROW_DATA="$D/data" BURROW_DROP="$D/drop" BURROW_STATE="$D/state" \
   BURROW_TLS_CERT="$D/cert.pem" BURROW_TLS_KEY="$D/key.pem" BURROW_SERVE_CONNECT=https://localhost:48824 BURROW_NAME=Atlas \
   BURROW_LAN_URL=https://127.0.0.1:48823 BURROW_CONNECT_GOOGLE_CLIENT_ID=nobody BURROW_CONNECT_GOOGLE_CLIENT_SECRET=nothing BURROW_CONNECT_STUN_ADDR=127.0.0.1:0 nohup "$HERE/build/burrow" > "$D/log" 2>&1 &

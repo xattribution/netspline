@@ -238,12 +238,12 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
 
         /** Built once per test run. */
         val connect: File by lazy { build("connect-test", "./cmd/burrow-connect") }
-        val program: File by lazy { build("test-server", ".") }
+        val program: File by lazy { build("test-server", "./server") }
         /** The server with two lines changed on the way into the compiler; see [ConnectWorld.hostile]. */
         private val liar: File by lazy {
             val tmp = Files.createTempDirectory("liar").toFile()
             fun patched(file: String, old: String, new: String): String {
-                val src = File(repo, file).canonicalFile
+                val src = File(repo, "server/$file").canonicalFile
                 val text = src.readText()
                 check(old in text) { "$file has changed: $old" }
                 val out = File(tmp, file).apply { writeText(text.replace(old, new)) }
@@ -254,7 +254,7 @@ class ConnectWorld(private val passwords: Boolean = false) : AutoCloseable {
                 patched("api.go", "	es := []Entry{e}\n", "	if e.Name == \"evil.txt\" {\n		e.Name = os.Getenv(\"TEST_LIE\")\n	}\n	es := []Entry{e}\n"),
                 patched("writes.go", "	out := []syncEntry{}\n", "	out := []syncEntry{{Path: os.Getenv(\"TEST_LIE\"), Size: 23, Mtime: 1}}\n"),
             ).joinToString(",") + "}}")
-            build("test-liar", ".", "-overlay", overlay.path)
+            build("test-liar", "./server", "-overlay", overlay.path)
         }
         val interop: File by lazy { build("interop-test", "./android/shared/src/jvmTest/interop") }
 

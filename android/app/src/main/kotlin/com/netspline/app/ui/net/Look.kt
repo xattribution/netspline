@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.netspline.app.R
 
-/** The colors of web/app/tokens.css, under the same names: every hue has one job, and yellow is folders. */
+/** The colors of server/web/app/tokens.css, under the same names: every hue has one job, and yellow is folders. */
 class Look(
     val dark: Boolean,
     val page: Color, val surface: Color, val fill: Color, val fill2: Color, val field: Color, val fieldLine: Color,
@@ -138,7 +138,7 @@ private val typography = Typography(
     titleLarge = Type.xl, titleMedium = Type.mBold, titleSmall = Type.mBold, bodyLarge = Type.m, bodyMedium = Type.m, bodySmall = Type.s, labelLarge = Type.mBold, labelMedium = Type.sBold, labelSmall = Type.sBold,
 )
 
-// ---- icons: the set of web/app/util.js, 24 px, 1.75 px lines ----
+// ---- icons: the set of server/web/app/util.js, 24 px, 1.75 px lines ----
 
 private fun line(name: String, d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = 1.75f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 private fun solid(name: String, d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(d), fill = SolidColor(Color.Black)).build()

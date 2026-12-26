@@ -57,7 +57,7 @@ async function photos(dir) {
 }
 await photos(path.join(TMP, 'media'));
 process.env.MOCK_MEDIA = path.join(TMP, 'media');
-const { serve, world } = await import(path.join(ROOT, 'web/app/test/_mock.mjs'));
+const { serve, world } = await import(path.join(ROOT, 'server/web/app/test/_mock.mjs'));
 
 // ---- where a picture is taken ----
 
@@ -95,7 +95,7 @@ async function site() {
 // program builds and starts the program that has the files, with the wiki's own environment.
 let built;
 function program(args, env) {
-  built ||= (execFileSync('go', ['build', '-tags', 'nowiki', '-o', path.join(TMP, 'burrow'), '.'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'burrow'));
+  built ||= (execFileSync('go', ['build', '-tags', 'nowiki', '-o', path.join(TMP, 'burrow'), './server'], { cwd: ROOT, stdio: 'inherit' }), path.join(TMP, 'burrow'));
   const c = spawn(built, args, { env: { PATH: process.env.PATH, HOME: TMP, TZ: process.env.TZ, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   c.said = '';
   c.stdout.on('data', b => { c.said += b; }); c.stderr.on('data', b => { c.said += b; });

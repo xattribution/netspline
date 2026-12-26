@@ -224,7 +224,7 @@ func TestServed(t *testing.T) {
 // The app, the website and the self-hosted server link to pages by name.
 func TestLinksFromOutside(t *testing.T) {
 	w := built(t)
-	for _, g := range []string{"web/*.js", "web/app/*.js", "internal/broker/site/*"} {
+	for _, g := range []string{"server/web/*.js", "server/web/app/*.js", "internal/broker/site/*"} {
 		fs, _ := filepath.Glob("../../" + g)
 		for _, f := range fs {
 			b, _ := os.ReadFile(f)
@@ -238,14 +238,14 @@ func TestLinksFromOutside(t *testing.T) {
 	}
 	// the app doesn't put help beside what it is about; it has one way in
 	for _, f := range []string{"nav.js", "server.js", "settings.js"} {
-		if b, _ := os.ReadFile("../../web/app/" + f); !strings.Contains(string(b), "helpURL()") {
+		if b, _ := os.ReadFile("../../server/web/app/" + f); !strings.Contains(string(b), "helpURL()") {
 			t.Errorf("no way to the help in %s", f)
 		}
 	}
 }
 
 func TestTokensAreTheApps(t *testing.T) {
-	for a, b := range map[string]string{"web/tokens.css": "../../web/app/tokens.css", "web/icon.svg": "../../web/app/icon.svg"} {
+	for a, b := range map[string]string{"web/tokens.css": "../../server/web/app/tokens.css", "web/icon.svg": "../../server/web/app/icon.svg"} {
 		x, err := os.ReadFile(a)
 		y, err2 := os.ReadFile(b)
 		if err != nil || err2 != nil || !bytes.Equal(x, y) {

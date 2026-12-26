@@ -64,14 +64,14 @@ One name in each codebase:
 | Where | What |
 |---|---|
 | `internal/product/product.go` | `Name` and `ID` (the link address and the names of files) |
-| `web/app/index.html` | `<title>` |
+| `server/web/app/index.html` | `<title>` |
 | `desktop/main.go` | `appName`, `appID`, `scheme`. The packages, installers and the `connect` workflow read these |
 | `android/app/build.gradle.kts` | the `netspline` line of `editions` (application ID, name, link scheme) and the default server above it; the flavor's own name also appears in `release.yml`, `android/ci/device-tests.sh` and the tests |
 | `desktop/build/icons.mjs` | the icon: shape and colors. Running it redraws every file, for all apps and the site |
 
 `go test ./internal/product` fails when the first three don't agree. A server can be given another name without a build, with `BURROW_CONNECT_NAME`.
 
-Also by hand: the tests that expect `Netspline` on screen (`web/app/test/_test.mjs`) or `netspline://` (`internal/broker`), the comment at the top of `internal/drive/drive.go`, this file, `docs/CONNECT.md`, the README and `deploy/connect/`.
+Also by hand: the tests that expect `Netspline` on screen (`server/web/app/test/_test.mjs`) or `netspline://` (`internal/broker`), the comment at the top of `internal/drive/drive.go`, this file, `docs/CONNECT.md`, the README and `deploy/connect/`.
 
 IDs that can't change after the first release without people losing something:
 

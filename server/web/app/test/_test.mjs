@@ -1,6 +1,6 @@
 // The app's main flows, in Chromium, against the stand-in node in _mock.mjs.
 //
-//   node web/app/test/_test.mjs [name part]
+//   node server/web/app/test/_test.mjs [name part]
 //
 // Needs Playwright with Chromium; NODE_PATH or a global install both work.
 import assert from 'node:assert/strict';
