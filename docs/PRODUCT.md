@@ -41,21 +41,21 @@ One plan, **$4.99 a month or $39 a year** per household, 30 days free without a 
 
 ## Name and trademark
 
-The owner's choice, for now: the consumer edition is **Netspline**. The self-hosted open-source project stays **Burrow**. The owner likes Burrow and may still change this, so it is built to be easy to change until the first store upload.
+The owner's choice, for now: the consumer edition is **Netspline**. The self-hosted open-source project stays **Netspline**. The owner likes Netspline and may still change this, so it is built to be easy to change until the first store upload.
 
 | Address | For | State |
 |---|---|---|
 | `netspline.com` | the website | owned by the owner, not set up |
-| `connect.netspline.com` | the Connect server | not set up. Desktop builds have no default server until it runs; the Android app already names this one, so signing in there works only with `BURROW_CONNECT_URL` set at build time until then |
+| `connect.netspline.com` | the Connect server | not set up. Desktop builds have no default server until it runs; the Android app already names this one, so signing in there works only with `NETSPLINE_CONNECT_URL` set at build time until then |
 | `<random>.eezg.net` | share links, on a domain of their own | owned by the owner, not set up |
 
-Why not Burrow for the paid product:
+Why not Netspline for the paid product:
 
 - US registration 6082004, BURROW, class 42, software as a service [S]. Its maintenance grace period may have ended around 2026-12-16 [U], so check USPTO TSDR. Unregistered rights could survive a cancellation.
 - "Burrow for Mac" is a file manager on sale now [S]: the closest risk of confusion.
 - burrow.com belongs to the furniture company [S]. The status of burrow.dev is unknown.
 
-**Netspline hasn't been searched as a trademark.** Have a lawyer do that before the first store upload. Against it: it is longer, harder to say, and tells a newcomer less than Burrow does [J].
+**Netspline hasn't been searched as a trademark.** Have a lawyer do that before the first store upload. Against it: it is longer, harder to say, and tells a newcomer less than Netspline does [J].
 
 ### Changing the name
 
@@ -69,7 +69,7 @@ One name in each codebase:
 | `android/app/build.gradle.kts` | the `netspline` line of `editions` (application ID, name, link scheme) and the default server above it; the flavor's own name also appears in `release.yml`, `android/ci/device-tests.sh` and the tests |
 | `desktop/build/icons.mjs` | the icon: shape and colors. Running it redraws every file, for all apps and the site |
 
-`go test ./internal/product` fails when the first three don't agree. A server can be given another name without a build, with `BURROW_CONNECT_NAME`.
+`go test ./internal/product` fails when the first three don't agree. A server can be given another name without a build, with `NETSPLINE_CONNECT_NAME`.
 
 Also by hand: the tests that expect `Netspline` on screen (`server/web/app/test/_test.mjs`) or `netspline://` (`internal/broker`), the comment at the top of `internal/drive/drive.go`, this file, `docs/CONNECT.md`, the README and `deploy/connect/`.
 
@@ -77,13 +77,13 @@ IDs that can't change after the first release without people losing something:
 
 | ID | Value |
 |---|---|
-| Links that open the app | `netspline://`. The server also accepts `burrow://signin`, for the Burrow build of the phone app |
+| Links that open the app | `netspline://`. The server also accepts `burrow://signin`, for the Netspline build of the phone app |
 | Mac bundle, Windows and Linux app | `com.netspline.desktop` |
 | Android | `com.netspline.app` |
 | Settings and keys on a computer | the `Netspline` folder in `%LocalAppData%`, `~/Library/Application Support` or `~/.config` |
 | The drive | the `Netspline` folder in the home folder |
 
-What stays `burrow` whatever the product is called: the Go module and command, `BURROW_…` variables, header names, labels inside keys, signatures and the tunnel (`burrow-account-v1`, `burrow-tunnel/1`), `.burrow-` files, `burrow-connect`, `burrow-tether`, the container image and the self-hosted web pages. Changing those would stop old and new devices from understanding each other, or rename the open-source project. A NAS that joined an account runs the Burrow image.
+What stays `burrow` whatever the product is called: the Go module and command, `NETSPLINE_…` variables, header names, labels inside keys, signatures and the tunnel (`burrow-account-v1`, `burrow-tunnel/1`), `.burrow-` files, `netspline-connect`, `netspline-tether`, the container image and the self-hosted web pages. Changing those would stop old and new devices from understanding each other, or rename the open-source project. A NAS that joined an account runs the Netspline image.
 
 ## Store rules that shape the build
 
