@@ -5,7 +5,7 @@
 # tether/Cargo.toml, so both ends always speak the same protocol.
 #
 # Needs Rust, cargo-ndk and the Android NDK (ANDROID_NDK_HOME). Without the
-# library the app still builds and runs; it just can't reach Burrow over tethersys.
+# library the app still builds and runs; it just can't reach the server over tethersys.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)

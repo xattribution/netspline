@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts a Burrow server for the device tests, reachable from the Android
+# Starts a server server for the device tests, reachable from the Android
 # emulator at 10.0.2.2, with a small library and an admin signed in (cookies).
 set -euo pipefail
 W="${RUNNER_TEMP:-/tmp}/burrow-ci"

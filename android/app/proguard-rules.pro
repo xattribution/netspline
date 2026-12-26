@@ -1,10 +1,10 @@
 # kotlinx.serialization: keep generated serializers of the shared models
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**
--keepclassmembers class io.github.xattribution.burrow.** {
+-keepclassmembers class com.netspline.app.** {
     *** Companion;
 }
--keepclasseswithmembers class io.github.xattribution.burrow.** {
+-keepclasseswithmembers class com.netspline.app.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 # BouncyCastle: only the lightweight ML-KEM and X25519 classes are used, by name

@@ -7,12 +7,15 @@ plugins {
 
 // Release builds take their version from the tag (v1.2.3 -> 1.2.3) and are signed
 // with the key in the CI secrets; local builds are debug-signed.
-val versionTag = System.getenv("BURROW_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.0-dev"
+/** A setting of the build. BURROW_… is what it was called before; the new name wins. */
+fun setting(name: String): String? = listOf("NETSPLINE_", "BURROW_").firstNotNullOfOrNull { providers.environmentVariable(it + name).orNull?.trim()?.ifEmpty { null } }
+
+val versionTag = setting("VERSION")?.removePrefix("v") ?: "0.1.0-dev"
 val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+)""").find(versionTag)?.destructured?.toList()?.map { it.toInt() } ?: listOf(0, 1, 0)
 
-// The Connect server the app signs in to; BURROW_CONNECT_URL names another.
-val connectUrl = providers.environmentVariable("BURROW_CONNECT_URL").getOrElse("").trim().trimEnd('/').ifEmpty { "https://connect.netspline.com" }
-require(Regex("https?://[A-Za-z0-9.:-]+").matches(connectUrl)) { "BURROW_CONNECT_URL must look like https://connect.example.com" }
+// The Connect server the app signs in to; NETSPLINE_CONNECT_URL names another.
+val connectUrl = setting("CONNECT_URL")?.trimEnd('/') ?: "https://connect.netspline.com"
+require(Regex("https?://[A-Za-z0-9.:-]+").matches(connectUrl)) { "NETSPLINE_CONNECT_URL must look like https://connect.example.com" }
 
 // What the app is called on Android, and the scheme of the links that open it. Phones that have
 // the app take a new version only under the same id, signed with the same key.
@@ -21,7 +24,7 @@ val appName = "Netspline"
 val appScheme = "netspline"
 
 android {
-    namespace = "io.github.xattribution.burrow"
+    namespace = "com.netspline.app"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -86,7 +89,7 @@ android {
         unitTests.all {
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.systemProperty("robolectric.logging", "stdout")
-            it.systemProperty("burrow.repo", rootProject.projectDir.parentFile.absolutePath)
+            it.systemProperty("netspline.repo", rootProject.projectDir.parentFile.absolutePath)
             // tether/build.sh puts a host build of the tethersys library here
             it.systemProperty("jna.library.path", rootProject.projectDir.resolve("tether/build/host").absolutePath)
             it.maxHeapSize = "3g"
@@ -104,7 +107,7 @@ android {
 }
 
 // Phones are arm64. The x86_64 tethersys library (for emulators) stays out of
-// release builds; other ABIs still install and just don't reach Burrow over tethersys.
+// release builds; other ABIs still install and just don't reach the server over tethersys.
 androidComponents {
     onVariants(selector().withBuildType("release")) { v ->
         v.packaging.jniLibs.excludes.add("lib/x86_64/libtethersys_ffi.so")

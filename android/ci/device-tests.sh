@@ -12,16 +12,16 @@ link() {
 echo "== instrumented tests"
 adb install -r -g "$APKS/burrow/debug/app-burrow-debug.apk"
 adb install -r "$APKS/androidTest/burrow/debug/app-burrow-debug-androidTest.apk"
-adb shell "am instrument -w -r -e link '$(link)' io.github.xattribution.burrow.test/androidx.test.runner.AndroidJUnitRunner" | tee "$W/instrument.txt"
+adb shell "am instrument -w -r -e link '$(link)' com.netspline.app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$W/instrument.txt"
 if grep -q 'FAILURES!!!\|INSTRUMENTATION_FAILED\|Process crashed' "$W/instrument.txt" || ! grep -q '^OK (' "$W/instrument.txt"; then
   echo "instrumented tests failed"; tail -40 "$W/server.log"; exit 1
 fi
 
 echo "== release build"
-adb uninstall io.github.xattribution.burrow > /dev/null || true
+adb uninstall com.netspline.app > /dev/null || true
 adb install -g "$APKS/burrow/release/app-burrow-release.apk"
 L=$(link)
-adb shell "am start -W -a android.intent.action.VIEW -d '$L' io.github.xattribution.burrow"
+adb shell "am start -W -a android.intent.action.VIEW -d '$L' com.netspline.app"
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$W/ui.xml" > /dev/null 2>&1; }
 # wait_for TEXT [TAPPED]: with TAPPED, that is tapped again now and then while it is still on
@@ -61,8 +61,8 @@ echo "release build: paired, browsed and opened a file"
 # Android refuses a second app that claims a provider or permission of the first
 echo "== the Netspline edition beside it"
 adb install -g "$APKS/netspline/release/app-netspline-release.apk"
-adb shell "am start -W -n com.netspline.app/io.github.xattribution.burrow.ui.MainActivity"
+adb shell "am start -W -n com.netspline.app/com.netspline.app.ui.MainActivity"
 wait_for "Continue with Google"
 wait_for "Use my own server"
-adb shell pm list packages | grep '^package:io.github.xattribution.burrow$' > /dev/null
+adb shell pm list packages | grep '^package:com.netspline.app$' > /dev/null
 echo "both editions are installed, and Netspline shows its first screen"

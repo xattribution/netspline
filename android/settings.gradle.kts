@@ -16,5 +16,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "burrow-android"
+rootProject.name = "netspline-android"
 include(":shared", ":app")
