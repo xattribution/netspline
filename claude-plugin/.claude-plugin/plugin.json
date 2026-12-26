@@ -1,7 +1,7 @@
 {
   "name": "netspline",
   "displayName": "Netspline",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Search, read, share and organize the files on your Netspline NAS from Claude Code, approving each call: the Netspline MCP tools plus /netspline:find, /netspline:share, /netspline:links, /netspline:changes and /netspline:drop.",
   "author": {
     "name": "xattribution",

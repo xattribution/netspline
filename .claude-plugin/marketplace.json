@@ -10,6 +10,11 @@
       "name": "netspline",
       "source": "./claude-plugin",
       "description": "Search, read and share the files on your Netspline NAS from Claude Code."
+    },
+    {
+      "name": "burrow",
+      "source": "./claude-plugin",
+      "description": "The name this plugin had first, for people who installed it then. New installs use netspline."
     }
   ]
 }
