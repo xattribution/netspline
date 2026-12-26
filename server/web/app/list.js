@@ -1,6 +1,7 @@
 // The file list: rows or a grid, drawn only for what is on screen, so a folder with
 // tens of thousands of files opens and scrolls like one with ten.
 import { h, icon, size, shortDate, iconBtn, peerURL } from './util.js';
+import { page } from './frame.js';
 
 const coarse = matchMedia('(pointer: coarse)');
 const THUMB = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
@@ -29,7 +30,7 @@ export class FileList {
     this.canvas = h('div', { class: 'canvas', role: 'rowgroup' });
     this.el = h('div', { class: 'files', role: 'grid', 'aria-multiselectable': 'true', 'aria-label': 'Files' }, this.canvas);
     this.onview = () => { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); };
-    addEventListener('scroll', this.onview, { passive: true });
+    addEventListener('scroll', this.onview, { passive: true, capture: true });
     this.ro = new ResizeObserver(this.onview);
     this.ro.observe(this.el);
     this.el.addEventListener('keydown', e => this.key(e));
@@ -58,7 +59,7 @@ export class FileList {
     for (const t of ['pointerup', 'pointercancel', 'pointermove']) this.el.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) stop(); });
     this.el.addEventListener('pointerover', e => { const en = e.pointerType === 'mouse' && this.at(e.target); if (en?.dir) { clearTimeout(this.warmT); this.warmT = setTimeout(() => this.on.warm?.(en), 80); } });
   }
-  destroy() { removeEventListener('scroll', this.onview); this.ro.disconnect(); cancelAnimationFrame(this.raf); this.dead = true; }
+  destroy() { removeEventListener('scroll', this.onview, { capture: true }); this.ro.disconnect(); cancelAnimationFrame(this.raf); this.dead = true; }
 
   set(entries, { grid, sort, locked, keep }) {
     const act = this.entries[this.active]?.path;
@@ -142,8 +143,8 @@ export class FileList {
     const i = this.index.get(path), was = this.nodes.has(i) && this.inView(i) && this.nodes.get(i).getBoundingClientRect().top;
     open?.();
     this.draw();
-    if (was) { const m = this.m; scrollBy(0, this.canvas.getBoundingClientRect().top + Math.floor(i / m.cols) * m.rh - was); this.draw(); }
-    if (i != null && !(this.nodes.has(i) && this.inView(i))) { const m = this.m || this.measure(); scrollBy(0, this.canvas.getBoundingClientRect().top + Math.floor(i / m.cols) * m.rh - innerHeight / 2); this.draw(); }
+    if (was) { const m = this.m; page.by(this.canvas.getBoundingClientRect().top + Math.floor(i / m.cols) * m.rh - was); this.draw(); }
+    if (i != null && !(this.nodes.has(i) && this.inView(i))) { const m = this.m || this.measure(); page.by(this.canvas.getBoundingClientRect().top + Math.floor(i / m.cols) * m.rh - innerHeight / 2); this.draw(); }
     this.mark();
   }
   inView(i) { const r = this.nodes.get(i).getBoundingClientRect(); return r.top >= 60 && r.bottom <= innerHeight; }
@@ -180,7 +181,7 @@ export class FileList {
     // bring it into view first: it may not be drawn yet
     const y = this.canvas.getBoundingClientRect().top + Math.floor(this.active / m.cols) * m.rh;
     const low = innerHeight - (parseInt(getComputedStyle(document.body).getPropertyValue('--bottom')) || 0) - 16;
-    if (y < 72) scrollBy(0, y - 72); else if (y + m.rh > low) scrollBy(0, y + m.rh - low);
+    if (y < 72) page.by(y - 72); else if (y + m.rh > low) page.by(y + m.rh - low);
     this.draw();
     this.nodes.get(this.active)?.focus({ preventScroll: true });
   }
@@ -188,8 +189,8 @@ export class FileList {
     if (ev.target.closest('button') && ev.key !== 'Escape') return;
     const e = this.entries[this.active], c = this.m?.cols || 1;
     if (!e) return;
-    const page = Math.max(1, Math.floor(innerHeight / (this.m?.rh || 48)) - 2) * c;
-    const step = { ArrowDown: c, ArrowUp: -c, ArrowRight: this.grid ? 1 : 0, ArrowLeft: this.grid ? -1 : 0, PageDown: page, PageUp: -page, Home: -1e9, End: 1e9 }[ev.key];
+    const far = Math.max(1, Math.floor(innerHeight / (this.m?.rh || 48)) - 2) * c;
+    const step = { ArrowDown: c, ArrowUp: -c, ArrowRight: this.grid ? 1 : 0, ArrowLeft: this.grid ? -1 : 0, PageDown: far, PageUp: -far, Home: -1e9, End: 1e9 }[ev.key];
     if (step) {
       ev.preventDefault();
       const to = this.active + step;

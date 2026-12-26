@@ -5,6 +5,7 @@ import { S, refresh, devices, here } from './state.js';
 import { addFolder, addPath, folderRow, mine } from './folders.js';
 import { joinCode, reviewJoin } from './devices.js';
 import { recoveryCode, signOut } from './settings.js';
+import { page } from './frame.js';
 
 // The providers' own marks and button colors, as their sign-in rules ask.
 const googleMark = () => svg('svg', { viewBox: '0 0 48 48', class: 'mark', 'aria-hidden': 'true' }, ...[
@@ -36,7 +37,7 @@ function screen(name, title, ...kids) {
   at = name;
   const h1 = h('h1', { tabindex: -1 }, title);
   put(box, h('div', { class: 'gate-in s-' + name.split(':')[0] }, name.startsWith('start') && h('img', { class: 'mark-app', src: '/app/icon.svg', alt: '', width: 56, height: 56 }), h1, kids));
-  scrollTo(0, 0);
+  page.to(0);
   if (!box.contains(document.activeElement)) (box.querySelector('[autofocus]') || h1).focus({ preventScroll: true });
   return true;
 }

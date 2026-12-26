@@ -16,6 +16,7 @@ import { navEl, navState, drawTree, readFavorites, keepMarked, host } from './na
 import { sideEl, closeForms, formOpen } from './side.js';
 import { welcome, codeForm } from './welcome.js';
 import { guardDrops, busyUploads } from './uploads.js';
+import { page, fit } from './frame.js';
 
 const SCREENS = { files: filesScreen, search: searchScreen, trash: trashScreen, links: linksScreen, transfers: transfersScreen, activity: activityScreen, devices: devicesScreen, ai: main => aiScreen(main), settings: settingsScreen };
 const TITLES = { files: 'Files', search: 'Search', trash: 'Recently deleted', links: 'Links', transfers: 'Transfers', activity: 'Activity', devices: 'Devices', ai: 'AI access', settings: 'Settings' };
@@ -185,8 +186,9 @@ function draw(fromState) {
     screen.show(r, { restore: restoreTo() });
   } else if (fromState) screen.update?.();
   else screen.show(r, { restore: restoreTo() });
-  if (moved && r.view !== 'files') scrollTo(0, restoreTo());
+  if (moved && r.view !== 'files') page.to(restoreTo());
   notices();
+  if (r.view === 'files' && !r.parts.length) fit();
   if (!fromState) document.title = `${screen.title?.() || TITLES[r.view]} \u2013 ${APP}`;
 }
 const restoreTo = () => (returning ? scrolls.get(entry) || 0 : 0);
@@ -197,7 +199,7 @@ const gate = (title, text, ...actions) => h('main', { class: 'gate', id: 'main' 
 let entry = history.state?.n || 1;
 let entries = Math.max(entry, store('entries') || 0);
 history.replaceState({ n: entry }, '');
-addEventListener('scroll', () => { if (mode === 'app' && lastHash === location.hash) scrolls.set(entry, scrollY); }, { passive: true });
+addEventListener('scroll', () => { if (mode === 'app' && lastHash === location.hash) scrolls.set(entry, page.y); }, { passive: true, capture: true });
 addEventListener('hashchange', () => {
   lastHash = location.hash;
   returning = !!history.state?.n;
