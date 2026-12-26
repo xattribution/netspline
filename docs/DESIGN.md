@@ -57,7 +57,7 @@ server/          the server and everything it serves; the same program runs on c
   tether/          netspline-tether (Rust): the tethersys bridge, and `connect` for a computer
   *_test.go        integration tests through real HTTP (httptest): permissions, security, devices, writes
   web/             embedded: app/ (the app in the browser and in the desktop window), visit.html with share.js and send.js (the page behind a link), ailink.html, aiconsent.html
-internal/look/   the components and typeface of every page visitors see: web/visit.html (share pages), web/ailink.html, web/aiconsent.html, internal/sendpage, internal/broker/site, desktop/send
+internal/look/   the components and typeface of every page visitors see: server/web/visit.html (share pages), server/web/ailink.html, server/web/aiconsent.html, internal/sendpage, internal/broker/site, desktop/send
 android/         the phone app: shared/ (Kotlin Multiplatform core) and app/ (Jetpack Compose); see section 16
 deploy/truenas-app.yaml   TrueNAS "Install via YAML" template
 compose.yaml, install.sh, Dockerfile, .github/workflows/release.yml
@@ -237,7 +237,7 @@ Every file access goes through `resolve`. Share access additionally checks that 
 - **QR code** as PNG: public at `/s/<id>/qr.png`, and from the admin side at `/api/shares/<id>/qr.png`, which can be downloaded at 1024 px.
 - **Zip** downloads are streamed with no compression (`zip.Store`), so they run at disk speed, use no memory, and skip hidden names and symlinks.
 - **Events** are logged with IP and user agent: view, download, zip, upload, password-fail.
-- **Public pages** are server-rendered (`web/visit.html`). They work without JavaScript; `share.js` adds files and folders by drop or button, progress, pause, and sends that resume (below). Pages send `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and a CSP with `script-src 'self'` and `form-action 'self'`.
+- **Public pages** are server-rendered (`server/web/visit.html`). They work without JavaScript; `share.js` adds files and folders by drop or button, progress, pause, and sends that resume (below). Pages send `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and a CSP with `script-src 'self'` and `form-action 'self'`.
 - **Opening files** goes through `openNoFollow`: `openat2` with `RESOLVE_NO_SYMLINKS | RESOLVE_BENEATH` relative to the library (or drop) folder, so a symlink swapped in after `resolve` checked the path isn't followed. Where the kernel or seccomp lacks openat2, it falls back to `O_NOFOLLOW`.
 - **Serving files** uses `http.ServeContent` on the open file, so Range requests work and whole files go out through `sendfile` (no copy through Go's memory).
 
