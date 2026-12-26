@@ -34,7 +34,7 @@ Most messages name the reason in one sentence. Look for a few of its words here,
 |---|---|
 | something with that name is already there | Choose another name. Nothing is replaced |
 | that isn't a valid name | Leave out `/` and `\`, and don't use `.` or `..` |
-| names starting with .burrow- are reserved | Choose another name |
+| that name is reserved for uploads in progress and deleted files | Names that start with `.netspline-` or `.burrow-` are. Choose another |
 | names like that are hidden (Settings > Hidden names), so it can't be created here | Names such as `.DS_Store` or `Thumbs.db` aren't shown. On a self-hosted server an admin can change the list |
 | too many files with that name | There are hundreds of numbered copies. Clean up, or use another name |
 
@@ -90,7 +90,7 @@ Most messages name the reason in one sentence. Look for a few of its words here,
 | the file arrived damaged (checksum mismatch); send it again | Send it again. If it happens often, check the disk and the memory of both devices |
 | too many unfinished uploads; finish or cancel some first | Finish or cancel some. They also end by themselves after a week |
 | could not make the folder … | The disk or the folder takes no more folders there. Look at the rights and the free space on the device |
-| that is more files than Burrow keeps track of; send them as a .zip | One folder or link takes about a million files. Pack very large trees first |
+| that is more files than this server keeps track of; send them as a .zip | One folder or link takes about a million files. Pack very large trees first |
 | could not make room for the file | The link the files belong to has ended, or the disk is full |
 
 ## Pictures and search

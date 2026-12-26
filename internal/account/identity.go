@@ -1,4 +1,4 @@
-// Package account is the trust layer of a Burrow account: device identities, the
+// Package account is the trust layer of a Netspline account: device identities, the
 // signed device list (the roster), and how a new device joins it.
 //
 // The Connect server stores all of this and can forge none of it. It signs people
@@ -26,6 +26,8 @@ import (
 	"sync"
 
 	"filippo.io/edwards25519"
+
+	"netspline/internal/kept"
 )
 
 const (
@@ -60,7 +62,7 @@ type Identity struct {
 }
 
 func derive(secret, salt []byte, label string, n int) []byte {
-	k, err := hkdf.Key(sha256.New, secret, salt, "burrow-account-v1 "+label, n)
+	k, err := hkdf.Key(sha256.New, secret, salt, kept.Account+label, n)
 	if err != nil {
 		panic(err)
 	}
@@ -109,7 +111,7 @@ func (i *Identity) SignMsg(label string, msg []byte) []byte {
 
 // signed separates signatures by purpose, so one made for one thing can't be used for another.
 func signed(label string, msg []byte) []byte {
-	return append([]byte("burrow-account-v1 "+label+"\x00"), msg...)
+	return append([]byte(kept.Account+label+"\x00"), msg...)
 }
 
 // Valid refuses keys no honest device has. Libraries disagree about odd ones (points of
@@ -167,7 +169,7 @@ func (p Public) bytes() []byte {
 
 // ID names the holder of these keys.
 func (p Public) ID() string {
-	h := sha256.Sum256(append([]byte("burrow-account-v1 id\x00"), p.bytes()...))
+	h := sha256.Sum256(append([]byte(kept.Account+"id\x00"), p.bytes()...))
 	return hex.EncodeToString(h[:IDLen])
 }
 
@@ -282,7 +284,7 @@ var crockford = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPaddi
 // EncodeCode writes a seed as groups of five with a checksum, e.g. "BR-4K2P9-...".
 // prefix says what it is: BR recovery code, BJ join code.
 func EncodeCode(prefix string, seed []byte) string {
-	sum := sha256.Sum256(append([]byte("burrow-account-v1 code "+prefix), seed...))
+	sum := sha256.Sum256(append([]byte(kept.Account+"code "+prefix), seed...))
 	s := crockford.EncodeToString(append(append([]byte{}, seed...), sum[:2]...))
 	var b strings.Builder
 	b.WriteString(prefix)

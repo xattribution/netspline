@@ -5,25 +5,28 @@
 # Commands: install <folder> | address <https://...> | update [version] | backup | restore <file> | status | uninstall
 set -euo pipefail
 
-REPO_RAW="${BURROW_REPO_RAW:-https://raw.githubusercontent.com/xattribution/netspline/main}"
+REPO_RAW="${NETSPLINE_REPO_RAW:-https://raw.githubusercontent.com/xattribution/netspline/main}"
 OWNER="${SUDO_USER:-$(id -un)}"
 HOME_DIR="$(getent passwd "$OWNER" 2>/dev/null | cut -d: -f6 || true)"
 [ -n "$HOME_DIR" ] || HOME_DIR=$(eval echo "~$OWNER")
 DIR="$HOME_DIR/netspline"
 [ ! -d /mnt/user/appdata ] || DIR=/mnt/user/appdata/netspline   # Unraid: the home folder is gone after a restart
 [ ! -f "$HOME_DIR/burrow/.env" ] || DIR="$HOME_DIR/burrow"      # an older install
-DIR="${BURROW_DIR:-$DIR}"
+DIR="${NETSPLINE_DIR:-${BURROW_DIR:-$DIR}}"
 cmd="${1:-help}"
 
 need_root() { [ "$(id -u)" -eq 0 ] || { echo "Please run this with sudo."; exit 1; }; }
 compose() { (cd "$DIR" && docker compose "$@"); }
+# The program under the name it has in every version, also in those someone goes back to.
+program() { docker exec "$NAME" burrow "$@"; }
 # An older install calls its service and container burrow, and so does a compose.override.yaml
 # written for it. It keeps that name.
 NAME=netspline
 [ ! -f "$DIR/.env" ] || grep -q '^  netspline:' "$DIR/compose.yaml" 2>/dev/null || NAME=burrow
 fetch_compose() { # fetch_compose FILE
   curl -fsSL "$REPO_RAW/deploy/compose.yaml" -o "$1"
-  [ "$NAME" = netspline ] || sed -i.tmp -e "s/^  netspline:/  $NAME:/" -e "s/container_name: netspline/container_name: $NAME/" "$1"
+  # its settings keep the names that every version reads, because this install can go back to 0.1.4
+  [ "$NAME" = netspline ] || sed -i.tmp -e "s/^  netspline:/  $NAME:/" -e "s/container_name: netspline/container_name: $NAME/" -e "s/^      NETSPLINE_/      BURROW_/" "$1"
   rm -f "$1.tmp"
 }
 # Every compose.yaml this script handed out before it started keeping .compose.upstream.yaml,
@@ -36,7 +39,7 @@ untouched() {
 }
 running() { [ -n "$(docker ps -q -f name="^$NAME\$")" ]; }
 backup_to() {
-  docker exec "$NAME" burrow backup "/state/$1" && mkdir -p "$DIR/backups" && mv "$DIR/state/$1" "$DIR/backups/$1" || return 1
+  program backup "/state/$1" && mkdir -p "$DIR/backups" && mv "$DIR/state/$1" "$DIR/backups/$1" || return 1
   c="${1%.db}.connect.db"   # the devices' accounts, with an address
   [ ! -f "$DIR/state/$c" ] || mv "$DIR/state/$c" "$DIR/backups/$c"
 }
@@ -56,7 +59,7 @@ copy_db() {
 image_tag() { c=$(printf '%s' "$1" | grep -oE '[0-9a-f]{40}$' || true); [ -n "$c" ] && echo "sha-${c:0:7}" || echo ""; }
 
 wait_healthy() {
-  for _ in $(seq 1 30); do docker exec "$NAME" burrow healthcheck >/dev/null 2>&1 && return 0; sleep 2; done
+  for _ in $(seq 1 30); do program healthcheck >/dev/null 2>&1 && return 0; sleep 2; done
   return 1
 }
 again() { echo "  curl -fsSL $REPO_RAW/install.sh | sudo bash -s -- $*"; }
@@ -99,7 +102,7 @@ EOF
     need_root
     [ -f "$DIR/.env" ] || { echo "Netspline isn't installed in $DIR."; exit 1; }
     case "${2:-}" in https://?*) ;; *) echo "Usage: address https://netspline.example.com"; exit 1 ;; esac
-    grep -q 'ADDRESS' "$DIR/compose.yaml" || { echo "Your compose.yaml is from an older version. Run update first, or add this line under environment: BURROW_SERVE_CONNECT: $2"; exit 1; }
+    grep -q 'ADDRESS' "$DIR/compose.yaml" || { echo "Your compose.yaml is from an older version. Run update first, or add this line under environment: NETSPLINE_SERVE_CONNECT: $2"; exit 1; }
     set_env ADDRESS "$2"
     compose up -d
     wait_healthy || { echo "Netspline isn't responding. To see why, run: sudo docker logs $NAME"; exit 1; }
@@ -109,11 +112,11 @@ EOF
     # In place: the container is replaced, everything in state/ (database, certificate,
     # thumbnails) and your files stay. The database upgrades itself on start.
     need_root
-    [ -f "$DIR/.env" ] || { echo "Netspline isn't installed in $DIR. If yours is in another folder, run: sudo BURROW_DIR=/that/folder bash install.sh update"; exit 1; }
+    [ -f "$DIR/.env" ] || { echo "Netspline isn't installed in $DIR. If yours is in another folder, run: sudo NETSPLINE_DIR=/that/folder bash install.sh update"; exit 1; }
     want="${2:-}"
     before=""
     if running; then
-      before=$(docker exec "$NAME" burrow version 2>&1 || true)
+      before=$(program version 2>&1 || true)
       f="netspline-$(date +%Y%m%d-%H%M%S)-before-update.db"
       # set -e doesn't see what fails before an &&
       if ! backup_to "$f"; then
@@ -135,15 +138,21 @@ EOF
     fi
     cp "$new" "$DIR/.compose.upstream.yaml" && rm -f "$new"
     chown "$OWNER": "$DIR/compose.yaml" "$DIR/.compose.upstream.yaml"
-    had=$(grep '^BURROW_TAG=' "$DIR/.env" | cut -d= -f2- || true)
+    # an older compose.yaml that was kept above reads the version from BURROW_TAG
+    TAG=NETSPLINE_TAG
+    grep -q NETSPLINE_TAG "$DIR/compose.yaml" || ! grep -q BURROW_TAG "$DIR/compose.yaml" || TAG=BURROW_TAG
+    had=$(sed -nE 's/^(NETSPLINE|BURROW)_TAG=//p' "$DIR/.env" | tail -1)
+    set_env NETSPLINE_TAG ""
+    set_env BURROW_TAG ""
+    set_env $TAG "$had"
     # A version pins that image (going back is an update to the older version); "latest" unpins.
     case "$want" in
       "") ;;
-      latest) set_env BURROW_TAG "" ;;
-      *) set_env BURROW_TAG "$want" ;;
+      latest) set_env $TAG "" ;;
+      *) set_env $TAG "$want" ;;
     esac
     if ! compose pull; then
-      set_env BURROW_TAG "$had"
+      set_env $TAG "$had"
       echo "The new version couldn't be downloaded, so Netspline keeps the version it had."
       exit 1
     fi
@@ -155,7 +164,7 @@ EOF
       exit 1
     fi
     docker image prune -f >/dev/null
-    now=$(docker exec "$NAME" burrow version 2>&1 || true)
+    now=$(program version 2>&1 || true)
     if [ -n "$before" ] && [ "$before" != "$now" ]; then
       echo "Netspline was updated from $before to $now."
       prev=$(image_tag "$before")
@@ -178,8 +187,8 @@ EOF
     need_root
     f="${2:-}"; [ -f "$f" ] || { echo "Usage: restore /path/to/backup.db"; exit 1; }
     compose stop
-    db="$DIR/state/burrow.db"
-    [ ! -f "$DIR/state/netspline.db" ] || db="$DIR/state/netspline.db"
+    db="$DIR/state/netspline.db"
+    [ -f "$db" ] || [ ! -f "$DIR/state/burrow.db" ] || db="$DIR/state/burrow.db"   # an older install
     was="$db.before-restore"
     if [ "$f" -ef "$was" ]; then was="$was-2"; fi # going back: the way there isn't overwritten first
     if [ -f "$db" ] && ! copy_db "$db" "$was"; then

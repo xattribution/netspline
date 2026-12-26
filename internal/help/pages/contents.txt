@@ -46,11 +46,7 @@ ai-hub
 
 # On your phone
 phone-app
-phone-files
 phone-share
-phone-sync
-phone-settings
-phone-pair
 
 # Account and settings
 settings
@@ -64,16 +60,14 @@ own-logins
 own-connect-settings
 
 # The self-hosted server
-burrow
+server
 cloudflare-tunnel
-burrow-connect
+server-connect
 tailscale
-burrow-web
-burrow-devices
-burrow-links
-burrow-users
-burrow-nas
-burrow-settings
+server-devices
+server-users
+server-nas
+server-settings
 
 # How it works
 how-it-works

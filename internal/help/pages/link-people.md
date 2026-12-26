@@ -6,7 +6,7 @@ words: share with email, only certain people, limit link, private link, restrict
 related: make-link, manage-links, open-link, server-signin
 ---
 
-This is for links to what is on a {server} that is [the server for your devices](burrow-connect). It needs [Google or Apple sign-in](burrow-connect#google-and-apple-for-usernames) set up there. Where that is missing, the choice isn't shown.
+This is for links to what is on a server that is [the server for your devices](server-connect). It needs [Google or Apple sign-in](server-connect#google-and-apple-for-usernames) set up there. Where that is missing, the choice isn't shown.
 
 ## Choose who can open it
 
@@ -36,7 +36,7 @@ After 12 hours the page asks again. If that happens while files are being sent, 
 
 ## What happens behind it
 
-Google or Apple tell {server} the address, and whether they checked it. Only a checked one counts. Capital letters don't matter, everything else does: `ann@gmail.com` and `a.nn@gmail.com` are two addresses here. The list is read again at each request.
+Google or Apple tell {app} the address, and whether they checked it. Only a checked one counts. Capital letters don't matter, everything else does: `ann@gmail.com` and `a.nn@gmail.com` are two addresses here. The list is read again at each request.
 
 Under **Visits** and **Activity** is who opened the link, by address. **Not on the list** is someone who proved another address. **Link emailed** and **Email not sent** say how the emails went.
 
@@ -47,7 +47,7 @@ An AI that may make links can name the people too.
 - It works for links on the server only, not for links to files on your other devices.
 - The phone app shows such a link like any other, and can't change the list yet.
 - A [receive code](server-app) works for whoever has it. A link that takes files only from certain people has no code, so the sending program can't use it, and files can't be sorted by sender.
-- An older version of {server} doesn't know the list. It asks for a password that nobody has, so the link stays shut.
+- An older version of {app} doesn't know the list. It asks for a password that nobody has, so the link stays shut.
 
 ## If something goes wrong
 

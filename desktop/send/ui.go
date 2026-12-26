@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/product"
-	"burrow/internal/receive"
-	"burrow/internal/send"
-	"burrow/internal/send/term"
-	"burrow/internal/sendpage"
+	"netspline/internal/product"
+	"netspline/internal/receive"
+	"netspline/internal/send"
+	"netspline/internal/send/term"
+	"netspline/internal/sendpage"
 )
 
 //go:embed window.html

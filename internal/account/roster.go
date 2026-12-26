@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sort"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // The roster is an account's device list: an append-only chain of signed entries.
@@ -79,7 +81,7 @@ type Entry struct {
 
 func (e Entry) Hash() string {
 	h := sha256.New()
-	h.Write([]byte("burrow-account-v1 entry\x00"))
+	h.Write([]byte(kept.Account + "entry\x00"))
 	h.Write(e.Body)
 	h.Write(e.Sig)
 	return hex.EncodeToString(h.Sum(nil))

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 // fakeStripe answers the few calls the server makes.

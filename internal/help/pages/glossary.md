@@ -12,7 +12,6 @@ related: how-it-works, app-map
 | **AI key** | A key that lets one AI app into the folders you ticked. See [AI access](ai-access) |
 | **Approve** | Let a new device into your account by typing its six digits. See [Approve a new device](approve-device) |
 | **Browser** | The program you look at websites with, such as Chrome, Safari or Firefox |
-| **{server}** | The open-source program {app} is built on. On a NAS or server it runs as a container with that name |
 | **Connect server**, **{connect}** | The server that lets your devices find each other. It has no files. You can [run your own](own-connect) |
 | **Container** | A program with everything it needs, run by Docker on a NAS or server |
 | **Device** | A computer, phone, tablet, NAS or server on your account |
@@ -24,12 +23,11 @@ related: how-it-works, app-map
 | **Link** | An address that opens a file or folder in any browser. See [make a link](make-link) |
 | **MCP** | The common way for AI apps to use other programs |
 | **NAS** | A small server for files at home, always on |
-| **Pairing** | Connecting a phone to one {server} server without an account. See [pairing](phone-pair) |
 | **Plan** | What you pay for the public server, if you use that one. See [your plan](plan) |
 | **QR code** | A square pattern that a phone's camera reads as an address or a code |
 | **Recently deleted** | Where deleted files wait for 30 days. See [get a file back](recently-deleted) |
 | **Recovery code** | A code that starts with BR- and gets you back in without any of your devices. See [recovery code](recovery-code) |
 | **Relay**, **Through {connect}** | The server passes sealed data along, because two devices have no direct way |
 | **Shared folder** | A folder that your own devices may open. For other people you make a link |
-| **Sync** | Keeping a folder on the phone and one on another device the same. See [sync](phone-sync) |
+| **Sync** | Keeping a folder on the phone and one on another device the same. See [backing up the phone](phone-app#back-up-this-phone) |
 | **Zip** | Many files in one. Your computer or phone can unpack it |

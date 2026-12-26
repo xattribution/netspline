@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // The drive's entry in the side bar of file managers. GNOME, Cinnamon, MATE and Xfce

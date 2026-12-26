@@ -95,7 +95,7 @@ You can also add another NAS or server as a device. Choose **Devices**, **Add de
 
 An update replaces only the container. Your files, settings, users, links and signed-in devices stay, and the new version updates the database when it starts. The version you have is at the end of **Settings**.
 
-If you want to go back, put the tag of an older version, such as `sha-1a2b3c4`, in place of `latest` and start the container again. The older version ignores what the newer one added to the database. Versions up to 1.3.3 are at `ghcr.io/xattribution/burrow`.
+If you want to go back, put the tag of an older version, such as `sha-1a2b3c4`, in place of `latest` and start the container again. The older version ignores what the newer one added to the database. Versions up to 0.1.4 read only settings that begin with `BURROW_`, so write the lines under `environment:` that way first. They also can't open the data of a server that was first installed with a later version. Versions up to 1.3.3 are at `ghcr.io/xattribution/burrow`.
 
 ## Back up
 
@@ -104,7 +104,7 @@ Netspline doesn't back up your files, so keep a second copy of them somewhere el
 If you used the install script, its `backup` command saves Netspline's own data in `netspline/backups`. Otherwise, this command does it while Netspline is running. It saves the settings, users, links, keys for AIs and the accounts of your devices:
 
 ```bash
-sudo docker exec $(sudo docker ps -qf name=netspline) burrow backup /state/backup.db
+sudo docker exec $(sudo docker ps -qf name=netspline) netspline backup /state/backup.db
 ```
 
 It writes `backup.db` to the state folder, which is the folder or volume before `:/state` in the Compose file. This copies the backup to the folder you are in:
@@ -134,7 +134,7 @@ Look at the log first. You can see it with `sudo docker logs netspline`, or unde
 | No folders to choose in setup | The path before `:/data` is wrong or has no folders in it, or the user in `user:` can't read it |
 | `couldn't open the database` | Make sure that the state folder belongs to the user in `user:` and that the disk isn't full |
 | The setup key is refused | Use the newest key in the log. You get a new one every time the server restarts |
-| You forgot the password | Run `sudo docker exec $(sudo docker ps -qf name=netspline) burrow reset-password <username> --admin`, which prints a new password. It also turns off that person's authenticator app and signs them out everywhere |
+| You forgot the password | Run `sudo docker exec $(sudo docker ps -qf name=netspline) netspline reset-password <username> --admin`, which prints a new password. It also turns off that person's authenticator app and signs them out everywhere |
 | Port 47823 is in use | Change the first number of `47823:47823`, or `PORT` in `.env` |
 
 The manual has more help with [reaching a device](../internal/help/pages/trouble-reach.md), [files](../internal/help/pages/trouble-files.md) and [signing in](../internal/help/pages/trouble-signin.md).

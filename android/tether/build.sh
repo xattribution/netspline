@@ -2,15 +2,15 @@
 # Builds tethersys for the app: the Android library (arm64-v8a and x86_64 by
 # default, ABIS to change), a host copy for the JVM tests, and the Kotlin
 # bindings. It uses the tethersys revision the server's bridge pins in
-# tether/Cargo.toml, so both ends always speak the same protocol.
+# server/tether/Cargo.toml, so both ends always speak the same protocol.
 #
 # Needs Rust, cargo-ndk and the Android NDK (ANDROID_NDK_HOME). Without the
-# library the app still builds and runs; it just can't reach Burrow over tethersys.
+# library the app still builds and runs; it just can't reach the server over tethersys.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-rev=$(sed -n 's/^tethersys = .*rev = "\([0-9a-f]*\)".*/\1/p' "$repo/tether/Cargo.toml")
-[ -n "$rev" ] || { echo "no tethersys rev in tether/Cargo.toml" >&2; exit 1; }
+rev=$(sed -n 's/^tethersys = .*rev = "\([0-9a-f]*\)".*/\1/p' "$repo/server/tether/Cargo.toml")
+[ -n "$rev" ] || { echo "no tethersys rev in server/tether/Cargo.toml" >&2; exit 1; }
 src=$(realpath -m "${TETHERSYS_SRC:-$here/build/tethersys}")
 
 # CI's cache may restore $src/target before there is a checkout, so init in place rather than clone

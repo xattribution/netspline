@@ -13,15 +13,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/site"
+	"netspline/internal/account"
+	"netspline/internal/broker/site"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 // Usernames and passwords, for a server a person runs for themselves. Nobody can
 // sign up: the first login is made with the setup key from the log, and each one
-// after it with a key the owner prints with "burrow-connect invite". From there on
+// after it with a key the owner prints with "netspline-connect invite". From there on
 // a password is one more way to learn who someone is, next to Google and Apple.
 
 const (

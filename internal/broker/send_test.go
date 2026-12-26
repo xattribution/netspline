@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
 )
 
 func TestSendToACode(t *testing.T) {
@@ -46,7 +47,7 @@ func TestSendToACode(t *testing.T) {
 				<-hold
 			}
 			w.Header().Set("Set-Cookie", "a=b")
-			w.Header().Set("X-Burrow-Code-State", "expired")
+			w.Header().Set(kept.Header+"-Code-State", "expired")
 			_, _ = io.WriteString(w, name+" "+r.URL.Path+" "+r.Header.Get("Cookie")+string(b))
 		})
 	}
@@ -54,7 +55,7 @@ func TestSendToACode(t *testing.T) {
 	serve(sess, device("ann"), nil)
 	tell(d, h1).want(t, 200, "")
 	r, hd := post("/send/"+h1+"/x", "hi")
-	if string(r.body) != "ann /send/"+h1+"/x hi" || hd.Get("X-Burrow-Relay") != "1" || hd.Get("X-Burrow-Code-State") != "expired" || hd.Get("Set-Cookie") != "" || hd.Get("Content-Security-Policy") == "" {
+	if string(r.body) != "ann /send/"+h1+"/x hi" || hd.Get(kept.Header+"-Relay") != "1" || hd.Get(kept.Header+"-Code-State") != "expired" || hd.Get("Set-Cookie") != "" || hd.Get("Content-Security-Policy") == "" {
 		t.Fatal(string(r.body), hd)
 	}
 	var me struct{ Relay struct{ Used int64 } }
@@ -159,11 +160,11 @@ func TestSendRefusedIsCheap(t *testing.T) {
 	serve(sess, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked++
 		if ended {
-			w.Header().Set("X-Burrow-Code-State", "revoked")
+			w.Header().Set(kept.Header+"-Code-State", "revoked")
 			w.WriteHeader(410)
 			return
 		}
-		if r.Header.Get("X-Burrow-Session") == strings.Repeat("31", 16) {
+		if r.Header.Get(kept.Header+"-Session") == strings.Repeat("31", 16) {
 			n, _ := io.Copy(io.Discard, r.Body)
 			_, _ = io.WriteString(w, strings.Repeat("ok", int(min(n>>20, 1))))
 			return
@@ -184,7 +185,7 @@ func TestSendRefusedIsCheap(t *testing.T) {
 		}
 		defer res.Body.Close()
 		b, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(b) + res.Header.Get("X-Burrow-Code-State")
+		return res.StatusCode, string(b) + res.Header.Get(kept.Header+"-Code-State")
 	}
 	used := func() int64 {
 		var me struct{ Relay struct{ Used int64 } }
@@ -215,7 +216,7 @@ func TestSendRefusedIsCheap(t *testing.T) {
 	if asked != was+1 {
 		t.Fatal("the device was asked", asked-was, "times about a code that ended")
 	}
-	if res, err := http.Get(s.URL + "/send/" + h); err != nil || res.StatusCode != 410 || res.Header.Get("X-Burrow-Code-State") != "revoked" {
+	if res, err := http.Get(s.URL + "/send/" + h); err != nil || res.StatusCode != 410 || res.Header.Get(kept.Header+"-Code-State") != "revoked" {
 		t.Fatal(err, res.StatusCode)
 	}
 	ended = false

@@ -17,8 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/drive/cloudfiles"
-	"burrow/internal/product"
+	"netspline/internal/drive/cloudfiles"
+	"netspline/internal/product"
+	"netspline/internal/setting"
 
 	"golang.org/x/sys/windows"
 )
@@ -243,7 +244,7 @@ func (a *cloudAdapter) attach(ctx context.Context, d *Drive, path string, lost f
 		}
 	}
 	a.ctx, a.stop = context.WithCancel(context.Background())
-	trace := os.Getenv("BURROW_DRIVE_TRACE") != ""
+	trace := setting.Get("NETSPLINE_DRIVE_TRACE") != ""
 	a.conn, err = cloudfiles.Connect(path, a, cloudfiles.ConnectOptions{Block: 1 << 20, Log: func(event string, kv ...any) {
 		if trace || strings.HasSuffix(event, "_failed") || strings.HasSuffix(event, "_refused") || event == "panic" {
 			d.log("drive: cloud files: %s %v", event, kv)

@@ -16,13 +16,14 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/drive"
+	"netspline/internal/drive"
+	"netspline/internal/kept"
 
 	"github.com/fsnotify/fsnotify"
 )
 
 // Trash is where removed and replaced files go, at the top of the folder.
-const Trash = ".burrow-trash"
+const Trash = kept.Hidden + "trash"
 
 // FS serves a folder.
 type FS struct {
@@ -150,7 +151,7 @@ func (f *FS) List(ctx context.Context, p string) ([]drive.Info, error) {
 	out := []drive.Info{}
 	for _, e := range es {
 		fi, err := e.Info()
-		if err != nil || !(fi.IsDir() || fi.Mode().IsRegular()) || strings.HasPrefix(e.Name(), ".burrow-") || strings.Count(p, "/") < 1 && !fi.IsDir() {
+		if err != nil || !(fi.IsDir() || fi.Mode().IsRegular()) || kept.IsHidden(e.Name()) || strings.Count(p, "/") < 1 && !fi.IsDir() {
 			continue
 		}
 		out = append(out, info(fi))
@@ -204,7 +205,7 @@ func (f *FS) store(ctx context.Context, p string, r io.Reader, size int64, mtime
 	}
 	f.mu.Lock()
 	f.n++
-	tmp := local(dir + fmt.Sprintf("/.burrow-part-%d-%d", os.Getpid(), f.n))
+	tmp := local(dir + fmt.Sprintf("/"+kept.Hidden+"part-%d-%d", os.Getpid(), f.n))
 	f.mu.Unlock()
 	w, err := f.root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -378,7 +379,7 @@ func (f *FS) Watch(ctx context.Context) error {
 				if !ok {
 					return
 				}
-				if strings.HasPrefix(filepath.Base(e.Name), ".burrow-") {
+				if kept.IsHidden(filepath.Base(e.Name)) {
 					continue
 				}
 				if fi, err := os.Lstat(e.Name); err == nil && fi.IsDir() && e.Has(fsnotify.Create) {

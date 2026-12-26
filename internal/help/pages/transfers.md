@@ -3,7 +3,7 @@ title: Receive files, or send with a code
 about: Make a link with which anyone can give you files of any size, without an account. Use a code that someone gave you. What both sides see, and how it goes on after a break.
 for: computer, server
 words: receive files, large files, big files, wetransfer, file request, whole folder, 200 GB, transfer, code, BS-, send to me, upload link, ftp, resume, continue sending
-related: make-link, burrow-links, upload, trouble-files
+related: make-link, upload, trouble-files
 ---
 
 Someone has files for you, however many and however large. Make a link and give it to that person. They need neither an account nor {app}. The files go straight into a folder of yours.

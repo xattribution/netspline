@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker/brokertest"
 )
 
 // The wiki is part of the website, and the website's pages lead to it.

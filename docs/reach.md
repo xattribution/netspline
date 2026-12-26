@@ -15,9 +15,9 @@ At home, you can open Netspline in a browser at `https://<address of the server>
 1. Make an account at Tailscale, and install Tailscale on your computers and phone.
 2. In Tailscale's admin console, open **DNS**. Turn on **MagicDNS** and **HTTPS Certificates**, and note your network's name, such as `tail1234.ts.net`.
 3. Give Netspline the address `https://netspline.tail1234.ts.net`, with your network's name in it.
-   - On TrueNAS, open **Apps**, choose **netspline** and then **Edit**. In Portainer or another tool, edit the file you pasted. Find the line with `BURROW_SERVE_CONNECT`, delete the `# ` in front of it and put in your address, so that it looks like this. Then save.
+   - On TrueNAS, open **Apps**, choose **netspline** and then **Edit**. In Portainer or another tool, edit the file you pasted. Find the line with `NETSPLINE_SERVE_CONNECT`, delete the `# ` in front of it and put in your address, so that it looks like this. Then save.
      ```yaml
-           BURROW_SERVE_CONNECT: https://netspline.tail1234.ts.net
+           NETSPLINE_SERVE_CONNECT: https://netspline.tail1234.ts.net
      ```
    - If you used the install script, run this:
      ```bash
@@ -52,20 +52,21 @@ A reverse proxy is a program that takes visitors from the internet and passes th
 3. Under **SSL**, request a certificate. Turn on **Force SSL**, **HTTP/2** and **HSTS**.
 4. Copy the server's certificate into the proxy's data folder, so that the proxy can check that it is talking to your server:
    ```bash
-   sudo docker exec $(sudo docker ps -qf name=netspline) cat /state/tls/burrow.crt > burrow.crt
+   sudo docker exec $(sudo docker ps -qf name=netspline) cat /state/tls/netspline.crt > netspline.crt
    ```
+   If you installed the server with version 0.1.4 or earlier, this file is called `burrow.crt` and the certificate is for the name `burrow`. Write `burrow` in place of `netspline` in this step and in the last lines of the next one.
 5. Under **Advanced**, paste:
    ```nginx
    client_max_body_size 0;
    proxy_request_buffering off;
    proxy_read_timeout 3600s;
    proxy_ssl_verify on;
-   proxy_ssl_trusted_certificate /data/burrow.crt;
-   proxy_ssl_name burrow;
+   proxy_ssl_trusted_certificate /data/netspline.crt;
+   proxy_ssl_name netspline;
    proxy_ssl_server_name on;
    proxy_ssl_protocols TLSv1.3;
    ```
-6. Give Netspline the address, as in step 3 [above](#tailscale). Also tell it the address of your proxy with `BURROW_TRUSTED_PROXIES: 192.168.1.5`, or with `TRUSTED_PROXIES=192.168.1.5` in `.env` if you used the install script. Without this line, all visitors look like the same person to Netspline, so someone who types wrong passwords can lock out everyone else. After the first visit through the proxy, **Settings** shows the exact line to use.
+6. Give Netspline the address, as in step 3 [above](#tailscale). Also tell it the address of your proxy with `NETSPLINE_TRUSTED_PROXIES: 192.168.1.5`, or with `TRUSTED_PROXIES=192.168.1.5` in `.env` if you used the install script. Without this line, all visitors look like the same person to Netspline, so someone who types wrong passwords can lock out everyone else. After the first visit through the proxy, **Settings** shows the exact line to use.
 7. Open `https://netspline.example.com` and sign in. Anyone on the internet can now try to sign in there, so set up an authenticator app under **Settings**, **Signing in**, **Second step**.
 
 ### A separate name for links
@@ -74,7 +75,7 @@ If you don't want people with a link to see where you sign in, use a separate na
 
 ### A proxy that doesn't decrypt the connection
 
-With a *stream* in Nginx Proxy Manager, or HAProxy in TCP mode, the visitor's encrypted connection goes through to Netspline. Netspline then needs a certificate for the name, which you set with `BURROW_TLS_CERT` and `BURROW_TLS_KEY`. It reads the files again when they change. In this setup all visitors seem to come from the proxy, so the limits on wrong passwords count them together.
+With a *stream* in Nginx Proxy Manager, or HAProxy in TCP mode, the visitor's encrypted connection goes through to Netspline. Netspline then needs a certificate for the name, which you set with `NETSPLINE_TLS_CERT` and `NETSPLINE_TLS_KEY`. It reads the files again when they change. In this setup all visitors seem to come from the proxy, so the limits on wrong passwords count them together.
 
 ## Cloudflare Tunnel
 
@@ -95,7 +96,7 @@ Cloudflare can see everything that is opened in a browser or through a link, inc
        volumes:
          - /mnt/tank/apps/cloudflared:/certs:ro
    ```
-3. In the tunnel, choose **Routes**, **Add route**, **Published application**. Enter the name and the service URL `https://<address of the server>:47824`. Set **Origin Server Name** to `burrow` and **CA Pool** to `/certs/burrow.crt`. Leave **HTTP Host Header** empty.
+3. In the tunnel, choose **Routes**, **Add route**, **Published application**. Enter the name and the service URL `https://<address of the server>:47824`. Set **Origin Server Name** to `netspline` and **CA Pool** to `/certs/netspline.crt`. Leave **HTTP Host Header** empty. If your certificate is the older `burrow.crt`, write `burrow` in both places.
 4. Give Netspline the address and the proxy, as in step 6 above. The proxy is the address that `cloudflared` connects from.
 5. At Cloudflare, keep **WebSockets** on and **Bot Fight Mode** off. Don't use an Access login for this address, because the apps and people with a link can't get past it, and don't use a "cache everything" rule.
 

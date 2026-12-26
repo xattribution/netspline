@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 
-	"burrow/internal/help"
+	"netspline/internal/help"
 )
 
 func main() {

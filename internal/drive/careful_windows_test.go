@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/cloudfiles"
+	"netspline/internal/drive"
+	"netspline/internal/drive/cloudfiles"
 )
 
 func (x *mounted) state(p string) cloudfiles.State {

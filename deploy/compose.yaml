@@ -3,7 +3,7 @@
 # Docker Compose reads both files, and updates leave the second one alone.
 services:
   netspline:
-    image: ghcr.io/xattribution/netspline:${BURROW_TAG:-latest}   # install.sh update <version> sets a fixed version
+    image: ghcr.io/xattribution/netspline:${NETSPLINE_TAG:-latest}   # install.sh update <version> sets a fixed version
     container_name: netspline
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
@@ -12,8 +12,8 @@ services:
       - "${PUBLIC_PORT:-47824}:47824"          # for a reverse proxy or a tunnel
     environment:
       TZ: ${TZ:-UTC}
-      BURROW_SERVE_CONNECT: ${ADDRESS:-}           # the address you use away from home, set by install.sh address <https://...>
-      BURROW_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}   # the address of your reverse proxy, if you have one
+      NETSPLINE_SERVE_CONNECT: ${ADDRESS:-}           # the address you use away from home, set by install.sh address <https://...>
+      NETSPLINE_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}   # the address of your reverse proxy, if you have one
     volumes:
       - ${LIBRARY:?set LIBRARY in .env}:/data:${LIBRARY_MODE:-rw}   # your files; set LIBRARY_MODE=ro in .env to make them read-only
       - ${DROP:-./drop}:/drop                      # for uploads into a shared folder

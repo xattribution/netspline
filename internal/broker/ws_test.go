@@ -12,8 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/ws"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
+	"netspline/internal/ws"
 )
 
 // Everything about tunnels once more, over WebSockets.
@@ -43,7 +44,7 @@ func TestTunnelNeedsAnUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.Body.Close()
-		if res.StatusCode != 426 || !ws.Has(res.Header, "Upgrade", "websocket") || !ws.Has(res.Header, "Upgrade", "burrow-tunnel/1") {
+		if res.StatusCode != 426 || !ws.Has(res.Header, "Upgrade", "websocket") || !ws.Has(res.Header, "Upgrade", kept.Tunnel) {
 			t.Error(name, res.StatusCode, res.Header)
 		}
 	}

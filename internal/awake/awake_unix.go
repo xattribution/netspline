@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strconv"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 func hold(why string) func() {

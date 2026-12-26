@@ -1,14 +1,14 @@
-module burrow/desktop
+module netspline/desktop
 
 go 1.27.5
 
 require (
-	burrow v0.0.0-00010101000000-000000000000
 	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/sys v0.50.0
+	netspline v0.0.0-00010101000000-000000000000
 )
 
-replace burrow => ..
+replace netspline => ..
 
 require (
 	github.com/coder/websocket v1.8.15 // indirect

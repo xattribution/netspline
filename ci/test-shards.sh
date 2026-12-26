@@ -1,17 +1,17 @@
 #!/bin/sh
-# Runs the root package's tests in parallel shards: each test starts its own server
+# Runs the server's tests in parallel shards: each test starts its own server
 # and folders, so they don't depend on each other. Extra arguments go to every shard.
 set -e
 N=${SHARDS:-4}
 D=$(mktemp -d)
 trap 'rm -rf "$D"' EXIT
-go test -c ${RACE:+-race} -o "$D/t" .
+go test -c ${RACE:+-race} -o "$D/t" ./server
 "$D/t" -test.list '.*' | grep '^Test' | grep -E "${ONLY:-.}" | grep -v "${SKIP:-^$}" > "$D/all"
 pids=
 i=0
 while [ $i -lt "$N" ]; do
   pat=$(awk -v n="$N" -v i="$i" 'NR % n == i' "$D/all" | paste -sd'|' -)
-  ("$D/t" -test.run "^($pat)\$" -test.timeout 5m "$@" > "$D/$i.log" 2>&1) &
+  (cd server && "$D/t" -test.run "^($pat)\$" -test.timeout 5m "$@" > "$D/$i.log" 2>&1) &
   pids="$pids $!"
   i=$((i + 1))
 done

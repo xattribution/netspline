@@ -57,7 +57,7 @@ func (a *nfsAdapter) attach(ctx context.Context, d *Drive, path string, lost fun
 	if err := a.start(d); err != nil {
 		return fmt.Errorf("the drive can't be shown: %w", err)
 	}
-	// soft and deadtimeout: if Burrow dies, programs get an error and the volume goes,
+	// soft and deadtimeout: if Netspline dies, programs get an error and the volume goes,
 	// instead of the hang NFS is known for. A request is answered within 25 seconds.
 	base := fmt.Sprintf("vers=3,tcp,port=%d,mountport=%d,soft,intr,nosuid,nodev", a.port, a.port)
 	fine := base + ",timeo=300,retrans=2,deadtimeout=60,locallocks,nfc,rsize=262144,wsize=262144,readahead=8,actimeo=2,nonegnamecache"

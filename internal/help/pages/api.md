@@ -12,7 +12,7 @@ If you want an AI or a script to work with your files, start with [a key](ai-acc
 
 - The app on a computer listens only on that computer, at `127.0.0.1`.
 - Everything under `/api/` needs the session that opening the app from its icon gives. Another web page can't use it.
-- Requests that change something need the header `X-Burrow: 1`.
+- Requests that change something need the header `X-Netspline: 1`.
 - Answers are JSON. A mistake is `{"error": "a sentence"}` with a fitting status. The sentences are explained under troubleshooting.
 - On a self-hosted server, a token made for it can use the file addresses too, as `Authorization: Bearer` and the token.
 

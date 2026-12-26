@@ -1,4 +1,4 @@
-// Package term is the sending program in a terminal (cmd/burrow-send). The one with a
+// Package term is the sending program in a terminal (cmd/netspline-send). The one with a
 // window (desktop/send) is this as well where it can't open one.
 package term
 
@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"time"
 
-	"burrow/internal/product"
-	"burrow/internal/receive"
-	"burrow/internal/send"
+	"netspline/internal/product"
+	"netspline/internal/receive"
+	"netspline/internal/send"
 )
 
 const usage = `Sends files and folders to the person who gave you a code.

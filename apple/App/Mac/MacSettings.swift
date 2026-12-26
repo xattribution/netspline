@@ -73,6 +73,7 @@
                             }
                         }
                         LabeledContent("Version", value: s.version)
+                        Link("Source code", destination: sourceCode)
                     }
                 }
                 .formStyle(.grouped)

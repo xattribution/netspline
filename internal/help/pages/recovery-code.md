@@ -21,9 +21,7 @@ related: lost-devices, start-computer, remove-device
 
 It says **Recovery code saved**. During the first setup the same step is called **Save your recovery code**.
 
-On a phone, open **Devices**, tap **Recovery code**, then **Show a new code**, then **I saved it**.
-
-![The recovery code on a phone](phone-code)
+On a phone, open Settings, tap **Recovery code**, then **Make recovery code**, then **I saved it**.
 
 ## Where to keep it
 

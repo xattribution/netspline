@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/localfs"
+	"netspline/internal/drive"
+	"netspline/internal/drive/localfs"
 )
 
 var bg = context.Background()

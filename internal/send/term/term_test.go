@@ -2,8 +2,8 @@ package term
 
 import (
 	"bufio"
-	"burrow/internal/receive"
 	"io"
+	"netspline/internal/receive"
 	"os"
 	"reflect"
 	"testing"

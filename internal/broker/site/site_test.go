@@ -30,6 +30,8 @@ func cases() map[string]struct {
 	}
 	s, own := sample(), sample()
 	own.SelfHosted = true
+	part := own
+	part.Hosted = true
 	pw := own
 	pw.Passwords = true
 	only := pw
@@ -44,7 +46,8 @@ func cases() map[string]struct {
 			Devices: []AccountDevice{{Kind: "nas", Online: true}, {Kind: "mac", LastSeen: when}, {Kind: "android"}}}
 	}
 	out := map[string]c{
-		"landing": {"landing.html", s}, "landing full": {"landing.html", full}, "landing own": {"landing.html", own},
+		"part of a server": {"landing.html", part},
+		"landing":          {"landing.html", s}, "landing full": {"landing.html", full}, "landing own": {"landing.html", own},
 		"signin":          {"signin.html", SignIn{Site: s, DeviceKind: "windows", Providers: []Provider{{"google", "/a"}, {"apple", "/b"}}}},
 		"signin both":     {"signin.html", SignIn{Site: pw, Providers: []Provider{{"google", "/a"}}, Password: "/signin/password?a=b", CSRF: "tok"}},
 		"signin password": {"signin.html", SignIn{Site: pw, Password: "/signin/password", Others: "/signin", CSRF: "tok", Username: `"><script>`, Error: "Wrong."}},
@@ -55,7 +58,7 @@ func cases() map[string]struct {
 		"reset":           {"reset.html", Reset{Site: only, CSRF: "tok", Key: "K", Username: "ann"}},
 		"pw privacy":      {"privacy.html", pw}, "only privacy": {"privacy.html", only}, "pw security": {"security.html", pw}, "only security": {"security.html", only},
 		"signin none": {"signin.html", SignIn{Site: s, Error: "Google didn't answer."}},
-		"consent":     {"consent.html", Consent{Site: s, DeviceKind: "mac", Email: "a@example.com", CSRF: "tok", Action: "/signin/confirm", Cancel: "burrow://signin?error=canceled"}},
+		"consent":     {"consent.html", Consent{Site: s, DeviceKind: "mac", Email: "a@example.com", CSRF: "tok", Action: "/signin/confirm", Cancel: "netspline://signin?error=canceled"}},
 		"device":      {"device.html", Device{Site: s, CSRF: "tok", Code: `"><script>`, Error: "That code isn't right."}},
 		"link":        {"link.html", s},
 		"message":     {"message.html", Message{Site: s, Title: "Done", Body: "Body", Action: &Link{"Close", "/account"}}},
@@ -114,6 +117,9 @@ func TestPages(t *testing.T) {
 					t.Errorf("link to #%s goes nowhere", m[1])
 				}
 			}
+			if !strings.Contains(b, `">Source code</a>`) { // the license asks for it
+				t.Error("no link to the source")
+			}
 			if n := strings.Count(b, "<h1"); n != 1 {
 				t.Errorf("%d h1", n)
 			}
@@ -124,7 +130,7 @@ func TestPages(t *testing.T) {
 func TestConsentCanReturnToTheApp(t *testing.T) {
 	c := cases()["consent"]
 	w := render(t, c.page, c.data)
-	if !strings.Contains(w.Body.String(), `href="burrow://signin?error=canceled"`) {
+	if !strings.Contains(w.Body.String(), `href="netspline://signin?error=canceled"`) {
 		t.Error("the cancel link was blanked")
 	}
 	d := c.data.(Consent)
@@ -137,7 +143,7 @@ func TestConsentCanReturnToTheApp(t *testing.T) {
 		t.Error("an iPad is called an iPhone")
 	}
 	csp := w.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "http://127.0.0.1:* burrow: netspline:") || !strings.Contains(csp, "frame-ancestors 'none'") {
+	if !strings.Contains(csp, "http://127.0.0.1:* netspline:") || !strings.Contains(csp, "frame-ancestors 'none'") {
 		t.Errorf("csp %q", csp)
 	}
 	if strings.Contains(csp, "unsafe") || w.Header().Get("Cache-Control") != "no-store" {
@@ -196,7 +202,7 @@ func TestLLMs(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := w.Body.String()
-	for _, want := range []string{"BURROW_JOIN", "deploy/connect/README.md", Default().Image, "https://connect.example.com/v1/config"} {
+	for _, want := range []string{"NETSPLINE_JOIN", "deploy/connect/README.md", Default().Image, "https://connect.example.com/v1/config"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -223,13 +229,13 @@ func TestStatic(t *testing.T) {
 }
 
 func TestTokensMatchTheApp(t *testing.T) {
-	app, err := os.ReadFile("../../../web/app/tokens.css")
+	app, err := os.ReadFile("../../../server/web/app/tokens.css")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ours, _ := files.ReadFile("tokens.css")
 	if !bytes.Equal(app, ours) {
-		t.Error("tokens.css differs from web/app/tokens.css; copy it over")
+		t.Error("tokens.css differs from server/web/app/tokens.css; copy it over")
 	}
 }
 

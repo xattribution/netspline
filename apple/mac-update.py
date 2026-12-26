@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """An update from a published Mac app to this one keeps the sign-in, the folders and the drive.
 
-    apple/mac-update.py <published Netspline.app> <new Netspline.app> <burrow-connect> [work folder]
+    apple/mac-update.py <published Netspline.app> <new Netspline.app> <netspline-connect> [work folder]
 
 Both run with a home folder of their own, against a sign-in server on this Mac, so nothing
 of the person whose Mac it is gets touched, except what the new app keeps
@@ -59,7 +59,7 @@ def known(s):
 
 
 try:
-    running.append(subprocess.Popen([connect], env={**env, 'BURROW_CONNECT_DEV': '1', 'BURROW_CONNECT_HTTP_ADDR': f'127.0.0.1:{port}', 'BURROW_CONNECT_DATA': work, 'BURROW_CONNECT_STUN_ADDR': '127.0.0.1:0'}, stdout=open(work + '/connect.log', 'w'), stderr=subprocess.STDOUT))
+    running.append(subprocess.Popen([connect], env={**env, 'NETSPLINE_CONNECT_DEV': '1', 'NETSPLINE_CONNECT_HTTP_ADDR': f'127.0.0.1:{port}', 'NETSPLINE_CONNECT_DATA': work, 'NETSPLINE_CONNECT_STUN_ADDR': '127.0.0.1:0'}, stdout=open(work + '/connect.log', 'w'), stderr=subprocess.STDOUT))
     time.sleep(2)
     a = App(old)
     print('published:', a.state()['version'])

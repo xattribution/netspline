@@ -41,7 +41,7 @@ final class Person: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unche
     func call(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> Any {
         var r = URLRequest(url: URL(string: path, relativeTo: server)!)
         r.httpMethod = method
-        r.setValue("1", forHTTPHeaderField: "X-Burrow")
+        r.setValue("1", forHTTPHeaderField: "X-Netspline")
         if let body {
             r.httpBody = try JSONSerialization.data(withJSONObject: body)
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")

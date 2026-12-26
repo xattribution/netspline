@@ -2,26 +2,25 @@
 # Runs inside the emulator job: the instrumented tests, then the release build
 # (shrunk by R8, like the published APK) paired and browsed through its own UI.
 set -euo pipefail
-W="$BURROW_CI"
+W="$NETSPLINE_CI"
 APKS=android/app/build/outputs/apk
 link() {
-  curl -skf -c "$W/cookies" -b "$W/cookies" -H "X-Burrow: 1" -X POST https://127.0.0.1:47823/api/devices/pair |
+  curl -skf -c "$W/cookies" -b "$W/cookies" -H "X-Netspline: 1" -X POST https://127.0.0.1:47823/api/devices/pair |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["link"])'
 }
 
 echo "== instrumented tests"
-adb install -r -g "$APKS/burrow/debug/app-burrow-debug.apk"
-adb install -r "$APKS/androidTest/burrow/debug/app-burrow-debug-androidTest.apk"
-adb shell "am instrument -w -r -e link '$(link)' io.github.xattribution.burrow.test/androidx.test.runner.AndroidJUnitRunner" | tee "$W/instrument.txt"
+adb install -r -g "$APKS/debug/app-debug.apk"
+adb install -r "$APKS/androidTest/debug/app-debug-androidTest.apk"
+adb shell "am instrument -w -r -e link '$(link)' com.netspline.app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$W/instrument.txt"
 if grep -q 'FAILURES!!!\|INSTRUMENTATION_FAILED\|Process crashed' "$W/instrument.txt" || ! grep -q '^OK (' "$W/instrument.txt"; then
   echo "instrumented tests failed"; tail -40 "$W/server.log"; exit 1
 fi
 
 echo "== release build"
-adb uninstall io.github.xattribution.burrow > /dev/null || true
-adb install -g "$APKS/burrow/release/app-burrow-release.apk"
-L=$(link)
-adb shell "am start -W -a android.intent.action.VIEW -d '$L' io.github.xattribution.burrow"
+adb uninstall com.netspline.app > /dev/null || true
+adb install -g "$APKS/release/app-release.apk"
+adb shell appops set com.netspline.app MANAGE_EXTERNAL_STORAGE allow # else it asks for it first
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb pull /sdcard/ui.xml "$W/ui.xml" > /dev/null 2>&1; }
 # wait_for TEXT [TAPPED]: with TAPPED, that is tapped again now and then while it is still on
@@ -34,7 +33,7 @@ wait_for() {
     sleep 2
   done
   echo "never saw \"$1\" on screen:"; grep -o 'text="[^"]*"' "$W/ui.xml" | sort -u | head -40; tail -30 "$W/server.log"
-  adb logcat -d | grep -iE 'burrow|AndroidRuntime|relaunch|ActivityTaskManager|WindowManager' | grep -vE 'AndroidRuntime: (>>>>|Using default|Leaving lock|Calling main|Shutting down)' | tail -80
+  adb logcat -d | grep -iE 'netspline|AndroidRuntime|relaunch|ActivityTaskManager|WindowManager' | grep -vE 'AndroidRuntime: (>>>>|Using default|Leaving lock|Calling main|Shutting down)' | tail -80
   return 1
 }
 tap() {
@@ -49,20 +48,18 @@ PY
   adb shell input tap "$X" "$Y"
 }
 
-wait_for "Pair"
-tap "Pair"
-wait_for "DOCS" "Pair"
+# the icon on the home screen, by the name it has had from the start
+adb shell "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.netspline.app/io.github.xattribution.burrow.ui.MainActivity"
+wait_for "Continue with Google"
+wait_for "Use my own server"
+
+L=$(link)
+adb shell "am start -W -a android.intent.action.VIEW -d '$L' com.netspline.app"
+wait_for "Connect"
+tap "Connect"
+wait_for "DOCS" "Connect"
 tap "DOCS"
 wait_for "hello.txt" "DOCS"
 tap "hello.txt"
 wait_for "hello from the NAS" "hello.txt"
 echo "release build: paired, browsed and opened a file"
-
-# Android refuses a second app that claims a provider or permission of the first
-echo "== the Netspline edition beside it"
-adb install -g "$APKS/netspline/release/app-netspline-release.apk"
-adb shell "am start -W -n com.netspline.app/io.github.xattribution.burrow.ui.MainActivity"
-wait_for "Continue with Google"
-wait_for "Use my own server"
-adb shell pm list packages | grep '^package:io.github.xattribution.burrow$' > /dev/null
-echo "both editions are installed, and Netspline shows its first screen"

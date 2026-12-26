@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }

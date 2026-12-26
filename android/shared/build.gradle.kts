@@ -1,4 +1,4 @@
-// The shared core: the end-to-end encrypted channel to Burrow, the API client and
+// The shared core: the end-to-end encrypted channel to the server, the API client and
 // the sync engine. Kotlin Multiplatform, so an iPhone app can reuse it later by
 // adding iOS targets with their own Crypto and Transport (CryptoKit, URLSession).
 plugins {
@@ -38,14 +38,14 @@ kotlin {
 
 sqldelight {
     databases {
-        create("BurrowDb") {
-            packageName.set("io.github.xattribution.burrow.core.db")
+        create("NetsplineDb") {
+            packageName.set("com.netspline.app.core.db")
         }
     }
 }
 
-// The interop tests start a real Burrow server built from the Go code in the repo root.
+// The interop tests start a real server built from the Go code in the repo root.
 tasks.withType<Test>().configureEach {
-    systemProperty("burrow.repo", rootProject.projectDir.parentFile.absolutePath)
+    systemProperty("netspline.repo", rootProject.projectDir.parentFile.absolutePath)
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

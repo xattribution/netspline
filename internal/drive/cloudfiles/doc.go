@@ -3,7 +3,7 @@
 // their bytes stay elsewhere until something opens them.
 //
 // It is adapted from filex by BRF Tech (MIT, see NOTICE), whose authors tested it on
-// GitHub's Windows machines; "lab" in the comments is their lab. Changes for Burrow:
+// GitHub's Windows machines; "lab" in the comments is their lab. Changes for Netspline:
 // large files open before they are here in full (progressive hydration), failures
 // carry the reason, a request that isn't aligned is widened, a folder whose listing
 // failed is asked for again, and Release keeps only what was never sent.

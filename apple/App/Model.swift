@@ -1,6 +1,9 @@
 import NetsplineKit
 import SwiftUI
 
+/// Where the code of this program is, as in internal/product, which says why it is linked.
+let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
+
 /// What the screens know: the program's state, kept current by what it says.
 @MainActor @Observable final class Model {
     private(set) static var only: Model?

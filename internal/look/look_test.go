@@ -16,7 +16,7 @@ func TestSameTypefaceAsTheApp(t *testing.T) {
 	}
 	for _, n := range names {
 		a, _ := files.ReadFile(n)
-		b, err := os.ReadFile("../../web/app/" + n)
+		b, err := os.ReadFile("../../server/web/app/" + n)
 		if err != nil || !bytes.Equal(a, b) {
 			t.Errorf("%s differs from the app's; copy it over", n)
 		}

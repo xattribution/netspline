@@ -22,10 +22,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/site"
-	"burrow/internal/edge"
-	"burrow/internal/sendpage"
+	"netspline/internal/account"
+	"netspline/internal/broker/site"
+	"netspline/internal/edge"
+	"netspline/internal/sendpage"
 )
 
 // Server is a running Connect server. Make one with New.

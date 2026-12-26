@@ -64,7 +64,7 @@ Choose **New folder**, type a name, and choose **Create**.
 | A name can't contain / or \. | Leave these two out |
 | something with that name is already there | Choose another name, or move the other one first |
 | that isn't a valid name | Names such as `..` or with control characters don't work |
-| names starting with .burrow- are reserved | {app} uses such names itself. Choose another |
+| that name is reserved for uploads in progress and deleted files | {app} uses names that start with `.netspline-` or `.burrow-` itself. Choose another |
 | you can't change this folder | It's read-only on that device |
 | a folder can't be moved into itself | Choose a folder outside it |
 | this folder holds something you can't change, so it can't be moved or deleted | A part of it is read-only. Move the rest by itself |

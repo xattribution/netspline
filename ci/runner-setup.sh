@@ -71,20 +71,20 @@ for i in $(seq 1 $N); do
   fi
   sudo -u "$U" mkdir -p "$R"
   sudo -u "$U" tar -xzf "$PKG" -C "$R"
-  L=burrow
-  [ "$i" = 1 ] && L=burrow,emulator # one emulator at a time: they share ports
+  L=netspline
+  [ "$i" = 1 ] && L=netspline,emulator # one emulator at a time: they share ports
   cat > "$R/.env" <<ENV
 ANDROID_HOME=$H/android-sdk
 ANDROID_SDK_ROOT=$H/android-sdk
 ANDROID_NDK_HOME=$H/android-sdk/ndk-latest
 ANDROID_NDK_LATEST_HOME=$H/android-sdk/ndk-latest
-BURROW_SMB_DIR=/tmp/burrow-smb-$i
-BURROW_SMB_PORT=4454$i
+NETSPLINE_SMB_DIR=/tmp/netspline-smb-$i
+NETSPLINE_SMB_PORT=4454$i
 PATH=$H/.cargo/bin:$H/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ENV
   chown "$U:$U" "$R/.env"
-  sudo -u "$U" bash -c "cd '$R' && ./config.sh --unattended --replace --url https://github.com/$REPO --token '$TOKEN' --name kdesktop-$i --labels $L --work _work" > /dev/null
+  sudo -u "$U" bash -c "cd '$R' && ./config.sh --unattended --replace --url https://github.com/$REPO --token '$TOKEN' --name $(hostname)-$i --labels $L --work _work" > /dev/null
   (cd "$R" && ./svc.sh install "$U" > /dev/null && ./svc.sh start > /dev/null)
-  echo "kdesktop-$i registered ($L) and running"
+  echo "$(hostname)-$i registered ($L) and running"
 done
 log "Done"

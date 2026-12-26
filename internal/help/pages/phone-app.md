@@ -2,11 +2,11 @@
 title: {app} on your phone
 about: The app for Android with its places at the bottom. Open files of every device, make links, take files from others, back up, and answer who wants in.
 for: android
-words: mobile app, phone app, android app, fold, foldable, bottom bar, more, sign in on phone, netspline android, backup photos, join request on phone, ai question on phone, notifications on phone
-related: start-android, server-app, make-link, transfers, approve-device
+words: photo backup, camera upload, automatic upload, backup phone, sync folder, wifi only, sd card, usb stick, copy to phone, mobile app, phone app, android app, fold, foldable, bottom bar, more, sign in on phone, netspline android, backup photos, join request on phone, ai question on phone, notifications on phone
+related: start-android, phone-share, server-app, make-link, transfers
 ---
 
-This is the app called {app}, for a phone on your own server. A phone with the Burrow app looks different and has [its own pages](phone-files). What a folder, a link or a transfer is works the same as [in the browser](server-app).
+What a folder, a link or a transfer is works the same as [in the browser](server-app).
 
 ## Sign in
 
@@ -17,8 +17,6 @@ This is the app called {app}, for a phone on your own server. A phone with the B
 5. Then the phone asks **Does …** say Approved with these same digits? Say yes only if they are the same. **If it shows other digits, says anything else, or shows nothing, tap No.**
 
 **Or with a code** is quicker when another device is in front of you: **Scan** the QR code there (**Scan the code under Add device**), or choose **Type a code** and enter a **Join code or recovery code** under **Type the code**.
-
-**Scan a code** also takes the code that a server without accounts shows in its Settings under **Phones**. The phone asks **Connect to this server?** and shows the address. Go on only if it's yours. It's called **My server** in the app then.
 
 ## Allow access
 
@@ -46,7 +44,7 @@ On an unfolded phone a file, a link or a form opens beside the list. **Open besi
 
 ## Files
 
-Tap a file to open it. Its menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. From a search, **Show in its folder** goes to where it is. Touch and hold to choose several.
+Tap a file to open it. For a PDF, tap **Show the PDF**. **Open with** hands a file to another app. Its menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. From a search, **Show in its folder** goes to where it is. Touch and hold to choose several.
 
 What you delete can be put back at once, or later under **Recently deleted** with **Put back**. **Delete for good** can't be undone, so **Delete … for good?** asks first.
 
@@ -54,7 +52,7 @@ A file you opened and changed in another app goes back to its device. If that de
 
 ## Links
 
-Choose **Share link** on a file, or **Receive files** to take some. For those you choose the folder, with the ones **Used last** on top, and whether to **Sort into folders**. Choose when it **Ends after** and tap **Make link**. **Show QR code** lets someone scan it. An open link has **Turn off**, **Change** for its folder, and **Make another like this**. **Delete the link …?** asks before it goes for good. No file is deleted.
+Choose **Share link** on a file, or **Receive files** to take some. For those you choose the folder, with the ones **Used last** on top and **New folder** to make one, and whether to **Sort into folders**. Choose when it **Ends after** and tap **Make link**. **Show QR code** lets someone scan it. An open link has **Turn off**, **Change** for its folder, and **Make another like this**. **Delete the link …?** asks before it goes for good. No file is deleted.
 
 ## Who wants in, and AIs that ask
 
@@ -85,13 +83,14 @@ You can change all of it later: open the backup. **Last run** says when it last 
 
 - **You:** **Username**, your recovery code, and signing out. **Sign out of {app}?** says: **This phone can't reach your devices any more, and backups to them stop. No file is deleted.**
 - **Make recovery code:** **The way back in when you have none of your devices. Nobody else has it, so keep it somewhere that isn't this phone.** **It isn't shown again.** Tap **Copy code**, then **I saved it**. **The code you have stops working.** when you make another one.
+- **Plan and payment** opens your [account page](account-page), if your server has plans.
 - **Appearance:** light, dark, or the same as the phone.
 - **Name of this phone:** what your other devices show. **Rename this phone** changes it.
 - **Notifications:** **On** or **Off**. Android asks once.
-- **Add connection:** a shared folder in your network (**SMB share**) or a folder of another app. **Connect** tries it. **Add it to My server too** makes a NAS open to your other devices. A server you connected with its code stays here, and **Remove** ends it.
+- **Add connection:** a shared folder in your network (**SMB share**) or a folder of another app. They are listed under **Connections**. **Start in folder** opens a folder of the share instead of its top. **Connect** tries it. **Add it to My server too** makes a NAS open to your other devices. A server you connected with its code stays here, and **Remove** ends it.
 - For a server you connected with its code, **Address to use** says whether the phone takes the one at home or the one outside. **Disconnect** ends it. **Disconnect from …?** asks first.
 - **All settings of …:** opens the server's own settings in the browser.
-- **About:** the **Version** and this help.
+- **About:** the **Version**, this help and the **Source code** on GitHub.
 
 **Your server** has its folders. In **Devices**, a device has **Show its files** and **Remove from account**.
 

@@ -77,6 +77,9 @@
   const bytes = s => new TextEncoder().encode(s);
   const join = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of a) { out.set(x, at); at += x.length; } return out; };
 
+  // The name before Netspline, where programs, devices and browsers agree on it (internal/kept).
+  const LABEL = 'burrow-v1 receive ', HEADER = 'X-Burrow-Code', SAVED = 'burrow.send.';
+
   // the code: BS- and 24 characters without I, L, O and U; the last byte checks the others
   async function parse(text) {
     try { text = decodeURIComponent(text); } catch { /* as it is */ }
@@ -89,8 +92,8 @@
       for (let k = 0; k < 5; k++) if (v >> (4 - k) & 1) b[(i * 5 + k) >> 3] |= 128 >> ((i * 5 + k) & 7);
     }
     const secret = b.subarray(0, 14), of = async what => sum(join(bytes(what), secret));
-    if ((await of('burrow-v1 receive check'))[0] !== b[14]) return null;
-    return { text: 'BS-' + s.match(/.{4}/g).join('-'), handle: hex((await of('burrow-v1 receive handle')).subarray(0, 16)), key: btoa(String.fromCharCode(...await of('burrow-v1 receive page'))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
+    if ((await of(LABEL + 'check'))[0] !== b[14]) return null;
+    return { text: 'BS-' + s.match(/.{4}/g).join('-'), handle: hex((await of(LABEL + 'handle')).subarray(0, 16)), key: btoa(String.fromCharCode(...await of(LABEL + 'page'))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
   }
 
   // ---- the page ----
@@ -166,7 +169,7 @@
     clearTimeout(timer);
     const mine = ++seen;
     try {
-      const r = await fetch('/send/' + code.handle, { cache: 'no-store', headers: HERE ? { 'X-Burrow-Code': code.key } : {}, signal: AbortSignal.timeout?.(10000) }), v = await r.json().catch(() => ({}));
+      const r = await fetch('/send/' + code.handle, { cache: 'no-store', headers: HERE ? { [HEADER]: code.key } : {}, signal: AbortSignal.timeout?.(10000) }), v = await r.json().catch(() => ({}));
       if (mine !== seen) return;
       if (r.ok && HERE) return void here(v);
       if (HERE && !main.childElementCount) put(main, h('h1', { tabindex: -1 }, 'Send files'), state); // not yet: say why
@@ -178,7 +181,7 @@
           else if (!programs.length) put(box, h('div', { class: 'stack' }, h('p', {}, `Ask the person who sent the link for the ${NAME} Send program, and give it this code.`), copyRow(withServer(), 'Copy code')));
           else if (phone) put(box, h('p', {}, 'These files can only be sent from a computer. Open the link there.'));
         }
-      } else if (r.status === 410) return gone(r.headers.get('X-Burrow-Code-State'));
+      } else if (r.status === 410) return gone(r.headers.get(HEADER + '-State'));
       else if (HERE && r.status === 404) return gone('missing');
       else if (r.status === 404) { put(box); tell('warn', 'warn', programs.length && !phone ? 'The other computer is off or asleep. Start the program anyway: it begins when that computer is back.' : 'The other computer is off or asleep. This page keeps looking.'); }
       else throw new Error();
@@ -255,7 +258,7 @@
     let bad = [];
     const list = h('ul', { class: 'picks' }), err = h('p', { class: 'err', role: 'alert' });
     const who = h('input', { type: 'text', maxlength: 60, autocomplete: 'name' });
-    try { who.value = localStorage.getItem('burrow.send.name') || ''; } catch { /* storage can be off */ }
+    try { who.value = localStorage.getItem(SAVED + 'name') || ''; } catch { /* storage can be off */ }
     const go = btn('Send', () => begin(), 'main big');
     const input = dir => { const i = h('input', { type: 'file', class: 'sr', tabindex: -1, 'aria-hidden': 'true', multiple: true, webkitdirectory: dir, onchange: () => { add([...i.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); i.value = ''; } }); return i; };
     const one = input(false), dir = input(true);
@@ -294,7 +297,7 @@
       h('label', { class: 'field' }, h('span', {}, 'Your name'), who), go);
     async function begin() {
       if (!who.value.trim()) { put(err, icon('warn'), h('span', {}, 'Type your name first.')); who.focus(); return; }
-      try { localStorage.setItem('burrow.send.name', who.value.trim()); } catch { /* storage can be off */ }
+      try { localStorage.setItem(SAVED + 'name', who.value.trim()); } catch { /* storage can be off */ }
       await go2(picked.slice(), who.value.trim(), bad);
     }
     add([]);
@@ -336,7 +339,7 @@
       return new Promise((ok, no) => {
         const x = new XMLHttpRequest();
         x.open(method, `/send/${code.handle}/${what}${what.includes('?') ? '&' : '?'}t=${this.id}`);
-        x.setRequestHeader('X-Burrow-Code', code.key);
+        x.setRequestHeader(HEADER, code.key);
         let t; const alive = () => { clearTimeout(t); t = setTimeout(() => x.abort(), 60000); };
         x.upload.onprogress = e => { alive(); onprogress?.(e.loaded); };
         x.onloadend = () => {
@@ -373,7 +376,7 @@
       this.id = hex((await sum(bytes(code.handle + '\n' + this.who + '\n' + tops.join('\n')))).subarray(0, 8)); // the same when it is started again
       // what only this browser knows about a file: nobody else's of the same name is taken for it
       let me = '';
-      try { me = localStorage.getItem('burrow.send.id') || ''; if (!me) localStorage.setItem('burrow.send.id', me = hex(crypto.getRandomValues(new Uint8Array(16)))); } catch { me ||= this.id; }
+      try { me = localStorage.getItem(SAVED + 'id') || ''; if (!me) localStorage.setItem(SAVED + 'id', me = hex(crypto.getRandomValues(new Uint8Array(16)))); } catch { me ||= this.id; }
       for (const f of this.files) f.k = hex((await sum(bytes([code.handle, me, f.n, f.p].join('\n')))).subarray(0, 16));
       const beat = async () => { try { const v = await this.send('POST', 'beat', JSON.stringify(this.news())); this.held = !!v.paused; } catch (e) { if (e.status === 410 && !this.end) { this.fatal = new Fatal('The other side stopped this. Ask them before you send again.'); this.stop(); } } };
       this.wake();
@@ -421,7 +424,7 @@
       if (this.state !== 'looking') return open;
       // Files that aren't known from this browser may have come from another one, or before
       // its storage was cleared. Shown what is in the file, the other side says so.
-      await each(open, async f => { try { f.x = hex(await sum(join(bytes(`burrow-v1 receive same\n${code.handle}\n`), await this.read(f, 0, Math.min(f.s, END)), await this.read(f, Math.max(Math.min(f.s, END), f.s - END), f.s)))); } catch { /* sending it says why */ } });
+      await each(open, async f => { try { f.x = hex(await sum(join(bytes(LABEL + `same\n${code.handle}\n`), await this.read(f, 0, Math.min(f.s, END)), await this.read(f, Math.max(Math.min(f.s, END), f.s - END), f.s)))); } catch { /* sending it says why */ } });
       const left = [];
       for (let n = 0; open.length; n++) {
         const part = open.splice(0, 1000), got = (await this.keep(() => this.send('POST', 'check', JSON.stringify({ files: part.map(about) })))).files;

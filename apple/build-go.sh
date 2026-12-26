@@ -16,14 +16,14 @@ one() { # name, GOOS, sdk, clang's target
   mkdir -p "$WORK/$1"
   CGO_ENABLED=1 GOOS=$2 GOARCH=arm64 CC="$CLANG" \
     CGO_CFLAGS="-isysroot $SDK -target $4 -O2" CGO_LDFLAGS="-isysroot $SDK -target $4" \
-    go build -buildmode=c-archive -trimpath -tags applib,nowiki -ldflags "-s -w" -o "$WORK/$1/libnetspline.a" .
+    go build -buildmode=c-archive -trimpath -tags applib,nowiki -ldflags "-s -w" -o "$WORK/$1/libnetspline.a" ./server
 }
 for x in "$@"; do
   case $x in
     ios) one ios ios iphoneos arm64-apple-ios26.0 ;;
     sim) one sim ios iphonesimulator arm64-apple-ios26.0-simulator ;;
     mac) one mac darwin macosx arm64-apple-macos26.0 ;;
-    node) rm -f "$HERE/build/netspline-node"; CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "$HERE/build/netspline-node" . ;;
+    node) rm -f "$HERE/build/netspline-node"; CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "$HERE/build/netspline-node" ./server ;;
     *) echo "unknown: $x" >&2; exit 1 ;;
   esac
 done

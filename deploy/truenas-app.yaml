@@ -11,9 +11,9 @@ services:
       - "47824:47824"            # for a reverse proxy or a tunnel
       # - "3478:3478/udp"        # helps devices away from home connect directly
     environment:
-      BURROW_DROP: /data/Uploads   # for uploads into a shared folder; created when needed
-      # BURROW_SERVE_CONNECT: https://netspline.example.com   # the address you use away from home, see docs/reach.md
-      # BURROW_TRUSTED_PROXIES: 192.168.1.5                   # the address of your reverse proxy
+      NETSPLINE_DROP: /data/Uploads   # for uploads into a shared folder; created when needed
+      # NETSPLINE_SERVE_CONNECT: https://netspline.example.com   # the address you use away from home, see docs/reach.md
+      # NETSPLINE_TRUSTED_PROXIES: 192.168.1.5                   # the address of your reverse proxy
     volumes:
       - /mnt/tank/files:/data    # CHANGE: put the path of your main folder before the colon
       - state:/state             # settings, users, links and thumbnails

@@ -3,7 +3,7 @@ title: Settings on a computer
 about: Every entry under Settings, from top to bottom, and the page that explains it.
 for: computer
 words: preferences, options, dark mode, light mode, theme, appearance, autostart, start with windows, login item, version, configure, start automatically, run at startup, launch at login, run in background
-related: drive, share-folder, recovery-code, phone-settings
+related: drive, share-folder, recovery-code, phone-app
 ---
 
 Open **Settings**, the last screen in the list.
@@ -25,6 +25,7 @@ Open **Settings**, the last screen in the list.
 - **Start with the computer** opens {app} in the background when you sign in to the computer. Turn it on if other devices need this one's files: they can only be reached while {app} runs. This setting is only in the desktop app.
 - **Help** opens these pages in your browser, on the server your account uses.
 - **Version** is what to name when you report a problem.
+- **Source code**, **Open source code** opens the page on GitHub with the code of {app}.
 
 ## The account line
 

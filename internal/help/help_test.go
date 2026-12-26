@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 func built(t *testing.T) *wiki {
@@ -59,7 +59,7 @@ func TestPages(t *testing.T) {
 		} {
 			for _, m := range regexp.MustCompile(re).FindAllString(src, -1) {
 				if why == "" {
-					if m != "{app}" && m != "{connect}" && m != "{server}" {
+					if m != "{app}" && m != "{connect}" {
 						t.Errorf("%s: %s isn't a name", slug, m)
 					}
 					continue
@@ -194,7 +194,7 @@ func TestServed(t *testing.T) {
 		if m := inline.FindString(b); m != "" {
 			t.Errorf("%s: the security policy blocks %q", at, m)
 		}
-		if strings.Contains(b, product.Name) || strings.Contains(b, "{app}") {
+		if strings.Contains(strings.ReplaceAll(b, "X-Netspline:", ""), product.Name) || strings.Contains(b, "{app}") {
 			t.Errorf("%s doesn't use the name of the place it is served from", at)
 		}
 		for _, m := range ref.FindAllStringSubmatch(b, -1) {
@@ -224,7 +224,7 @@ func TestServed(t *testing.T) {
 // The app, the website and the self-hosted server link to pages by name.
 func TestLinksFromOutside(t *testing.T) {
 	w := built(t)
-	for _, g := range []string{"web/*.js", "web/app/*.js", "internal/broker/site/*"} {
+	for _, g := range []string{"server/web/*.js", "server/web/app/*.js", "internal/broker/site/*"} {
 		fs, _ := filepath.Glob("../../" + g)
 		for _, f := range fs {
 			b, _ := os.ReadFile(f)
@@ -238,14 +238,14 @@ func TestLinksFromOutside(t *testing.T) {
 	}
 	// the app doesn't put help beside what it is about; it has one way in
 	for _, f := range []string{"nav.js", "server.js", "settings.js"} {
-		if b, _ := os.ReadFile("../../web/app/" + f); !strings.Contains(string(b), "helpURL()") {
+		if b, _ := os.ReadFile("../../server/web/app/" + f); !strings.Contains(string(b), "helpURL()") {
 			t.Errorf("no way to the help in %s", f)
 		}
 	}
 }
 
 func TestTokensAreTheApps(t *testing.T) {
-	for a, b := range map[string]string{"web/tokens.css": "../../web/app/tokens.css", "web/icon.svg": "../../web/app/icon.svg"} {
+	for a, b := range map[string]string{"web/tokens.css": "../../server/web/app/tokens.css", "web/icon.svg": "../../server/web/app/icon.svg"} {
 		x, err := os.ReadFile(a)
 		y, err2 := os.ReadFile(b)
 		if err != nil || err2 != nil || !bytes.Equal(x, y) {
@@ -270,5 +270,21 @@ func TestSearch(t *testing.T) {
 	}
 	if out, err := exec.Command(node, "search_test.mjs", f).CombinedOutput(); err != nil {
 		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// An address from before leads to where the page's content is now.
+func TestMovedPages(t *testing.T) {
+	w, h := built(t), Handler(Options{})
+	for from, to := range moved {
+		slug, id, _ := strings.Cut(to, "#")
+		if p := w.pages[slug]; w.pages[from] != nil || p == nil || id != "" && !p.ids[id] {
+			t.Errorf("%s to %s", from, to)
+		}
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, httptest.NewRequest("GET", Path+"/"+from, nil))
+		if r.Code != 301 || r.Header().Get("Location") != Path+"/"+to {
+			t.Errorf("%s: %d %s", from, r.Code, r.Header().Get("Location"))
+		}
 	}
 }

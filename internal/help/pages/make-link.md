@@ -35,7 +35,7 @@ Every link is under **Links**, also the ones on your other devices. Choose one t
 
 ## With a server of your own
 
-If your account is on [a server you run yourself](burrow-connect), every link has the server's address, also one to a file on a computer. The other person talks to the server, and the server gets the file from the computer while they read it.
+If your account is on [a server you run yourself](server-connect), every link has the server's address, also one to a file on a computer. The other person talks to the server, and the server gets the file from the computer while they read it.
 
 **Keep a copy on** the server makes the link work while the computer is off too. The copy is made right away, and you can turn this on or off later under **Links**. If the server has the same file already, from a backup for example, it uses that one. When you add or change files in the folder, the copy follows at the next visit. The copy is deleted with the link.
 

@@ -15,7 +15,7 @@ Your server has the manual at `/help`, with pictures and a search. You can also 
 - [Folders in Explorer and Finder](../internal/help/pages/drive.md)
 - [Send a link](../internal/help/pages/make-link.md)
 - [Receive files](../internal/help/pages/transfers.md)
-- [Back up the phone's photos](../internal/help/pages/phone-sync.md)
+- [Back up the phone's photos](../internal/help/pages/phone-app.md#back-up-this-phone)
 - [Questions](../internal/help/pages/questions.md)
 - [All pages](../internal/help/pages)
 

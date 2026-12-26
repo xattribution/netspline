@@ -174,11 +174,11 @@ func TestDataWriterRejectsUnalignedBlock(t *testing.T) {
 }
 
 func TestRootID(t *testing.T) {
-	id, err := RootID("Burrow", "S-1-5-21-1", "acct-3f2a")
-	if err != nil || id != "Burrow!S-1-5-21-1!acct-3f2a" {
+	id, err := RootID("Netspline", "S-1-5-21-1", "acct-3f2a")
+	if err != nil || id != "Netspline!S-1-5-21-1!acct-3f2a" {
 		t.Fatalf("RootID = %q, %v", id, err)
 	}
-	if _, err := RootID("Burrow", "S-1-5-21-1", "a!b"); err == nil {
+	if _, err := RootID("Netspline", "S-1-5-21-1", "a!b"); err == nil {
 		t.Fatal("a '!' in the account part was accepted")
 	}
 	if _, err := RootID("", "S", "a"); err == nil {

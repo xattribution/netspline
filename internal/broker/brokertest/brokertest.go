@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
 )
 
 // Server is a running Connect server. URL speaks plain HTTP. TLSAddr is the same

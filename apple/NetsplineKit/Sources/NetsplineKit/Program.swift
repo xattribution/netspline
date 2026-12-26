@@ -3,7 +3,7 @@
 
     /// The program next to the app, which has the folders and the drive in Finder. The app
     /// starts it, holds its input open for as long as it is wanted, and calls it over loopback
-    /// (`burrow app --shell`, app.go). If the program ends it is started again.
+    /// (`netspline app --shell`, app.go). If the program ends it is started again.
     public final class Program: Wire, @unchecked Sendable {
         public let outbox: URL? = nil
         private let path: URL
@@ -166,7 +166,7 @@
                 let at = try await address()
                 var q = URLRequest(url: URL(string: r.path, relativeTo: at)!)
                 q.httpMethod = r.method
-                q.setValue("1", forHTTPHeaderField: "X-Burrow")
+                q.setValue("1", forHTTPHeaderField: "X-Netspline")
                 q.setValue(r.range, forHTTPHeaderField: "Range")
                 if let b = r.body {
                     q.httpBody = b

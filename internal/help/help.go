@@ -22,17 +22,30 @@ import (
 	"sync"
 	"time"
 
-	"burrow/internal/look"
-	"burrow/internal/product"
+	"netspline/internal/look"
+	"netspline/internal/product"
 )
 
 //go:embed pages web img
 var files embed.FS
 
-const (
-	Path   = "/help"
-	server = "Burrow" // the self-hosted server is called that in both editions
-)
+const Path = "/help"
+
+// moved says where a page went that is gone, for links and bookmarks from before.
+var moved = map[string]string{
+	"burrow":          "server",
+	"burrow-web":      "server-app",
+	"burrow-links":    "server-app",
+	"burrow-connect":  "server-connect",
+	"burrow-devices":  "server-devices",
+	"burrow-nas":      "server-nas",
+	"burrow-settings": "server-settings",
+	"burrow-users":    "server-users",
+	"phone-pair":      "start-android",
+	"phone-files":     "phone-app#files",
+	"phone-sync":      "phone-app#back-up-this-phone",
+	"phone-settings":  "phone-app#settings",
+}
 
 type Link struct{ Text, URL string }
 
@@ -77,12 +90,12 @@ func hypot(a, b float64) float64 { return math.Hypot(a, b) }
 var audiences = []struct{ id, text string }{
 	{"computer", "{app} on Windows, Mac and Linux"},
 	{"android", "{app} on Android"},
-	{"server", "{server}, the self-hosted server"},
+	{"server", "your own {app} server"},
 	{"connect", "your own {connect} server"},
 }
 
 func names(app string) *strings.Replacer {
-	return strings.NewReplacer("{app}", app, "{connect}", app+" Connect", "{server}", server)
+	return strings.NewReplacer("{app}", app, "{connect}", app+" Connect")
 }
 
 func build(files fs.FS, app string) (*wiki, error) {
@@ -346,6 +359,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, http.StatusOK, "home", nil)
 	case h.w.pages[name] != nil:
 		h.render(w, r, http.StatusOK, "page", h.w.pages[name])
+	case moved[name] != "":
+		http.Redirect(w, r, Path+"/"+moved[name], http.StatusMovedPermanently)
 	default:
 		h.render(w, r, http.StatusNotFound, "missing", nil)
 	}

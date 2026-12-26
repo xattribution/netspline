@@ -6,7 +6,7 @@ words: send files, copy files to nas, drag and drop, add files, transfer, move t
 related: open-files, change-files, drive, phone-share
 ---
 
-If the files are on the computer you're using and the folder is on another device, this is the quickest way. With [the drive](drive) you can also copy them in Explorer or Finder. From a phone, see [send files from other apps](phone-share) and [the phone's files](phone-files).
+If the files are on the computer you're using and the folder is on another device, this is the quickest way. With [the drive](drive) you can also copy them in Explorer or Finder. From a phone, see [send files from other apps](phone-share) and [the phone's files](phone-app#files).
 
 ## Upload
 

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 
 	"github.com/hanwen/go-fuse/v2/fs"
 	"github.com/hanwen/go-fuse/v2/fuse"
@@ -19,7 +19,7 @@ import (
 )
 
 // Linux: a FUSE file system, mounted with the fusermount3 helper every desktop has,
-// so Burrow needs no rights of its own.
+// so Netspline needs no rights of its own.
 
 // NewMounter returns this system's way to show a drive.
 func NewMounter() Mounter { return &mounter{make: func() adapter { return &fuseAdapter{} }} }

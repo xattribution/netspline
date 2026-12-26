@@ -39,7 +39,7 @@ It takes about five minutes. Your files stay where they are, and nothing is shar
 
    ![The recovery code, with buttons to copy it, print it and say that you saved it](first-code)
 
-If this isn't your first device, step 3 is followed by six digits, unless [your server is your NAS](burrow-devices). [Approve a new device](approve-device) has the steps, and you won't be asked for a recovery code, because your account already has one.
+If this isn't your first device, step 3 is followed by six digits, unless [your server is your NAS](server-devices). [Approve a new device](approve-device) has the steps, and you won't be asked for a recovery code, because your account already has one.
 
 ## What the recovery code is for
 

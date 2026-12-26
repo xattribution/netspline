@@ -1,26 +1,26 @@
 {
-  "name": "burrow",
-  "displayName": "Burrow",
-  "version": "1.1.0",
-  "description": "Search, read, share and organize the files on your Burrow NAS from Claude Code, approving each call: the Burrow MCP tools plus /burrow:find, /burrow:share, /burrow:links, /burrow:changes and /burrow:drop.",
+  "name": "netspline",
+  "displayName": "Netspline",
+  "version": "1.2.0",
+  "description": "Search, read, share and organize the files on your Netspline NAS from Claude Code, approving each call: the Netspline MCP tools plus /netspline:find, /netspline:share, /netspline:links, /netspline:changes and /netspline:drop.",
   "author": {
     "name": "xattribution",
     "url": "https://github.com/xattribution"
   },
   "homepage": "https://github.com/xattribution/netspline/tree/main/claude-plugin",
   "repository": "https://github.com/xattribution/netspline",
-  "keywords": ["burrow", "nas", "files", "search", "share-links", "self-hosted", "mcp"],
+  "keywords": ["netspline", "nas", "files", "search", "share-links", "self-hosted", "mcp"],
   "userConfig": {
     "mcp_url": {
       "type": "string",
-      "title": "Burrow MCP endpoint",
-      "description": "Your Burrow's MCP address, shown under Settings → MCP and API tokens, for example https://share.example.com/mcp. On the public address, also tick Settings → Public port → Also serve MCP.",
+      "title": "Netspline address (MCP)",
+      "description": "The address that Netspline shows when you make a key under Settings, AIs, for example https://netspline.example.com/mcp.",
       "required": true
     },
     "api_token": {
       "type": "string",
-      "title": "Burrow API token",
-      "description": "A token from Settings → MCP and API tokens (it starts with brw_). Claude sees and shares exactly what the account that made it can.",
+      "title": "Netspline key",
+      "description": "A key from Settings, AIs in Netspline. It starts with brw_. Claude sees and shares exactly what the account that made it can.",
       "required": true,
       "sensitive": true
     }

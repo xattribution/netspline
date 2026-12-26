@@ -1,15 +1,20 @@
 {
-  "name": "burrow",
+  "name": "netspline",
   "owner": {
     "name": "xattribution",
     "url": "https://github.com/xattribution"
   },
-  "description": "Claude Code plugin for Burrow, the NAS search and share-link server.",
+  "description": "Claude Code plugin for Netspline, the NAS search and share-link server.",
   "plugins": [
+    {
+      "name": "netspline",
+      "source": "./claude-plugin",
+      "description": "Search, read and share the files on your Netspline NAS from Claude Code."
+    },
     {
       "name": "burrow",
       "source": "./claude-plugin",
-      "description": "Search, read and share the files on your Burrow NAS from Claude Code."
+      "description": "The name this plugin had first, for people who installed it then. New installs use netspline."
     }
   ]
 }

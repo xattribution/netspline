@@ -1,4 +1,4 @@
-// Draws every icon of the consumer edition, for all its apps and the site. Run with node where Playwright is installed:
+// Draws every icon, for all apps and the site. Run with node where Playwright is installed:
 //   node desktop/build/icons.mjs
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -11,7 +11,7 @@ const root = path.join(dir, '../..');
 // The mark: an N drawn as a spline between two points, your devices, with a break where
 // the two halves meet. On a 1024 grid; each half is one shape, so the break is a real gap
 // and the mark works in a single color too.
-const TILE = '#111114', ONE = '#ffffff', TWO = '#7fd6d1'; // Burrow's green
+const TILE = '#111114', ONE = '#ffffff', TWO = '#7fd6d1'; // the green of the app
 const f = v => +v.toFixed(1);
 const half = (() => {
   const x = 278, top = 284, r = 106, dot = 98, end = 322; // stem, height, bend, point, where the point sits
@@ -39,7 +39,7 @@ const svg = s => s <= 48 ? small : big;
 
 const text = (file, s) => fs.writeFileSync(path.join(root, file), s + '\n');
 text('desktop/build/icon.svg', big);
-for (const file of ['web/app/icon.svg', 'internal/broker/site/favicon.svg', 'internal/sendpage/icon.svg']) text(file, small); // browser tabs
+for (const file of ['server/web/app/icon.svg', 'internal/broker/site/favicon.svg', 'internal/sendpage/icon.svg']) text(file, small); // browser tabs
 
 // Android's vector files. The launcher shows the middle 72 of 108 units, the notification bar all 24.
 const vector = (size, scale, one, two) => `<?xml version="1.0" encoding="utf-8"?>
@@ -62,7 +62,7 @@ const vector = (size, scale, one, two) => `<?xml version="1.0" encoding="utf-8"?
             android:pathData="${half[1]}" />
     </group>
 </vector>`;
-const res = 'android/app/src/netspline/res';
+const res = 'android/app/src/main/res';
 fs.mkdirSync(path.join(root, res, 'drawable'), { recursive: true });
 fs.mkdirSync(path.join(root, res, 'values'), { recursive: true });
 const hex = c => '#FF' + c.slice(1).toUpperCase();

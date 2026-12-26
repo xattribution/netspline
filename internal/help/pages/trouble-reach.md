@@ -16,7 +16,7 @@ Go through this in order.
 2. **Does {app} run there?** Look for its icon next to the clock, or in the menu bar on a Mac. In **Settings** there, turn on **Start with the computer**.
 3. **Does it have internet?** Open any website on it.
 4. **Is it still on your account?** If it says that it was removed, [approve it again](approve-device).
-5. **Is it a NAS?** Look at `docker logs burrow`.
+5. **Is it a NAS?** Look at `docker logs netspline`.
 
 {app} notices by itself when the device is back. **Try again** asks at once.
 

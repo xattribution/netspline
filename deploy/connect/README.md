@@ -23,7 +23,7 @@ cp .env.example .env && chmod 600 .env && mkdir -p secrets
 ```
 
 1. Add the [DNS records](#dns).
-2. Set `BURROW_CONNECT_URL` in `.env`, and `BURROW_CONNECT_LINKS_DOMAIN` if you want share links.
+2. Set `NETSPLINE_CONNECT_URL` in `.env`, and `NETSPLINE_CONNECT_LINKS_DOMAIN` if you want share links.
 3. Check the settings, then start:
 
    ```bash
@@ -33,7 +33,7 @@ cp .env.example .env && chmod 600 .env && mkdir -p secrets
    docker compose logs
    ```
 4. Open the link in the last line of the log, and choose a username and password there. They are your [login](#logins). The first visit takes a few seconds while the server gets its certificate.
-5. On each device, open the app, choose **Use my own server** on the first screen, type your address and sign in. A container has no first screen, so add it with a join code from **Devices > Add device**, which includes the address of your server. You can also set `BURROW_CONNECT_URL` to your address before you start the container.
+5. On each device, open the app, choose **Use my own server** on the first screen, type your address and sign in. A container has no first screen, so add it with a join code from **Devices > Add device**, which includes the address of your server. You can also set `NETSPLINE_CONNECT_URL` to your address before you start the container.
 
 ## On TrueNAS at home
 
@@ -49,7 +49,7 @@ If the server is only for your own devices, you can run it on your NAS. If other
 
 All data is in the volume `data`, which TrueNAS keeps when you update or stop the app. If you want your snapshots to cover it, make a dataset that user 568 owns, add `user: "568:568"` under `restart`, and put its path in place of `data`, as in `- /mnt/pool/apps/connect:/data`.
 
-`BURROW_CONNECT_TRUSTED_PROXIES` lists the private networks where a proxy at home can be, so that the limits count each visitor and not the proxy. If people you don't trust can reach port 47834, put only the proxy's address there.
+`NETSPLINE_CONNECT_TRUSTED_PROXIES` lists the private networks where a proxy at home can be, so that the limits count each visitor and not the proxy. If people you don't trust can reach port 47834, put only the proxy's address there.
 
 ### Without a proxy on TrueNAS
 
@@ -58,7 +58,7 @@ TrueNAS uses port 443 itself, but the app can listen on 47833 and get its own ce
 | Your router's port 443 | Do this | Links from other devices |
 |---|---|---|
 | goes to a reverse proxy | use the file as it is | don't work |
-| is free | forward it to the NAS, port **47833**. In the file, publish `47833:47833`, and leave out `BURROW_CONNECT_HTTP_ADDR` and `BURROW_CONNECT_TRUSTED_PROXIES` | work |
+| is free | forward it to the NAS, port **47833**. In the file, publish `47833:47833`, and leave out `NETSPLINE_CONNECT_HTTP_ADDR` and `NETSPLINE_CONNECT_TRUSTED_PROXIES` | work |
 | goes to a proxy that can pass TCP on by name | the same, and pass this server's name on to port 47833 | work |
 
 If your devices can't open the address while they are at home, your router doesn't send requests for its own public address back into your network. In your home DNS, you can point the name to the NAS's local address, but only if something answers for it on port 443 there. If you have a proxy at home, point the name to the proxy instead.
@@ -70,9 +70,9 @@ You run these commands in **System → Shell**.
 | Task | Command |
 |---|---|
 | Update | `sudo docker pull ghcr.io/xattribution/netspline:connect-preview`, then **Stop** and **Start** the app |
-| Let another person make a login | `sudo docker exec $(sudo docker ps -qf name=connect) /burrow-connect invite` |
-| Back up while it runs | `umask 077; sudo docker exec $(sudo docker ps -qf name=connect) /burrow-connect backup - > connect-$(date +%F).db` |
-| Build your own image | `sudo docker build -t burrow-connect:local -f deploy/connect/Dockerfile "https://github.com/xattribution/netspline.git"` |
+| Let another person make a login | `sudo docker exec $(sudo docker ps -qf name=connect) /netspline-connect invite` |
+| Back up while it runs | `umask 077; sudo docker exec $(sudo docker ps -qf name=connect) /netspline-connect backup - > connect-$(date +%F).db` |
+| Build your own image | `sudo docker build -t netspline-connect:local -f deploy/connect/Dockerfile "https://github.com/xattribution/netspline.git"` |
 
 If you build your own image, put its name in the file, with `pull_policy: never` under it.
 
@@ -94,15 +94,15 @@ If you build the apps yourself, you can set your server as the default, so that 
 | Setup | Server's own address | Share links |
 |---|---|---|
 | This server has port 443 and gets its certificate from Let's Encrypt (the default) | works | work |
-| Your own certificate files (`BURROW_CONNECT_TLS_CERT`, `BURROW_CONNECT_TLS_KEY`), port 443 | works | work |
-| Plain HTTP behind a reverse proxy (`BURROW_CONNECT_HTTP_ADDR`) | works | don't work |
+| Your own certificate files (`NETSPLINE_CONNECT_TLS_CERT`, `NETSPLINE_CONNECT_TLS_KEY`), port 443 | works | work |
+| Plain HTTP behind a reverse proxy (`NETSPLINE_CONNECT_HTTP_ADDR`) | works | don't work |
 | A proxy that passes TCP on by name (nginx `stream` with `ssl_preread`, HAProxy in TCP mode) to port 47833 | works | work, but every visitor seems to come from the proxy |
 
 Share links need the visitor's TLS connection to arrive unopened, because the certificate and its key are on the device that has the file. Each device gets its own certificate from Let's Encrypt through this server, for which only port 443 is needed.
 
 ### Behind an HTTP proxy
 
-Set `BURROW_CONNECT_HTTP_ADDR=:47834`, let only the proxy reach that port, and add the proxy's address to `BURROW_CONNECT_TRUSTED_PROXIES`. The proxy has to pass on WebSockets and the unchanged `Host` header, must not buffer, and has to wait at least 10 minutes. Apps up to 0.1.1 also need the `burrow-tunnel/1` upgrade. For nginx, use this:
+Set `NETSPLINE_CONNECT_HTTP_ADDR=:47834`, let only the proxy reach that port, and add the proxy's address to `NETSPLINE_CONNECT_TRUSTED_PROXIES`. The proxy has to pass on WebSockets and the unchanged `Host` header, must not buffer, and has to wait at least 10 minutes. Apps up to 0.1.1 also need the `burrow-tunnel/1` upgrade. For nginx, use this:
 
 ```nginx
 location / {
@@ -134,7 +134,7 @@ The proxy can also be a small rented server that reaches your home through a VPN
 
 ### Codes for sending files
 
-These codes also work when the server is behind an HTTP proxy. The files go through this server unless you also publish UDP port **3478** and forward it here, which lets them go directly from one computer to the other. The server uses that port only to tell each side its public address. If the server's name leads to a proxy service such as Cloudflare, set `BURROW_CONNECT_STUN` to a name that leads to this machine.
+These codes also work when the server is behind an HTTP proxy. The files go through this server unless you also publish UDP port **3478** and forward it here, which lets them go directly from one computer to the other. The server uses that port only to tell each side its public address. If the server's name leads to a proxy service such as Cloudflare, set `NETSPLINE_CONNECT_STUN` to a name that leads to this machine.
 
 ### One name for this server and a NAS with Netspline
 
@@ -154,8 +154,8 @@ After that, people need an invitation from you. These commands print a link that
 
 | For | Command |
 |---|---|
-| one more person | `docker compose exec connect /burrow-connect invite` |
-| a forgotten password | `docker compose exec connect /burrow-connect reset-password <username>` |
+| one more person | `docker compose exec connect /netspline-connect invite` |
+| a forgotten password | `docker compose exec connect /netspline-connect reset-password <username>` |
 
 Send the link only to the person it is for. Each login has a separate account and list of devices, so people who want to share an account have to use the same login.
 
@@ -163,9 +163,9 @@ A username has 2 to 64 letters, digits or `. _ - @ +`, and a password has at lea
 
 A stolen password isn't enough to open files, because one of the person's devices still has to approve the new one, or somebody has to enter a recovery code. Someone with the password can still delete the account from this server, or start a new device list if no computer or phone was on for a day. [docs/CONNECT.md](../../docs/CONNECT.md#usernames-and-passwords) has the whole list.
 
-If you use Google or Apple and also want usernames and passwords, set `BURROW_CONNECT_PASSWORDS=1`. Set it to `0` to turn passwords off. A server with payments doesn't accept passwords.
+If you use Google or Apple and also want usernames and passwords, set `NETSPLINE_CONNECT_PASSWORDS=1`. Set it to `0` to turn passwords off. A server with payments doesn't accept passwords.
 
-If you want to stop using Google and keep your account, set `BURROW_CONNECT_PASSWORDS=1`, sign in on the account page with Google, and add a username there. Everyone else on the server has to do the same, or they can't sign in anymore. After that you can remove the Google settings, and your devices stay as they are.
+If you want to stop using Google and keep your account, set `NETSPLINE_CONNECT_PASSWORDS=1`, sign in on the account page with Google, and add a username there. Everyone else on the server has to do the same, or they can't sign in anymore. After that you can remove the Google settings, and your devices stay as they are.
 
 ## Google
 
@@ -177,7 +177,7 @@ Do this if you want people to sign in with Google.
    ```
    https://connect.example.com/signin/google/callback
    ```
-4. Copy the client ID and secret into `.env` as `BURROW_CONNECT_GOOGLE_CLIENT_ID` and `BURROW_CONNECT_GOOGLE_CLIENT_SECRET`.
+4. Copy the client ID and secret into `.env` as `NETSPLINE_CONNECT_GOOGLE_CLIENT_ID` and `NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET`.
 5. Under **Audience**, publish the app. Until you do, only the test users you list can sign in.
 
 ## Apple
@@ -192,10 +192,10 @@ Signing in with Apple requires a paid Apple Developer membership.
 4. Under **Keys**, create a key with **Sign in with Apple**, and download the `.p8` file. Apple lets you download it only once. Save it as `secrets/apple.p8` and let the container read it with `sudo chown 65532 secrets/apple.p8 && sudo chmod 400 secrets/apple.p8`.
 5. Fill in `.env`:
    ```
-   BURROW_CONNECT_APPLE_SERVICES_ID=com.example.connect
-   BURROW_CONNECT_APPLE_TEAM_ID=<ten characters, at the top right of the page>
-   BURROW_CONNECT_APPLE_KEY_ID=<ten characters, shown with the key>
-   BURROW_CONNECT_APPLE_KEY_FILE=/run/secrets/apple.p8
+   NETSPLINE_CONNECT_APPLE_SERVICES_ID=com.example.connect
+   NETSPLINE_CONNECT_APPLE_TEAM_ID=<ten characters, at the top right of the page>
+   NETSPLINE_CONNECT_APPLE_KEY_ID=<ten characters, shown with the key>
+   NETSPLINE_CONNECT_APPLE_KEY_FILE=/run/secrets/apple.p8
    ```
 
 If someone signs in once with Google and once with Apple, they get two accounts, even with the same email address. On the account page, they can add a username to either.
@@ -209,7 +209,7 @@ With Stripe you can charge people for the service. Without it, there are no plan
 3. Under **Settings → Payments → Checkout**, limit customers to one subscription.
 4. Create a **restricted key** with write access to Customers, Checkout Sessions, Subscriptions and Customer portal.
 5. Add a webhook to `https://connect.example.com/v1/stripe/webhook` with these events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`. Copy its signing secret (`whsec_…`).
-6. Fill in the `BURROW_CONNECT_STRIPE_…` lines, the price texts, and `OPERATOR`, `CONTACT` and `LEGAL_DATE` in `.env`.
+6. Fill in the `NETSPLINE_CONNECT_STRIPE_…` lines, the price texts, and `OPERATOR`, `CONTACT` and `LEGAL_DATE` in `.env`.
 
 An account starts with 30 free days, and after a failed payment everything keeps working for 7 days. When a plan has ended, the relay, tunnels and share links stop. The device list and events continue, so devices still reach each other at home. If an account goes over its monthly traffic, it is slowed down but stays connected.
 
@@ -254,13 +254,13 @@ Devices that were removed, or that signed in but were never approved, are delete
 
 | Task | Command (in `deploy/connect`) |
 |---|---|
-| Back up | `umask 077; docker compose exec -T connect /burrow-connect backup - > connect-$(date +%F).db` |
+| Back up | `umask 077; docker compose exec -T connect /netspline-connect backup - > connect-$(date +%F).db` |
 | Update | `git pull && docker compose build --build-arg VERSION=$(git rev-parse --short HEAD) && docker compose up -d` |
 | Logs | `docker compose logs -f` |
-| Let one more person make a login | `docker compose exec connect /burrow-connect invite` |
-| Set a new password for someone | `docker compose exec connect /burrow-connect reset-password <username>` |
-| Turn off a share hostname after an abuse report | `docker compose exec connect /burrow-connect block-host <hostname>` |
-| Turn it on again | `docker compose exec connect /burrow-connect unblock-host <hostname>` |
+| Let one more person make a login | `docker compose exec connect /netspline-connect invite` |
+| Set a new password for someone | `docker compose exec connect /netspline-connect reset-password <username>` |
+| Turn off a share hostname after an abuse report | `docker compose exec connect /netspline-connect block-host <hostname>` |
+| Turn it on again | `docker compose exec connect /netspline-connect unblock-host <hostname>` |
 
 Keep backups on another machine, and keep them private, because they contain email addresses, usernames and password hashes. If you lose the database, nobody loses files, but every device has to sign in and be approved again.
 
@@ -279,7 +279,7 @@ Restore the newest backup you have. An older one contains an older device list, 
 ## Try it on your own computer
 
 ```bash
-BURROW_CONNECT_DEV=1 BURROW_CONNECT_DATA=./connect-data go run ./cmd/burrow-connect
+NETSPLINE_CONNECT_DEV=1 NETSPLINE_CONNECT_DATA=./connect-data go run ./cmd/netspline-connect
 ```
 
 The server then listens on `http://127.0.0.1:47834` and lets you sign in without a password. It refuses to run on any other address in this mode. To sign in as different people, add `&as=name@example.com` to a `/signin/dev?…` address.
@@ -292,12 +292,12 @@ Follow the steps in order, and continue only when the check of a step passes. As
 2. Check the machine: `docker compose version` works, and nothing uses port 443 (`sudo ss -ltnp 'sport = :443'` prints no listener). If something does, tell the person and wait, and don't stop their web server.
 3. Get the code: `git clone https://github.com/xattribution/netspline.git && cd netspline/deploy/connect && cp .env.example .env && chmod 600 .env && mkdir -p secrets`.
 4. Find the public address: `curl -4 https://api.ipify.org`. Ask the person to make DNS records for `CONNECT` and `*.LINKS` that point to it, unless you can do that yourself. Check: `dig +short CONNECT` and `dig +short test.LINKS` both print that address. New records can take a few minutes.
-5. Set `BURROW_CONNECT_URL=https://CONNECT` and, if there is one, `BURROW_CONNECT_LINKS_DOMAIN=LINKS` in `.env`.
+5. Set `NETSPLINE_CONNECT_URL=https://CONNECT` and, if there is one, `NETSPLINE_CONNECT_LINKS_DOMAIN=LINKS` in `.env`.
 6. Skip this step if people sign in with a username and password. Otherwise **ASK** the person to do the [Google](#google) or [Apple](#apple) steps, because they need their own account for that. Give them the exact redirect address: `https://CONNECT/signin/google/callback` or `https://CONNECT/signin/apple/callback`. They write the values into `.env` themselves.
 7. Leave everything else in `.env` empty unless the person asked for payments or a proxy.
 8. Build and check: `docker compose build && docker compose run --rm connect check`. Check: it prints `The settings are complete.` and the ways to sign in. If it lists problems by the name of the setting, fix them and run it again.
 9. Start: `docker compose up -d`. Check: within a minute, `docker compose ps` says `healthy`.
 10. Check from outside: `curl -fsS https://CONNECT/v1/config` prints JSON whose `providers` and `links_domain` match the settings. If it fails on the certificate, port 443 isn't reachable from the internet, or the DNS record is wrong or proxied. Fix that before trying again, because Let's Encrypt limits failed attempts.
-11. **ASK** the person to open the link in the last line of `docker compose logs connect` and make their username and password there. They type it into the page, not into the chat. Check: `docker compose exec connect /burrow-connect invite` no longer says that nobody has a login. With only Google or Apple, ask them to open `https://CONNECT/signin` instead. Right after setup, "You don't have a Netspline account yet" is the correct result there, because it shows that signing in works.
+11. **ASK** the person to open the link in the last line of `docker compose logs connect` and make their username and password there. They type it into the page, not into the chat. Check: `docker compose exec connect /netspline-connect invite` no longer says that nobody has a login. With only Google or Apple, ask them to open `https://CONNECT/signin` instead. Right after setup, "You don't have a Netspline account yet" is the correct result there, because it shows that signing in works.
 12. Set up a daily backup with the backup command above, copied to another machine. Check that the copy exists and isn't empty.
-13. Tell the person to choose **Use my own server** on the app's first screen on each device and type `CONNECT`. Containers join with a code from **Devices > Add device**, or with `BURROW_CONNECT_URL=https://CONNECT`. Also tell them where the backups go and how to update.
+13. Tell the person to choose **Use my own server** on the app's first screen on each device and type `CONNECT`. Containers join with a code from **Devices > Add device**, or with `NETSPLINE_CONNECT_URL=https://CONNECT`. Also tell them where the backups go and how to update.

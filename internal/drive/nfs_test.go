@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/drive"
+	"netspline/internal/drive"
 
 	client "github.com/willscott/go-nfs-client/nfs"
 	"github.com/willscott/go-nfs-client/nfs/rpc"

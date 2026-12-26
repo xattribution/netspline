@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Burrow" parent="android:Theme.Material.Light.NoActionBar">
+    <color name="window_light">#F7FAFA</color>
+    <color name="window_dark">#121718</color>
+
+    <style name="Theme.Netspline" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_light</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
     <!-- the share menu's popup: drawn over the app you shared from -->
-    <style name="Theme.Burrow.Popup" parent="Theme.Burrow">
+    <style name="Theme.Netspline.Popup" parent="Theme.Netspline">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>

@@ -1,54 +1,49 @@
-# Burrow for Claude Code
+# Netspline for Claude Code
 
-Search, read, share and organize the files on your Burrow from Claude Code, approving each call. The plugin connects Burrow's MCP endpoint and adds five commands.
+Search, read, share and organize the files on your Netspline from Claude Code, approving each call. The plugin connects Netspline's MCP endpoint and adds five commands.
 
 ## Install
 
-1. In Burrow, open **Settings → MCP and API tokens → New token**, pick what it may do, and create it. To use the public address, also tick **Settings → Public port → Also serve MCP**.
+1. In Netspline, open **Settings**, **AIs**, **Add an AI**, **Another program**. If your server has no address outside your home yet, open **Settings**, **AIs**, **Make a key** instead. Tick the folders and choose **Make key**.
 2. In Claude Code:
    ```
-   /plugin install burrow --marketplace xattribution/netspline
+   /plugin install netspline --marketplace xattribution/netspline
    ```
-3. Enter the MCP endpoint (for example `https://share.example.com/mcp`) and the token when asked. The token goes into your system's credential store, not a settings file.
+3. Enter the address and the key that Netspline shows when Claude Code asks for them. The address ends in `/mcp`, as in `https://netspline.example.com/mcp`. If Netspline says that keys don't work at this address yet, an admin has to choose **Turn on** there. Claude Code keeps the key in your system's credential store.
 
-Change either one later with `/plugin configure burrow`. Uninstalling the plugin deletes the stored token. Deleting the token in Burrow cuts access at once.
+Change either one later with `/plugin configure netspline`. Uninstalling the plugin deletes the stored key. If you remove the key in Netspline, access ends at once. If you installed the plugin when it was called `burrow`, it goes on working under that name after an update.
 
-From a shell: `claude plugin install burrow --marketplace xattribution/netspline`, then `claude plugin configure burrow@burrow` to enter the values.
+From a shell: `claude plugin install netspline --marketplace xattribution/netspline`, then `claude plugin configure netspline@netspline` to enter the values.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/burrow:find <description>` | Finds files from a plain description and lists the best matches |
-| `/burrow:share <what> [options]` | Finds the file or folder and makes a link, with expiry, password, download limit or note taken from your words |
-| `/burrow:links [path \| all]` | Lists your links, flags the exposed ones, and turns off the ones you pick |
-| `/burrow:changes [span] [folder] [kind]` | Summarizes what was added, changed and deleted |
-| `/burrow:drop <name>` | Makes an upload-only link so someone can send you files (admins only) |
+| `/netspline:find <description>` | Finds files from a plain description and lists the best matches |
+| `/netspline:share <what> [options]` | Finds the file or folder and makes a link, with expiry, password, download limit or note taken from your words |
+| `/netspline:links [path \| all]` | Lists your links, flags the exposed ones, and turns off the ones you pick |
+| `/netspline:changes [span] [folder] [kind]` | Summarizes what was added, changed and deleted |
+| `/netspline:drop <name>` | Makes an upload-only link so someone can send you files (admins only) |
 
-You don't need the commands. Ask in your own words and Claude uses the Burrow tools directly.
+You don't need the commands. Ask in your own words and Claude uses the Netspline tools directly.
 
 ## You approve every call
 
-Claude Code asks before each Burrow tool call. Two layers make sure of it:
+The plugin makes Claude Code ask you before every Netspline call, also in auto mode. In `dontAsk` mode, Claude Code refuses the calls instead.
 
-- **Burrow** marks each tool set to **Ask** on the token (the default) so Claude Code asks on every call in every permission mode, auto and bypass included, despite any allow rule, and doesn't offer "don't ask again". This is the guarantee.
-- **The plugin** adds a hook that asks before every Burrow call, auto mode included. It covers older Burrow versions and tools a token has set to **On**.
-
-In `dontAsk` mode, Claude Code refuses Burrow calls instead of asking.
+Netspline also marks the tools that are set to **Ask** in the key. Claude Code asks before those in every mode, even if you allowed them in its settings, and it doesn't offer "don't ask again". A new key asks before each change or link. If you want the same for reading files, set those tools to **Ask** with **Choose each tool**.
 
 ## What Claude can do
 
-The token decides, under **Settings → MCP and API tokens → Edit** in Burrow:
+You choose this for each key in Netspline, under **Settings**, **AIs**:
 
-- **Tools:** each one Off, Ask or On, with presets for read only, read and share, everything, or nothing.
-- **Folders:** every folder your account can see, or only the ones you list. Search, reading, links and edits all stay inside them.
-- **REST API:** off unless scripts need the token too.
+- **Tools:** **Choose each tool** sets each one to Off, Ask or On.
+- **Folders:** the ones you tick, to read or also to change. Search, reading, links and edits all stay inside them.
+- **Scripts can use it too:** off unless a script needs the same key.
 
-A token never reaches further than the account that made it.
+A key never reaches further than the account that made it.
 
-The tools cover searching, listing folders, reading text files, recent changes, links, shared folders and drops (admins), and editing: new folders, writing text files, moving and renaming, and deleting to Recently deleted. Uploading binary files, custom link names and editing an existing link stay in the web UI and the phone app.
-
-Per-token settings and the edit tools need a Burrow version that has them. With an older Burrow, the plugin still asks before every call.
+The tools cover searching, listing folders, reading text files, recent changes, links, shared folders and drops (admins), and editing: new folders, writing text files, moving and renaming, and deleting to Recently deleted. Uploading binary files, custom link names and editing an existing link stay in Netspline itself.
 
 ## Developing
 

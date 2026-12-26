@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"netspline/internal/kept"
 )
 
 // Devices sign every request to the Connect server with their own key. There is no
@@ -22,7 +24,7 @@ import (
 // encryption).
 
 const (
-	authScheme = "Burrow "
+	authScheme = kept.Scheme
 	AuthSkew   = 2 * time.Minute
 	streamBody = "stream"
 )

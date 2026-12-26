@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker"
-	"burrow/internal/broker/brokertest"
+	"netspline/internal/account"
+	"netspline/internal/broker"
+	"netspline/internal/broker/brokertest"
 )
 
 // users is the program around the server. A browser says who it is with a cookie.

@@ -1,4 +1,6 @@
-# For computers with Docker. install.sh writes a .env next to this file and replaces this file
+# For copies of install.sh that people saved with 0.1.4 or before: they fetch this file and look for a
+# service and container called burrow. New installs use deploy/compose.yaml.
+# install.sh writes a .env next to this file and replaces this file
 # on `update`, so put your own changes in a compose.override.yaml next to it. Docker Compose
 # reads both files, and updates leave the second one alone.
 services:

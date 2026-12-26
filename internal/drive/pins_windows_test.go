@@ -14,9 +14,9 @@ import (
 	"time"
 	"unsafe"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/cloudfiles"
-	"burrow/internal/drive/localfs"
+	"netspline/internal/drive"
+	"netspline/internal/drive/cloudfiles"
+	"netspline/internal/drive/localfs"
 
 	"golang.org/x/sys/windows"
 )
@@ -453,7 +453,7 @@ func TestKilledWhileKeeping(t *testing.T) {
 	must(t, x.m.Close(bg))
 
 	cmd := exec.Command(os.Args[0], "-test.run", "^TestHelperKeeps$")
-	cmd.Env = append(os.Environ(), "BURROW_KEEP_OWNER="+x.owner, "BURROW_KEEP_STATE="+x.opt.Dir, "BURROW_KEEP_PATH="+x.path)
+	cmd.Env = append(os.Environ(), "NETSPLINE_KEEP_OWNER="+x.owner, "NETSPLINE_KEEP_STATE="+x.opt.Dir, "NETSPLINE_KEEP_PATH="+x.path)
 	must(t, cmd.Start())
 	count := func() (here int) {
 		es, _ := cloudfiles.ReadDir(x.at("PC/Photos"))
@@ -485,7 +485,7 @@ func TestKilledWhileKeeping(t *testing.T) {
 
 // TestHelperKeeps is the process that gets killed.
 func TestHelperKeeps(t *testing.T) {
-	owner := os.Getenv("BURROW_KEEP_OWNER")
+	owner := os.Getenv("NETSPLINE_KEEP_OWNER")
 	if owner == "" {
 		t.Skip("only for TestKilledWhileKeeping")
 	}
@@ -497,7 +497,7 @@ func TestHelperKeeps(t *testing.T) {
 		}
 		return nil
 	})
-	path, err := drive.NewMounter().Mount(bg, f, drive.Options{Dir: os.Getenv("BURROW_KEEP_STATE"), Path: os.Getenv("BURROW_KEEP_PATH")})
+	path, err := drive.NewMounter().Mount(bg, f, drive.Options{Dir: os.Getenv("NETSPLINE_KEEP_STATE"), Path: os.Getenv("NETSPLINE_KEEP_PATH")})
 	must(t, err)
 	(&mounted{user: &user{t: t, root: path}, t: t}).mark("PC/Photos", "+p")
 	time.Sleep(time.Minute)

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>Netspline</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/app/nunito-sans-latin-wght-normal.woff2">
+<link rel="stylesheet" href="/app/tokens.css">
+<link rel="stylesheet" href="/app/app.css">
+<style nonce="NONCE">
+main { max-width: 560px; min-height: 0; margin: 24px auto; padding: 28px 28px 0; }
+main > * + * { margin-top: 12px; } main:has(.wait) { min-height: 480px; display: grid; place-items: center; }
+form { margin-top: 24px; } .new { margin-bottom: 20px; } .new label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; } .new input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
+.actions.foot { margin: 0 -28px; padding: 12px 28px 24px; border-radius: 0 0 24px 24px; justify-content: flex-start; } .actions.foot .btn { min-height: 44px; } .actions.foot .primary { flex: 1; }
+.actions.foot { bottom: 0; }
+@media (max-width: 700px) { :root { --bottom: 0px; } .actions.foot { bottom: 0; } }
+@media (max-width: 600px) { html, body { background: var(--surface); } main { margin: 0; padding: 20px 16px 0; border-radius: 0; } .actions.foot { margin: 0 -16px; padding: 12px 16px 16px; border-radius: 0; } }
+</style>
+</head>
+<body>
+<main id="page"><p class="note wait">One moment</p></main>
+<script type="module" nonce="NONCE">
+import { h, put, api, btn, field, input, errorLine, fail, when } from '/app/util.js';
+import { S } from '/app/state.js';
+import { access, readTools } from '/app/access.js';
+
+const page = document.getElementById('page'), id = new URLSearchParams(location.search).get('connect'), here = '/?connect=' + id;
+document.title = 'Connect an AI';
+const signIn = again => location.replace('/?' + (again ? 'again=1&' : '') + 'next=' + encodeURIComponent(here));
+addEventListener('netspline-locked', () => signIn());
+const over = (title, x) => put(page, h('h1', {}, title), h('p', {}, x.message),
+  x.data?.redirect && h('div', { class: 'actions foot' }, btn('Go back', () => location.assign(x.data.redirect))));
+
+async function start() {
+  let ask;
+  try { ask = await api('/api/ai/asks/' + id); } catch (x) { if (x.status !== 401) over('This can’t go on', x); return; }
+  const c = ask.client, both = ask.server === 'files', b = x => h('b', {}, x);
+  document.title = 'Connect ' + c.name;
+  if (both) [S.state] = await Promise.all([api('/api/app/state'), readTools()]);
+  const who = c.local ? ['A program on the computer you are using now asks for this. It says it is ', b(c.name), '. Go on only if you just started it.']
+    : c.checked ? c.host === c.back_to ? [b(c.host), ' asks for this.'] : [b(c.host), ' asks for this. The answer goes to ', b(c.back_to), '.']
+    : ['A program that calls itself ', b(c.name), ' asks for this. Nobody checked that name. The answer goes to ', b(c.host), '. Go on only if you just started this in ' + c.name + ' yourself and ' + c.host + ' belongs to it.'];
+
+  const name = input({ value: c.name, name: 'name', maxlength: 60, required: true, oninput: () => what.paint() });
+  const drop = { hours: ask.max_hours, space: ask.space, off: !ask.dropoff }, place = h('div', {}), can = h('div', { class: 'can' });
+  const err = errorLine();
+  let what = null, old = null;
+  // what this connection had before, or nothing
+  const draw = x => {
+    old = x;
+    what = access({ scope: x?.scope && { ...x.scope, dropoff: x.scope.dropoff && x.state !== 'off' }, drop, files: ask.files, only: !both, name: () => name.value.trim(), onchange: () => put(err) });
+    put(place, what.el); put(can, what.line);
+  };
+
+  let before = null;
+  if (ask.before.length) {
+    const note = h('p', { class: 'note', hidden: true });
+    const one = (x, i, label) => h('label', {}, h('input', { type: 'radio', name: 'before', value: i, checked: c.checked ? i === 0 : i < 0, onchange: () => pick(x) }), h('span', {}, label));
+    const pick = x => {
+      note.hidden = !x;
+      put(note, (x?.state === 'off' && !both ? 'You turned this AI off. Connect turns it on again. ' : '') + 'This signs out what is connected under this name now.' + (c.checked ? '' : ' Choose this only if that was the same program.'));
+      name.value = x ? x.name : c.name;
+      draw(x); put(err);
+    };
+    before = h('fieldset', { class: 'new' }, h('legend', {}, 'Is this a new one?'), one(null, -1, 'A new AI'),
+      ask.before.map((x, i) => one(x, i, ['Go on as ', b(x.name), h('span', { class: 'note' }, ', ' + [x.last_used ? 'last here ' + when(x.last_used) : 'not here yet', both && !x.scope && 'drop-off only'].filter(Boolean).join(', '))])), note);
+    pick(c.checked ? ask.before[0] : null); // a name anyone can claim gets nothing by itself
+  } else draw(null);
+
+  const go = h('button', { class: 'btn primary', type: 'submit' }, h('span', {}, 'Connect'));
+  const answer = async allow => {
+    put(err);
+    const body = { allow, name: name.value };
+    if (allow) {
+      const wrong = what.problem();
+      if (wrong) { fail(err, wrong); what.focus(); return; }
+      if (both) { body.scope = what.scope(); body.connection = old?.id || 0; if (!old?.id && old?.agent) body.continue = old.agent; } else body.continue = old?.agent || '';
+    }
+    go.disabled = true;
+    try {
+      location.assign((await api('/api/ai/asks/' + id, { method: 'POST', body })).redirect);
+    } catch (x) { go.disabled = false; fail(err, x); }
+  };
+  put(page,
+    h('h1', {}, `Connect ${c.name} to ${ask.server_name}?`),
+    h('p', {}, who),
+    h('p', { class: 'note' }, 'Signed in as ', b(ask.user), '. ', h('a', { href: '/?again=1&next=' + encodeURIComponent(here) }, 'Use another username')),
+    h('form', { onsubmit: e => { e.preventDefault(); answer(true); } }, before, field('Name', name), place,
+      ask.waits && h('p', { class: 'note' }, 'An admin has to allow it before it can use the drop-off.'),
+      both && ask.files && h('p', { class: 'fine' }, 'What an AI reads is sent to the company that runs it.'),
+      h('div', { class: 'actions foot' }, can, err, btn('Cancel', () => answer(false)), go)));
+}
+start().catch(x => over('This can’t go on', x));
+</script>
+<footer class="src"><a href="https://github.com/xattribution/netspline">Source code</a></footer>
+</body>
+</html>

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"burrow/internal/product"
+	"netspline/internal/product"
 )
 
 // The list of everything the wiki has to explain is read from the code, and features.txt
@@ -35,7 +35,6 @@ var kinds = []struct{ name, what string }{
 	{"message", "messages, notices and empty screens"},
 	{"tool", "what an AI can call"},
 	{"phone", "words on the Android app's screens"},
-	{"web", "sections of the self-hosted server's own pages"},
 	{"error", "errors of the programs"},
 	{"env", "environment variables"},
 	{"page", "pages of the Connect server"},
@@ -172,7 +171,7 @@ func goErrors(t *testing.T) (out []string) {
 				return map[string]string{"Name": "{app}", "Connect": "{connect}"}[e.Sel.Name]
 			}
 		case *ast.CallExpr:
-			if f, ok := e.Fun.(*ast.SelectorExpr); ok && f.Sel.Name == "Sprintf" {
+			if f, ok := e.Fun.(*ast.SelectorExpr); ok && (f.Sel.Name == "Sprintf" || strings.HasPrefix(f.Sel.Name, "Words")) {
 				return reVerb.ReplaceAllString(text(e.Args[0]), dots)
 			}
 		}
@@ -183,7 +182,7 @@ func goErrors(t *testing.T) (out []string) {
 			out = append(out, s)
 		}
 	}
-	for _, g := range []string{"*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/burrow-connect/*.go", "desktop/*.go"} {
+	for _, g := range []string{"server/*.go", "internal/account/*.go", "internal/broker/*.go", "internal/drive/*.go", "cmd/netspline-connect/*.go", "desktop/*.go"} {
 		fs, _ := filepath.Glob("../../" + g)
 		for _, f := range fs {
 			if strings.HasSuffix(f, "_test.go") {
@@ -244,7 +243,7 @@ func features(t *testing.T) []feature {
 		}
 	}
 
-	app := read(t, "web/app/*.js")
+	app := read(t, "server/web/app/*.js")
 	titles := regexp.MustCompile(`const TITLES = \{(.*)\};`).FindStringSubmatch(app)
 	if titles == nil {
 		t.Fatal("main.js has no TITLES any more")
@@ -266,13 +265,12 @@ func features(t *testing.T) []feature {
 		}
 	}
 
-	find("tool", read(t, "mcp.go", "aidevices.go"), `Name: "([a-z_]+)", group`)
+	find("tool", read(t, "server/mcp.go", "server/aidevices.go"), `Name: "([a-z_]+)", group`)
 
-	// both editions of the app: what they share, and Netspline's own screens (ui/net/Kit.kt has their parts)
-	phone, net := "android/app/src/main/kotlin/io/github/xattribution/burrow/ui/", "android/app/src/netspline/kotlin/io/github/xattribution/burrow/ui/"
-	says := `(?:\b(?:Text|EditionButton)\(\s*|title = |contentDescription = |label = )"((?:[^"\\\n]|\\.)+)"`
-	own := `(?:\b(?:Text|Button|Line|Item|Head|Title|Top|Empty|Confirm|Ask|NameAsk|ToggleRow|Label|Page|Pane|section|AskLine|Brand)\(\s*|title = |label = )"((?:[^"\\\n]|\\.)+)"`
-	words := append(regexp.MustCompile(says).FindAllStringSubmatch(read(t, phone+"*.kt", phone+"*/*.kt"), -1), regexp.MustCompile(own).FindAllStringSubmatch(read(t, net+"*.kt", net+"*/*.kt"), -1)...)
+	// the phone app: plain composables, and its own parts (ui/net/Kit.kt)
+	phone := "android/app/src/main/kotlin/com/netspline/app/ui/"
+	says := `(?:\b(?:Text|Button|Line|Item|Head|Title|Top|Empty|Confirm|Ask|NameAsk|ToggleRow|Label|Page|Pane|section|AskLine|Brand)\(\s*|title = |contentDescription = |label = )"((?:[^"\\\n]|\\.)+)"`
+	words := regexp.MustCompile(says).FindAllStringSubmatch(read(t, phone+"*.kt", phone+"*/*.kt"), -1)
 	for _, m := range words {
 		s := regexp.MustCompile(`\$\{[^}]*\}|\$[A-Za-z.]+`).ReplaceAllString(m[1], dots)
 		if strings.Contains(s, "${") { // the end of the string is inside what is filled in
@@ -280,24 +278,21 @@ func features(t *testing.T) []feature {
 		}
 		add("phone", clean(strings.ReplaceAll(s, `\`, "")))
 	}
-	find("web", read(t, "web/app.js"), `\blink\(`+js+`, '[a-z]+'`)
-	find("web", read(t, "web/app.js"), `h\('h[12]', \{[^}]*\}, `+js)
-
 	for _, e := range goErrors(t) {
 		add("error", e)
 	}
 
-	for _, m := range regexp.MustCompile(`"(BURROW_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "*.go", "cmd/burrow-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
+	for _, m := range regexp.MustCompile(`"(NETSPLINE_[A-Z_]+[A-Z])"`).FindAllStringSubmatch(read(t, "server/*.go", "cmd/netspline-connect/*.go", "desktop/*.go", "internal/*/*.go"), -1) {
 		if !strings.Contains(m[1], "_TEST") {
 			add("env", m[1])
 		}
 	}
-	for _, m := range regexp.MustCompile(`(?:get|secret|num)\("([A-Z_]+)"|"([A-Z_]{4,})": `).FindAllStringSubmatch(read(t, "cmd/burrow-connect/settings.go"), -1) {
-		add("env", "BURROW_CONNECT_"+m[1]+m[2])
+	for _, m := range regexp.MustCompile(`(?:get|secret|num)\("([A-Z_]+)"|"([A-Z_]{4,})": `).FindAllStringSubmatch(read(t, "cmd/netspline-connect/settings.go"), -1) {
+		add("env", "NETSPLINE_CONNECT_"+m[1]+m[2])
 	}
 
 	find("page", read(t, "internal/broker/server.go"), `page\("(?:GET|POST) (/[^"]*)"`)
-	for _, m := range regexp.MustCompile(`"((?:GET |POST |PUT |PATCH |DELETE )?/(?:api|mcp|s|open|ticket|healthz)[^"]*)"[,:]`).FindAllStringSubmatch(read(t, "appapi.go", "api.go", "devices.go", "writes.go"), -1) {
+	for _, m := range regexp.MustCompile(`"((?:GET |POST |PUT |PATCH |DELETE )?/(?:api|mcp|s|open|ticket|healthz)[^"]*)"[,:]`).FindAllStringSubmatch(read(t, "server/appapi.go", "server/api.go", "server/devices.go", "server/writes.go"), -1) {
 		add("route", m[1])
 	}
 

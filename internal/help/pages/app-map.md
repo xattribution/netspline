@@ -34,15 +34,13 @@ The search field at the top of **Files** looks through [all devices at once](sea
 
 The screens are at the bottom, or at the side on a big screen.
 
-![The phone app with the folders of two devices, and its screens at the bottom](phone-home)
-
 | Screen | What you do there |
 |---|---|
-| **Files** | [Open files](phone-files) on your devices and on the phone |
-| **Devices** | [Approve](approve-device), [add](join-code) and [remove](remove-device) devices, and make a [recovery code](recovery-code) |
-| **Sync** | [Back up photos and keep folders in step](phone-sync) |
-| **Links** | [Your links](phone-share), with their QR codes |
-| **Settings** | [Account, connections, transfers](phone-settings) and signing out |
+| **Files** | [Open files](phone-app#files) on your devices and on the phone |
+| **Links** | [Your links](phone-app#links), with their QR codes |
+| **Transfers** | What is on its way, and what has arrived |
+| **Devices** | [Approve](approve-device), [add](join-code) and [remove](remove-device) devices |
+| **More** | **Activity**, **Recently deleted** and [Settings](phone-app#settings), with [the backup](phone-app#back-up-this-phone) and the [recovery code](recovery-code) |
 
 A phone doesn't show AI access and the drive. Those are for computers.
 

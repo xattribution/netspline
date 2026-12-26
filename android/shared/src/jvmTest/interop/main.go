@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"burrow/internal/account"
+	"netspline/internal/account"
 )
 
 type msg struct {

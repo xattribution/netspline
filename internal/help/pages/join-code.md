@@ -31,10 +31,8 @@ On a phone, choose **Scan a code** on the first screen instead. If you open a jo
 
 ### If the device you already use is a phone
 
-1. Open **Devices** and tap **Add a device**.
-2. Let the new device scan the QR code, or tap **Copy** or **Send** to get the text to it.
-
-   ![The phone with the QR code that adds a device](phone-add)
+1. Open **Devices** and tap **Add device**, then **Show QR code**.
+2. Let the new device scan the QR code, or tap **Copy code** and get the text to it.
 
 ## During the first setup
 

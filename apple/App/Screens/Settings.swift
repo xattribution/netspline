@@ -50,6 +50,7 @@ struct SettingsPage: View {
                 Section {
                     if let u = URL(string: s.server.help), !s.server.help.isEmpty { Button("Help") { open(u) } }
                     LabeledContent("Version", value: s.version)
+                    Link("Source code", destination: sourceCode)
                 }
                 Section {
                     SignOut()

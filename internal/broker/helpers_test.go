@@ -21,9 +21,10 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/account"
-	"burrow/internal/broker/brokertest"
-	"burrow/internal/ws"
+	"netspline/internal/account"
+	"netspline/internal/broker/brokertest"
+	"netspline/internal/kept"
+	"netspline/internal/ws"
 
 	"github.com/hashicorp/yamux"
 )
@@ -202,7 +203,7 @@ func (d *dev) dialTunnel() (*yamux.Session, reply) {
 	}
 	req, _ := http.NewRequest("GET", d.s.URL+"/v1/tunnel", nil)
 	req.Header.Set("Connection", "Upgrade")
-	req.Header.Set("Upgrade", "burrow-tunnel/1")
+	req.Header.Set("Upgrade", kept.Tunnel)
 	var key string
 	if web {
 		key = ws.Offer(req)
@@ -292,7 +293,7 @@ func (c fromConn) RemoteAddr() net.Addr { return fromAddr(c.from) }
 
 type fromAddr string
 
-func (fromAddr) Network() string  { return "burrow" }
+func (fromAddr) Network() string  { return "netspline" }
 func (a fromAddr) String() string { return string(a) }
 
 type chanLn struct {

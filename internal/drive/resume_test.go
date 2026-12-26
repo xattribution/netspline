@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/drive"
-	"burrow/internal/drive/localfs"
+	"netspline/internal/drive"
+	"netspline/internal/drive/localfs"
 )
 
 // partial takes a few bytes at a time and breaks off, keeping what it got by a note.

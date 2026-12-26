@@ -15,8 +15,8 @@ import (
 	"github.com/saltosystems/winrt-go/windows/storage/streams"
 	"golang.org/x/sys/windows"
 
-	"burrow/internal/drive/cloudfiles/internal/winrt/storage"
-	"burrow/internal/drive/cloudfiles/internal/winrt/storage/provider"
+	"netspline/internal/drive/cloudfiles/internal/winrt/storage"
+	"netspline/internal/drive/cloudfiles/internal/winrt/storage/provider"
 )
 
 // Registration with Explorer: StorageProviderSyncRootManager, the WinRT

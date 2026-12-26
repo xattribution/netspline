@@ -18,7 +18,7 @@ Try it yourself on a phone with Wi-Fi turned off. That's what the other person s
 
 ## The link only opens at home, or on this device
 
-Links for people outside need a server that has a domain for links. The public one does. If you use [your own Connect server](own-connect), `BURROW_CONNECT_LINKS_DOMAIN` has to be set, and the server can't be behind an HTTP proxy.
+Links for people outside need a server that has a domain for links. The public one does. If you use [your own Connect server](own-connect), `NETSPLINE_CONNECT_LINKS_DOMAIN` has to be set, and the server can't be behind an HTTP proxy.
 
 If the server is set up for links and the message says that the link opens only on the device itself, that device has lost its connection to {connect}. Check its internet, then open the link's page again.
 

@@ -9,9 +9,9 @@ import (
 	"syscall"
 	"unsafe"
 
-	"burrow/internal/drive/cloudfiles/internal/winrt/storage"
 	"github.com/go-ole/go-ole"
 	"github.com/saltosystems/winrt-go/windows/storage/streams"
+	"netspline/internal/drive/cloudfiles/internal/winrt/storage"
 )
 
 const SignatureStorageProviderSyncRootInfo string = "rc(Windows.Storage.Provider.StorageProviderSyncRootInfo;{7c1305c4-99f9-41ac-8904-ab055d654926})"

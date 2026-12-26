@@ -1,5 +1,5 @@
 name: connect
-# The consumer edition: tests on the three desktop systems with a real drive, and
+# The app: tests on the three desktop systems with a real drive, and
 # installers. Everything runs on GitHub's own runners. The job preview publishes images to try; channel.yml releases one.
 on:
   pull_request:
@@ -10,7 +10,7 @@ concurrency:
   group: connect-${{ github.ref }}
   cancel-in-progress: true
 env:
-  BURROW_REQUIRE_DRIVE: '1' # a missing facility fails instead of being skipped
+  NETSPLINE_REQUIRE_DRIVE: '1' # a missing facility fails instead of being skipped
   VERSION: 0.1.${{ github.run_number }}
 jobs:
   # what changed since the last run that passed decides which of the others run (ci/jobs.sh)
@@ -49,7 +49,7 @@ jobs:
       - name: App
         run: |
           mkdir -p dist/linux
-          CGO_ENABLED=0 go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/linux/$APP_SLUG-node" .
+          CGO_ENABLED=0 go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/linux/$APP_SLUG-node" ./server
           (cd desktop && go vet ./... && go test ./send && go build -tags production -trimpath -ldflags "-s -w" -o "../dist/linux/$APP_SLUG-desktop" .)
           desktop/package/linux.sh "$VERSION" dist/linux
           sh desktop/package/send.sh "$VERSION"
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "${{ env.APP_SLUG }}-send", path: dist/send/*, retention-days: 2 }
 
-  # Both web UIs in Chromium, against stand-ins for the server.
+  # The web app in Chromium: against a stand-in for the server, and the real program.
   web:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web')
@@ -69,16 +69,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install -g playwright@1.63.0 && playwright install --with-deps chromium
-      - run: node web/test/_test.mjs
-      - run: node web/app/test/_test.mjs
-      - run: node web/app/test/_real.mjs   # the real program: a server, a computer that joins it, a browser at both
+      - run: node server/web/app/test/_test.mjs
+      - run: node server/web/app/test/_real.mjs   # the real program: a server, a computer that joins it, a browser at both
         if: success() || failure()
-      # real folders dropped on the page behind a link, against a real Burrow
+      # real folders dropped on the page behind a link, against a real server
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: node web/test/_share.mjs
+      - run: node server/web/test/_share.mjs
 
-  # One state folder: a released Burrow, this one as its own Connect server, and back.
+  # One state folder: a released Netspline, this one as its own Connect server, and back.
   upgrade:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'upgrade')
@@ -92,6 +91,7 @@ jobs:
       - run: ci/upgrade-test.sh
       - run: OLDER=ef82b6e ci/upgrade-test.sh   # the first one that people had as their own server
       - run: OLDER=8168ecd ci/upgrade-test.sh
+      - run: OLDER=015f023 ci/upgrade-test.sh   # 0.1.4, the last one called Burrow inside
 
   # The image from the TrueNAS settings, behind a TLS proxy as the README sets one up:
   # a node signs in and reads a file each way.
@@ -122,7 +122,7 @@ jobs:
       - run: go vet ./...
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' . 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Explorer
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -159,7 +159,7 @@ jobs:
             Start-Sleep 1
             if (Test-Path "$env:LOCALAPPDATA\$env:APP_NAME\app.json") {
               $a = Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\app.json" | ConvertFrom-Json
-              try { if ((Invoke-WebRequest "http://$($a.addr)/healthz" -UseBasicParsing).Content -match 'burrow app') { $ok = $true; break } } catch {}
+              try { if ((Invoke-WebRequest "http://$($a.addr)/healthz" -UseBasicParsing).StatusCode -eq 200) { $ok = $true; break } } catch {}
             }
           }
           if (-not $ok) { Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\$env:APP_SLUG.log" -ErrorAction SilentlyContinue; throw 'The app did not start' }
@@ -183,10 +183,10 @@ jobs:
       - name: Names, from desktop/main.go
         shell: bash
         run: sh desktop/package/names.sh | tee -a "$GITHUB_ENV"
-      - run: go vet ./... && go vet -tags applib . # that is how it goes into the iPhone app
+      - run: go vet ./... && go vet -tags applib ./server # that is how it goes into the iPhone app
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' . 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Finder
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -195,7 +195,7 @@ jobs:
         run: |
           mkdir -p dist/mac
           for a in arm64 amd64; do
-            CGO_ENABLED=0 GOARCH=$a go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/mac/node-$a .
+            CGO_ENABLED=0 GOARCH=$a go build -tags nowiki -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/mac/node-$a ./server
           done
           lipo -create -output "dist/mac/$APP_SLUG-node" dist/mac/node-arm64 dist/mac/node-amd64
           desktop/package/mac.sh "$VERSION" dist/mac
@@ -230,16 +230,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/connect/Dockerfile -t burrow-connect .
+      - run: docker build -f deploy/connect/Dockerfile -t netspline-connect .
       - name: The TrueNAS app starts as it is written
         run: |
-          docker tag burrow-connect ghcr.io/xattribution/netspline:connect-preview # this commit's, not the published one
+          docker tag netspline-connect ghcr.io/xattribution/netspline:connect-preview # this commit's, not the published one
           app="docker compose -f deploy/connect/truenas-app.yaml"
           $app up -d --wait --wait-timeout 90 || { $app logs; exit 1; }
           curl -fsS http://127.0.0.1:47834/v1/config | grep -F '"providers":["password"]'
           $app logs | grep -F 'first launch: open https://connect.example.com/setup#'
-          $app exec -T connect /burrow-connect invite | grep -F https://connect.example.com/setup#
-          $app exec -T connect /burrow-connect backup /data/backup.db
+          $app exec -T connect /netspline-connect invite | grep -F https://connect.example.com/setup#
+          $app exec -T connect /netspline-connect backup /data/backup.db
           $app cp connect:/data/backup.db backup.db && test -s backup.db
           $app down -v
 
@@ -263,20 +263,16 @@ jobs:
           file: deploy/connect/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/xattribution/netspline:connect-preview
-            ghcr.io/xattribution/burrow:connect-preview
+          tags: ghcr.io/xattribution/netspline:connect-preview
           build-args: VERSION=preview-${{ github.event.pull_request.head.sha }}
-      # the whole Burrow with its own Connect server, to try before it is released
+      # the whole server with its own Connect server, to try before it is released
       - uses: docker/build-push-action@v6
         env: { DOCKER_BUILD_RECORD_UPLOAD: false }
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/xattribution/netspline:preview
-            ghcr.io/xattribution/burrow:preview
+          tags: ghcr.io/xattribution/netspline:preview
           build-args: VERSION=preview-${{ github.event.pull_request.head.sha }}
           cache-from: type=gha,scope=preview
           cache-to: type=gha,scope=preview,mode=max

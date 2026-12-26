@@ -15,8 +15,8 @@ import (
 	"slices"
 	"time"
 
-	"burrow/internal/look"
-	"burrow/internal/product"
+	"netspline/internal/look"
+	"netspline/internal/product"
 )
 
 //go:embed page.html page.js send.css tokens.css icon.svg
@@ -84,7 +84,7 @@ func (p Page) show(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	_ = page.Execute(w, map[string]any{"Name": p.Name, "Here": p.Here, "Base": base, "Programs": p.list()})
+	_ = page.Execute(w, map[string]any{"Name": p.Name, "Here": p.Here, "Base": base, "Programs": p.list(), "Source": product.Source})
 }
 
 var types = map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}

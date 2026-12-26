@@ -13,10 +13,10 @@ import (
 func mountHome(t *testing.T) string {
 	h, err := os.UserHomeDir()
 	must(t, err)
-	home, err := os.MkdirTemp(h, "burrow drive test ")
+	home, err := os.MkdirTemp(h, "netspline drive test ")
 	must(t, err)
 	t.Cleanup(func() {
-		if leftBehind(filepath.Join(home, "Burrow")) == "" { // never delete through a live mount
+		if leftBehind(filepath.Join(home, "Netspline")) == "" { // never delete through a live mount
 			_ = os.RemoveAll(home)
 		}
 	})

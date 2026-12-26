@@ -2,7 +2,7 @@
 title: Let people sign in with a password
 about: Make the first login with the key from the log, invite someone, set a new password for a person who forgot theirs, and leave Google or Apple behind.
 for: connect
-words: setup key, first launch, first setup, first login, admin, add a user, new user, invite someone, invitation, burrow-connect invite, burrow-connect reset-password, reset password for someone, BURROW_CONNECT_PASSWORDS, turn off passwords, docker exec, truenas logs
+words: setup key, first launch, first setup, first login, admin, add a user, new user, invite someone, invitation, netspline-connect invite, netspline-connect reset-password, reset password for someone, NETSPLINE_CONNECT_PASSWORDS, turn off passwords, docker exec, truenas logs
 related: password, own-connect, own-connect-settings, trouble-server
 ---
 
@@ -34,7 +34,7 @@ If you open {app} first, that works too: signing in on a new server leads to the
 Nobody can sign up by themselves. Print a link for each person, in `deploy/connect` while the server runs:
 
 ```
-docker compose exec connect /burrow-connect invite
+docker compose exec connect /netspline-connect invite
 ```
 
 It says **This link lets one more person make a login. It works once, for 24 hours:** and the link. Send it only to that person, who then [makes a login](password#make-your-login). A link you've printed can't be taken back, but it ends by itself.
@@ -44,7 +44,7 @@ It says **This link lets one more person make a login. It works once, for 24 hou
 ## Set a new password for someone
 
 ```
-docker compose exec connect /burrow-connect reset-password mara
+docker compose exec connect /netspline-connect reset-password mara
 ```
 
 It prints a link that sets a new password for that username. It works once, for 24 hours, and a newer one ends the one before. The old password works until the new one is saved. After that, other browsers are signed out, and the person's devices stay connected.
@@ -54,12 +54,12 @@ This is also the way back in if you forgot your own password.
 On TrueNAS, run commands under **System**, **Shell**:
 
 ```
-sudo docker exec $(sudo docker ps -qf name=connect) /burrow-connect invite
+sudo docker exec $(sudo docker ps -qf name=connect) /netspline-connect invite
 ```
 
 ## Turn passwords on or off
 
-`BURROW_CONNECT_PASSWORDS` in `.env` decides:
+`NETSPLINE_CONNECT_PASSWORDS` in `.env` decides:
 
 | Value | What it means |
 |---|---|
@@ -67,7 +67,7 @@ sudo docker exec $(sudo docker ps -qf name=connect) /burrow-connect invite
 | `1` | On, next to Google and Apple |
 | `0` | Off. Then Google or Apple has to be set up |
 
-A server with payments doesn't take passwords at all. The log, and `burrow-connect check`, name the **ways to sign in**.
+A server with payments doesn't take passwords at all. The log, and `netspline-connect check`, name the **ways to sign in**.
 
 If you turn passwords off, nobody's login is deleted. It works again when you turn them on.
 
@@ -75,7 +75,7 @@ If you turn passwords off, nobody's login is deleted. It works again when you tu
 
 The account and its devices can stay:
 
-1. Set `BURROW_CONNECT_PASSWORDS=1` and restart the server with `docker compose up -d`.
+1. Set `NETSPLINE_CONNECT_PASSWORDS=1` and restart the server with `docker compose up -d`.
 2. Have each person [add a username and password](password#add-a-username-to-the-account-you-have) on the account page, while Google or Apple still works.
 3. Then empty the settings for Google or Apple and restart the server.
 
@@ -98,6 +98,6 @@ If the last login is deleted together with its account, the server is at its fir
 | no database at /data/connect.db | The server hasn't run yet with this data folder. Start it first |
 | The page in a link doesn't open | The server can't be reached under its address yet. Fix the DNS record, port or proxy first. The key stays the same |
 
-If a command says "this server doesn't take passwords. BURROW_CONNECT_PASSWORDS=1 turns them on", [do that](#turn-passwords-on-or-off), restart the server, and run the command again.
+If a command says "this server doesn't take passwords. NETSPLINE_CONNECT_PASSWORDS=1 turns them on", [do that](#turn-passwords-on-or-off), restart the server, and run the command again.
 
 [Messages on the page itself](password#if-something-goes-wrong) are with the page for the people you invite. Messages at the start are under [your own server](trouble-server#the-server-doesnt-start).

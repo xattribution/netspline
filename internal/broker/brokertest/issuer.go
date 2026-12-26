@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"burrow/internal/broker"
+	"netspline/internal/broker"
 )
 
 // Issuer is a stand-in for Google and Apple. Like them it gives a code once, only for the

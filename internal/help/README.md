@@ -53,7 +53,7 @@ What it's for. How to do it, in numbered steps with pictures. **What happens beh
 
 `## Heading` and `### Heading`, paragraphs, `1.` steps, `- ` lists, tables, ` ``` ` blocks, `> ` for a note, `**bold**` for the exact name of a button, `` `code` ``, `[[Ctrl+K]]` for keys, `[words](page)`, `[words](page#heading)`, `[words](#heading)` and `[words](https://…)`. Indent by three spaces what belongs to a step. Anything else is an error, so nothing comes out differently from what you meant.
 
-Write `{app}`, `{connect}` and `{server}` for the names. The product's name may change, and a server can have its own.
+Write `{app}` and `{connect}` for the names. The product's name may change, and a server can have its own.
 
 ### Words
 
@@ -84,7 +84,7 @@ It opens the real app with made-up data, takes the picture in light and dark, fo
 
 | Key | What it does |
 |---|---|
-| `from` | nothing: the app, on the stand-in server of `web/app/test/_mock.mjs`. `"site"`: the real Connect server. `"account"`: the account page there, of a real device that signed in. `"guest"`: what someone with a link sees, on a real server; `share` has the link's options. `"login"`: a Connect server that takes passwords. `who` is `new` (no login yet), `mara` (she has one) or `google` (an account from Google), `signin` signs in first, and `{reset}` in `open` is a real key for a new password. `"nas"`: a self-hosted server that is its own Connect server, with two people, links and three real devices. `who` is `nobody` (signed out) or `new` (before its first setup), `asking` shows a computer that waits to be let in, and `{signin}` in `open` is the address a new device would open. `"android"`: see below |
+| `from` | nothing: the app, on the stand-in server of `server/web/app/test/_mock.mjs`. `"site"`: the real Connect server. `"account"`: the account page there, of a real device that signed in. `"guest"`: what someone with a link sees, on a real server; `share` has the link's options. `"login"`: a Connect server that takes passwords. `who` is `new` (no login yet), `mara` (she has one) or `google` (an account from Google), `signin` signs in first, and `{reset}` in `open` is a real key for a new password. `"nas"`: a self-hosted server that is its own Connect server, with two people, links and three real devices. `who` is `nobody` (signed out) or `new` (before its first setup), `asking` shows a computer that waits to be let in, and `{signin}` in `open` is the address a new device would open. `"android"`: see below |
 | `answer` | for `site` and `nas`: what an address should say about a device there isn't, as `{ "/l/status": { … } }` |
 | `scene`, `world`, `devices` | the stand-in's scene (`ready`, `welcome`, `approve`, `check`, `empty`, …), changes to it, and which devices there are |
 | `open`, `store` | the address after the server's, and what the app remembered from before |
@@ -116,10 +116,10 @@ Look at every picture on the page, wide and narrow, light and dark, before you c
 The Android tests can leave a screen together with a list of what is on it (`places` in `WikiPlaces.kt`; `wiki("name")` in a test takes it in light and dark):
 
 ```bash
-cd android && ./gradlew :app:testNetsplineDebugUnitTest --tests '*AccountUiTest*' -Proborazzi.test.record=true --max-workers=2
+cd android && ./gradlew :app:testDebugUnitTest --tests '*AccountUiTest*' -Proborazzi.test.record=true --max-workers=2
 ```
 
-That fills `android/app/build/outputs/roborazzi/netspline`. In the description, `"from": "android"`, `"screen": "account-ask-cover"`, and targets are `text=…`, `desc=…` or `button=…`. `text=` also takes the beginning. `area` crops, as `[x, y, width, height]` in dp. It may reach past the screen, which leaves room for marks beside it.
+That fills `android/app/build/outputs/roborazzi`. In the description, `"from": "android"`, `"screen"` is the name, and targets are `text=…`, `desc=…` or `button=…`. `text=` also takes the beginning. `area` crops, as `[x, y, width, height]` in dp. It may reach past the screen, which leaves room for marks beside it. No page has such a picture now.
 
 ## What has to be explained
 

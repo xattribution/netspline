@@ -11,10 +11,10 @@ import (
 // mountHome is in the user's folder: the Cloud Files API wants an NTFS disk and a
 // folder that isn't under the temporary one.
 func mountHome(t *testing.T) string {
-	t.Setenv("BURROW_DRIVE_TRACE", "1") // CI logs are all there is to go by
+	t.Setenv("NETSPLINE_DRIVE_TRACE", "1") // CI logs are all there is to go by
 	h, err := os.UserHomeDir()
 	must(t, err)
-	home, err := os.MkdirTemp(h, "burrow drive test ")
+	home, err := os.MkdirTemp(h, "netspline drive test ")
 	must(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
 	return home

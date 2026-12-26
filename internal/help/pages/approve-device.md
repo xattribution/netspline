@@ -6,11 +6,11 @@ words: add a device, new phone, new computer, second device, six digits, verific
 related: start-computer, share-folder
 ---
 
-You need both devices in front of you: the new one, and one you already use. A computer or phone can approve. A NAS can't, unless it's also [your server](burrow-devices): then signing in and choosing **Add this device** is enough, and you don't need this page.
+You need both devices in front of you: the new one, and one you already use. A computer or phone can approve. A NAS can't, unless it's also [your server](server-devices): then signing in and choosing **Add this device** is enough, and you don't need this page.
 
 ## Approve it
 
-1. Install {app} on the new device and sign in with the same account. It says **Approve this device on one you already use** and waits. If it only says **Approve this device**, your server is a NAS and you can also [do it in a browser](burrow-devices#let-an-earlier-version-in-from-the-browser).
+1. Install {app} on the new device and sign in with the same account. It says **Approve this device on one you already use** and waits. If it only says **Approve this device**, your server is a NAS and you can also [do it in a browser](server-devices#let-an-earlier-version-in-from-the-browser).
 
    ![The new device, waiting to be approved on one you already use](approve-wait)
 
@@ -39,11 +39,9 @@ The new device says **Joining your account** for a moment, then shows the folder
 
 ### If the device you already use is a phone
 
-1. Open {app} on the phone. It asks whether to let the new device in. If it's the one in front of you, tap **It's mine**.
+1. Open {app} on the phone. The new device is on **Files** and under **Devices**. Tap **Review**.
 2. Type the six digits that the new device shows.
-3. Tap **Let it in**. If it isn't your device, tap **Not mine** in the first step.
-
-   ![The phone, with a field for the six digits and the button Let it in](approve-phone)
+3. Tap **Approve**. If it isn't your device, tap **Don't allow**.
 
 The phone says **Approved** with the digits. Then go on with step 5 above.
 

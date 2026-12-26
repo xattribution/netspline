@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"netspline/internal/product"
 )
 
 func TestPageAndPrograms(t *testing.T) {
@@ -25,7 +27,7 @@ func TestPageAndPrograms(t *testing.T) {
 		return w
 	}
 	w := get("/send")
-	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, base+".exe") || !strings.Contains(b, "Any&lt;Name&gt;") || strings.Contains(b, "secret") || strings.Contains(b, ".dmg") || strings.Contains(b, "data-here") {
+	if b := w.Body.String(); w.Code != 200 || !strings.Contains(b, base+".exe") || !strings.Contains(b, "Any&lt;Name&gt;") || strings.Contains(b, "secret") || strings.Contains(b, ".dmg") || strings.Contains(b, "data-here") || !strings.Contains(b, product.Source) {
 		t.Fatal(w.Code, b)
 	}
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") {
@@ -53,7 +55,7 @@ func TestPageAndPrograms(t *testing.T) {
 }
 
 func TestSameAsTheApp(t *testing.T) {
-	for ours, theirs := range map[string]string{"tokens.css": "../../web/app/tokens.css", "icon.svg": "../../web/app/icon.svg"} {
+	for ours, theirs := range map[string]string{"tokens.css": "../../server/web/app/tokens.css", "icon.svg": "../../server/web/app/icon.svg"} {
 		a, _ := files.ReadFile(ours)
 		b, err := os.ReadFile(theirs)
 		if err != nil || !bytes.Equal(a, b) {

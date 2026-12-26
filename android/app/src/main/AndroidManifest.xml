@@ -22,7 +22,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:name=".BurrowApp"
+        android:name=".NetsplineApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -33,7 +33,7 @@
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Burrow"
+        android:theme="@style/Theme.Netspline"
         tools:targetApi="36">
 
         <!-- configChanges: folding and unfolding resizes the window; Compose relayouts
@@ -46,24 +46,41 @@
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <!-- the code a server of one's own shows, under the scheme servers have always written it with -->
+                <data android:scheme="burrow" android:host="pair" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <!-- a self-hosted Burrow's code, in both editions; with both installed Android asks which -->
-                <data android:scheme="burrow" android:host="pair" />
+                <data android:scheme="${scheme}" android:host="join" />
+                <!-- where the browser comes back to after signing in. Any page can open this,
+                     so it counts only while a sign-in is under way, with the state made for it -->
+                <data android:scheme="${scheme}" android:host="signin" />
             </intent-filter>
         </activity>
+
+        <!-- The icon on people's home screens points at this name, from before the app was called
+             Netspline. Without it an update can take the icon away. -->
+        <activity-alias
+            android:name="io.github.xattribution.burrow.ui.MainActivity"
+            android:exported="true"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".ui.ShareActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:theme="@style/Theme.Burrow.Popup"
+            android:theme="@style/Theme.Netspline.Popup"
             android:label="${appName}"
             android:resizeableActivity="true">
             <intent-filter>
@@ -78,16 +95,6 @@
             </intent-filter>
         </activity>
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
         <!-- NAS files dragged out to other apps; readable only with the drag's grant -->
         <provider
             android:name=".data.RemoteFileProvider"
@@ -97,7 +104,7 @@
 
         <!-- the app in Android's own Files app and in every app's "open file" picker -->
         <provider
-            android:name=".data.BurrowDocuments"
+            android:name=".data.NetsplineDocuments"
             android:authorities="${applicationId}.documents"
             android:exported="true"
             android:grantUriPermissions="true"
@@ -105,6 +112,23 @@
             <intent-filter>
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
+        </provider>
+
+        <!-- Allow or No on the notification of an AI that asks for more time -->
+        <receiver
+            android:name=".work.AnswerReceiver"
+            android:exported="false" />
+
+        <!-- NetsplineApp starts WorkManager itself, so that backups set up before keep running (Kept.Workers) -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <service
