@@ -2,6 +2,7 @@
 // as making a link. The files stay in view next to it. Without room for two it is a page of
 // its own, with a way back.
 import { h, put, icon, iconBtn, dialog, typing, $ } from './util.js';
+import { page as frame } from './frame.js';
 
 const roomy = matchMedia('(min-width: 860px)');
 export const wide = () => roomy.matches;
@@ -19,12 +20,12 @@ function fit() {
   el.hidden = !on;
   const now = on ? (page ? 'page' : 'beside') : '';
   if (now === lay) return;
-  if (page) at = scrollY;
+  if (page) at = frame.y;
   const was = lay;
   lay = now;
   document.body.classList.toggle('has-side', now === 'beside');
   document.body.classList.toggle('side-page', page);
-  if (page) scrollTo(0, 0); else if (was === 'page') scrollTo(0, at);
+  if (page) frame.to(0); else if (was === 'page') frame.to(at);
 }
 roomy.addEventListener('change', fit);
 

@@ -40,7 +40,9 @@ const (
 	appID   = "com.netspline.desktop"
 	scheme  = "netspline://" // without the ://, also the start of the programs' file names
 	// shown while the program starts, and if it can't
-	starting = `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui;display:grid;place-items:center;height:96vh;margin:0 32px;text-align:center;background:Canvas;color:CanvasText}</style><p>`
+	starting = `<!doctype html><meta charset="utf-8"><style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui;display:grid;place-items:center;height:96vh;margin:0 32px;text-align:center;background:Canvas;color:CanvasText}</style>` + frameButtons + `<p>`
+
+	width, height = 1280, 860 // of the window when it opens, on a screen that has the room
 )
 
 var slug = strings.TrimSuffix(scheme, "://")
@@ -63,7 +65,7 @@ func main() {
 		}
 	}
 	s := &shell{}
-	s.app = application.New(application.Options{
+	o := application.Options{
 		Name:        appName,
 		Description: "Your devices' files, on all your devices",
 		Icon:        icon,
@@ -79,16 +81,19 @@ func main() {
 			s.open("")
 		}},
 		OnShutdown: func() { s.node.stop() },
-	})
+	}
+	w := application.WebviewWindowOptions{
+		Name: "main", Title: appName, Width: width, Height: height, MinWidth: 380, MinHeight: 480, Hidden: hidden,
+		HTML: starting + "Starting", BackgroundColour: application.NewRGB(0, 0, 0),
+	}
+	frame(&o, &w)
+	s.app = application.New(o)
 	s.app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) { s.open(e.Context().URL()) })
 	if runtime.GOOS == "darwin" { // a click on the Dock icon
 		s.app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { s.open("") })
 	}
 
-	s.win = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "main", Title: appName, Width: 1120, Height: 760, MinWidth: 380, MinHeight: 480, Hidden: hidden,
-		HTML: starting + "Starting", BackgroundColour: application.NewRGB(0, 0, 0),
-	})
+	s.win = s.app.Window.NewWithOptions(w)
 	s.win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { // sharing goes on; Quit is in the tray
 		s.win.Hide()
 		e.Cancel()
@@ -100,11 +105,36 @@ func main() {
 	s.node.down = func(why string) { s.win.SetHTML(starting + why) }
 	// not before the window is there: an address given to it earlier is lost
 	var once sync.Once
-	s.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { once.Do(func() { go s.node.run() }) })
+	s.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		once.Do(func() { roomFor(s.win, 0); go s.node.run() })
+	})
 	if err := s.app.Run(); err != nil {
 		log.Fatal(err)
 	}
 }
+
+// roomFor makes the window that much taller, and no larger than the screen has room for. One
+// that someone has given a size of their own keeps it.
+func roomFor(win application.Window, more int) {
+	sc, err := win.GetScreen()
+	w, h := win.Size()
+	if err != nil || sc == nil || win.IsMaximised() {
+		return
+	}
+	fw, fh := min(width, sc.WorkArea.Width), min(height, sc.WorkArea.Height)
+	if more > 0 {
+		if abs(w-fw) > 2 || abs(h-fh) > 2 || h+more > sc.WorkArea.Height {
+			return
+		}
+		fh = h + more
+	}
+	if fw != w || fh != h {
+		win.SetSize(fw, fh)
+		win.Center()
+	}
+}
+
+func abs(n int) int { return max(n, -n) }
 
 func (s *shell) tray() {
 	t := s.app.SystemTray.New()

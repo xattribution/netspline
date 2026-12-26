@@ -320,7 +320,7 @@ export function dialog(title, body, { cls = '', onclose, label } = {}) {
 
 function inside(v, title, body, { cls, onclose, label }) {
   $('.dialog', v)?.done();
-  const back = document.activeElement, id = 'd' + Math.random().toString(36).slice(2), rest = [...v.children];
+  const back = document.activeElement, id = 'd' + Math.random().toString(36).slice(2), rest = [...v.children].filter(x => !x.matches('.winbtns'));
   return new Promise(done => {
     const el = h('section', { class: 'dialog ' + cls, role: 'group', 'aria-labelledby': title ? id : null, 'aria-label': title ? null : label, onkeydown: e => e.stopPropagation() });
     const close = r => {

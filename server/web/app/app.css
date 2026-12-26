@@ -112,6 +112,7 @@ legend { padding: 0; margin: 0 0 6px; font-size: var(--t-s); font-weight: 650; }
 
 /* ---- the frame ---- */
 #app { min-height: 100dvh; }
+#live { position: fixed; top: 0; } /* below the page it would make every page a pixel too tall, with a scroll bar for it */
 .nav { position: fixed; z-index: 10; inset: 0 auto 0 0; width: var(--side); padding: 12px 0 12px 12px; display: flex; flex-direction: column; }
 .nav .new { align-self: flex-start; min-height: 44px; padding: 0 22px 0 18px; margin-bottom: 12px; background: var(--surface); }
 .nav :is(a, .nav-more) { display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 0 12px; border-radius: var(--r-fill); color: var(--ink); text-decoration: none; font-weight: 550; }
@@ -568,6 +569,34 @@ main.gate { border-radius: 0; } .gate { min-height: 100dvh; display: grid; place
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .spinner, .working::after, .progress::after, .stage.waiting::after, .file.busy .fname::after { animation-duration: 2.4s; } }
 @media (forced-colors: active) { .file[aria-selected=true], .nav a[aria-current], a.row[aria-current], .seg input:checked + span { forced-color-adjust: none; } .switch { border: 1px solid; } }
+/* ---- the window of the Windows app (frame.js): the page goes up to its top edge ---- */
+.own-frame { --caption: 138px; }
+.own-frame, .own-frame body { height: 100%; overflow: hidden; }
+.own-frame #app { height: 100dvh; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.own-frame #app::-webkit-scrollbar { width: 12px; }
+.own-frame #app::-webkit-scrollbar-track { margin: 68px 0 12px; }
+.own-frame #app::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--field-line) content-box; }
+.own-frame #app::-webkit-scrollbar-thumb:hover { background-color: var(--ink-2); }
+.wingrip { position: fixed; z-index: 1; inset: 0 0 auto; height: 40px; }
+.winedge { position: fixed; z-index: 41; inset: 0 var(--caption) auto 0; height: 4px; cursor: ns-resize; } .full .winedge { display: none; }
+.winbtns { position: fixed; z-index: 40; top: 0; right: 0; display: flex; }
+.winbtns button { width: 46px; height: 40px; display: grid; place-items: center; color: var(--ink); border-radius: 0; cursor: default; }
+.winbtns button:hover { background: var(--fill-2); } .winbtns button:active { color: var(--ink-2); }
+.winbtns .shut:hover { background: #c42b1c; color: #fff; } .winbtns .shut:active { background: #b3271a; color: #fff; } /* ledger: the red Windows gives this button */
+/* where the window can be dragged, and where a press is for what lies there */
+.wingrip, .own-frame .bar, .own-frame .viewer header { app-region: drag; }
+.winbtns, .winedge, .own-frame :is(.skip, .search, .nav > *, .side, .toast, .menu, [popover], .dialog, #status, .viewer header > *) { app-region: no-drag; }
+.own-frame .viewer .v-title { app-region: drag; }
+.own-frame .bar { padding-right: calc(var(--caption) + 12px); }
+.own-frame .viewer header { padding-right: calc(var(--caption) + 8px); }
+@media (min-width: 700.1px) { .own-frame .body { padding-right: 0; } .own-frame .bar { margin-right: 0; } } /* the scroll bar's place is the gap */
+@media (max-width: 859.9px) { .own-frame .side-page .body { padding-top: 44px; } }
+@media (max-width: 700px) {
+  .own-frame #app { padding-top: 40px; scrollbar-gutter: auto; } .own-frame #app::-webkit-scrollbar-track { margin: 40px 0 var(--bottom); }
+  .own-frame .wingrip { z-index: 9; background: var(--surface); } .own-frame .bar { padding-right: 16px; app-region: no-drag; } .own-frame .side-page .body { padding-top: 0; }
+  .own-frame .dialog { max-height: calc(100dvh - 52px); }
+}
+
 @media print {
   body > :not(dialog, #app), .nav, .body:has(~ *) { display: none; } body:has(.paper) * { visibility: hidden; } .paper, .paper * { visibility: visible !important; } .paper { display: block !important; position: fixed; inset: 0; padding: 48px; background: var(--paper); color: black; } .paper h1 { font-size: 22px; margin-bottom: 16px; } .paper p { margin-bottom: 12px; }
 }

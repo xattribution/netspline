@@ -16,6 +16,9 @@ const browser = await pw.chromium.launch();
 const pick = process.argv[2] || '';
 let failed = 0, ran = 0;
 
+// what the page finds in the window of the Windows app, and what it tells it
+const winApp = () => { window.told = []; (window.chrome ||= {}).webview = { postMessage: m => told.push(m) }; };
+
 async function test(name, { scene = 'ready', size = [1280, 850], touch = false, hash = '', init, before } = {}, fn) {
   if (!name.includes(pick)) return;
   ran++;
@@ -29,6 +32,7 @@ async function test(name, { scene = 'ready', size = [1280, 850], touch = false, 
   p.on('console', c => { if (c.type() === 'error' && /Content Security|Refused/.test(c.text())) errors.push(c.text()); });
   p.on('request', r => { if (!r.url().startsWith(m.url) && !/^(blob|data):/.test(r.url())) errors.push('outside request: ' + r.url()); });
   if (init) await p.addInitScript(init);
+  if (process.env.OWN_FRAME) await p.addInitScript(winApp); // everything once more as in the Windows app
   const t = { p, w, m, btn: n => p.getByRole('button', { name: n, exact: true }), text: s => p.getByText(s, { exact: true }).first(), poke: m.poke, go: h => p.goto(m.url + h),
     row: n => p.locator('.file', { has: p.getByText(n, { exact: true }) }), names: () => p.locator('.files .fname').allTextContents(),
     act: async (file, item) => { await p.getByRole('button', { name: `Actions for ${file}` }).click(); await p.getByRole('menuitem', { name: item }).click(); } };
@@ -1342,6 +1346,43 @@ for (const size of [[1400, 900], [412, 850]]) await test(`Escape in a form keeps
   assert.equal(await pw.inputValue(), 'fjord 7');
   await p.keyboard.press('Escape');
   await form.waitFor({ state: 'detached' });
+});
+
+await test('no scroll bar where everything fits', {}, async ({ p, go }) => {
+  for (const at of ['#/files', '#/links', '#/transfers', '#/devices', '#/ai', '#/trash']) {
+    await go(at); await p.locator('main h1').waitFor();
+    const over = () => p.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+    await until(async () => await over() === 0, `${at} is no taller than the window, but by ${await over()} px`);
+  }
+});
+await test('the Windows app: its buttons are in the page and work with a dialog open', { init: winApp, hash: norway }, async ({ p, go, row, btn }) => {
+  const told = () => p.evaluate(() => window.told), press = n => p.locator('.winbtns').getByRole('button', { name: n }).click();
+  await row('DSC_4103.jpg').waitFor();
+  assert.equal(await p.evaluate(() => innerWidth - document.documentElement.clientWidth), 0, 'the window itself has no scroll bar');
+  await press('Minimize window'); await press(/^(Maximize|Restore) window$/);
+  await btn('New folder').click();
+  await p.locator('dialog[open]').waitFor();
+  await press('Close window');
+  assert.deepEqual((await told()).filter(x => !x.startsWith('window:taller')), ['window:minimize', 'window:size', 'window:close']);
+  await p.keyboard.press('Escape');
+  await p.locator('body > .winbtns').waitFor();
+  // back returns to where the page was, though it is not the window that scrolls
+  const y = () => p.evaluate(() => document.querySelector('#app').scrollTop);
+  await p.evaluate(() => document.querySelector('#app').scrollTo(0, 600));
+  await until(async () => await y() === 600, 'it scrolls');
+  await p.waitForTimeout(100);
+  await go('#/links'); await p.getByRole('heading', { name: 'Links', level: 1 }).waitFor();
+  await until(async () => await y() === 0, 'another page starts at the top');
+  await p.goBack();
+  await until(async () => await y() === 600, 'back is where it was');
+});
+await test('the Windows app: a little too low for the first page, it asks for that much once', { init: winApp, size: [1264, 560] }, async ({ p, go, text }) => {
+  const asks = () => p.evaluate(() => window.told.filter(x => x.startsWith('window:taller')));
+  await until(async () => (await asks()).length, 'it asks');
+  const by = await p.evaluate(() => { const a = document.querySelector('#app'); return a.scrollHeight - a.clientHeight; });
+  assert.deepEqual(await asks(), [`window:taller:${by}`]);
+  await p.setViewportSize({ width: 1264, height: 560 + by });
+  assert.equal(await p.evaluate(() => { const a = document.querySelector('#app'); return a.scrollHeight - a.clientHeight; }), 0);
 });
 
 await browser.close();

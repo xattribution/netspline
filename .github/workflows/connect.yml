@@ -163,10 +163,14 @@ jobs:
             }
           }
           if (-not $ok) { Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\$env:APP_SLUG.log" -ErrorAction SilentlyContinue; throw 'The app did not start' }
+          & ./ci/window-test.ps1 "$dir\$env:APP_NAME.exe" $env:APP_NAME
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           foreach ($i in 1..40) { if (-not (Test-Path "$dir\$env:APP_SLUG-node.exe")) { break }; Start-Sleep 1 }
           if (Test-Path "$dir\$env:APP_SLUG-node.exe") { throw 'the uninstaller left the program behind' }
           if (Get-Process "$env:APP_SLUG-node" -ErrorAction SilentlyContinue) { throw 'The program is still running' }
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: windows-pictures, path: 'window-*.png', retention-days: 2, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ env.APP_SLUG }}-windows", path: "dist/windows/${{ env.APP_NAME }}-Setup.exe", retention-days: 2 }

@@ -13,6 +13,7 @@ import { preview } from './preview.js';
 import { receive } from './receive.js';
 import { addFolder } from './folders.js';
 import { addDevice } from './devices.js';
+import { page } from './frame.js';
 
 export const prefs = { grid: store('grid') === true, sort: store('sort') || { by: 'name', desc: false } };
 
@@ -47,7 +48,7 @@ export function filesScreen(main) {
     if (cur && cur.dev === dev && cur.path === path && view) { view.viewer?.(open); if (!open) view.see?.(r.q.get('see')); return; }
     const n = ++seq;
     const done = () => { bar.hidden = true; };
-    const place = v => { view?.leave?.(); view = v; cur = { dev, path }; done(); scrollTo(0, restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); };
+    const place = v => { view?.leave?.(); view = v; cur = { dev, path }; done(); page.to(restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); };
     if (!dev) { place(home(head, body)); return; }
     const d = device(dev);
     if (!d) { place(plain('Files', empty('That device isn\u2019t on your account any more', '', btn('Show all files', () => go(href('files')), { cls: 'primary' })))); return; }
@@ -338,9 +339,9 @@ export function searchScreen(main) {
     try {
       const d = await api('/api/app/search?' + new URLSearchParams({ q }), { signal: ctl.signal });
       last = q;
-      const y = scrollY;
+      const y = page.y;
       draw(q, d);
-      if (quiet) scrollTo(0, y);
+      if (quiet) page.to(y);
       bar.hidden = true;
     } catch (x) {
       if (x.name === 'AbortError') return;
