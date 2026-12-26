@@ -8,7 +8,25 @@ Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
 public struct R { public int L, T, Right, B; } public struct P { public int X, Y; }
 public static class W {
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  delegate bool Each(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  // the program has hidden windows with the same name: for the tray, and to be found by a second start
+  public static IntPtr Find(uint[] pids, StringBuilder all) {
+    IntPtr got = IntPtr.Zero;
+    EnumWindows((h, p) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (Array.IndexOf(pids, pid) < 0) return true;
+      var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200);
+      R r; GetWindowRect(h, out r);
+      all.AppendLine(c + " '" + t + "' visible " + IsWindowVisible(h) + " " + (r.Right - r.L) + " x " + (r.B - r.T));
+      if (IsWindowVisible(h) && r.Right - r.L > 300 && r.B - r.T > 300) got = h;
+      return true;
+    }, IntPtr.Zero);
+    return got;
+  }
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
@@ -22,20 +40,30 @@ public static class W {
 }
 '@
 [void][W]::SetProcessDPIAware()
+function Shot($what) {
+  $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+  [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+  $b.Save("$PWD/window-$what.png")
+}
 Start-Process $exe # the one that runs already opens its window
 $h = [IntPtr]::Zero
-foreach ($i in 1..40) { Start-Sleep -Milliseconds 500; $h = [W]::FindWindow($null, $name); if ($h -ne [IntPtr]::Zero -and [W]::IsWindowVisible($h)) { break } }
-if ($h -eq [IntPtr]::Zero -or -not [W]::IsWindowVisible($h)) { throw 'no window' }
+foreach ($i in 1..60) {
+  Start-Sleep -Milliseconds 500
+  $all = New-Object System.Text.StringBuilder
+  $h = [W]::Find([uint32[]]@(Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object Id), $all)
+  if ($h -ne [IntPtr]::Zero) { break }
+}
+Write-Host $all
+if ($h -eq [IntPtr]::Zero) { Shot 'none'; throw 'no window' }
 [void][W]::SetForegroundWindow($h)
 Start-Sleep 8
 
 function Look($what) {
   $w = New-Object R; $c = New-Object R; $p = New-Object P
   [void][W]::GetWindowRect($h, [ref]$w); [void][W]::GetClientRect($h, [ref]$c); [void][W]::ClientToScreen($h, [ref]$p)
+  Shot $what
   $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-  [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
-  $b.Save("$PWD/window-$what.png")
   Write-Host "$what`: window $($w.L),$($w.T) to $($w.Right),$($w.B); page at $($p.X),$($p.Y), $($c.Right) x $($c.B); screen $($s.Width) x $($s.Height)"
   @{ w = $w; c = $c; p = $p }
 }
