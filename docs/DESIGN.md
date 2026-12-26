@@ -368,15 +368,10 @@ The browser gets the app in `server/web/app` from every server (`pageRoutes` in 
 ## 14. Deployment
 
 - **Image:** `Dockerfile` builds a static binary (`CGO_ENABLED=0`, `-trimpath -s -w`, version via `-X main.version`) and copies it into an Alpine image. The healthcheck is `netspline healthcheck`.
-- **CI:** `.github/workflows/release.yml` runs `go vet` and `go test` on pull requests and on pushes to `main` and `v*` tags. Pushes (not pull requests) then build `linux/amd64` and `linux/arm64` and push `ghcr.io/xattribution/netspline` with `latest` (default branch), semver tags and a short-sha tag.
+- **CI:** `.github/workflows/release.yml` runs `go vet` and `go test` on pull requests and on pushes to `main` and `v*` tags. Pushes (not pull requests) then build `linux/amd64` and `linux/arm64` and push `ghcr.io/xattribution/netspline` with a tag for the branch, semver tags and a short-sha tag. `channel.yml` moves `latest` to the image named in `deploy/netspline-image`.
 - **TrueNAS** (`deploy/truenas-app.yaml`, Install via YAML). The app name must be lowercase letters, digits and dashes. Two lines are changed by hand: `user:`, the owner of the files, and their path. The state is in a volume, and uploads into shared folders go to `Uploads` among the files. The image must be public, or TrueNAS must be logged in to GHCR.
 - **Other Docker hosts:** `install.sh` with `install <library>`, `update`, `uninstall`, `backup`, `restore <file>`, `status`. It installs into `~/netspline` (an older install stays in `~/burrow`) and writes `.env` (LIBRARY, DROP, PORT, PUID, PGID, TZ) next to `compose.yaml`.
-- **Nginx Proxy Manager, Advanced tab:**
-  ```nginx
-  client_max_body_size 0;
-  proxy_request_buffering off;
-  proxy_read_timeout 3600s;
-  ```
+- **Reverse proxies:** the lines for Nginx Proxy Manager are in [reach.md](reach.md#own-domain-and-reverse-proxy), and `ci/container-test.sh` tries them.
 - **Upgrading from the single-admin version** runs on start (section 12). Sign in as before, then add people under **Users**.
 
 ---
@@ -447,7 +442,7 @@ The per-user filter adds nothing measurable. The broad-query cost was already th
 ### Pairing and the channel
 Section 8a covers TLS. The phone channel adds end-to-end encryption on top of it, because TLS ends at a reverse proxy, which then sees everything, and its key exchange may not be post-quantum.
 
-1. **Pairing.** The web UI makes a one-time code (16-byte id, 32-byte secret `Kqr`, 10 minutes, at most 3 open per user, kept in memory only) and shows it as `burrow://pair?v=1&c=…&k=…&lan=…&pub=…&pin=…`. The app sends an ML-KEM-768 encapsulation key and an X25519 key, MACed with a key derived from `Kqr`; its name and model are sealed under `Kqr` too. Netspline consumes the code on the first correct MAC, encapsulates, and both derive the device key `DK` with HKDF over `Kqr ‖ ss_mlkem ‖ ss_x25519`, salted with the transcript hash. Someone who photographed the code and recorded the traffic still has to break ML-KEM and X25519.
+1. **Pairing.** `POST /api/devices/pair`, which no page uses any more, makes a one-time code (16-byte id, 32-byte secret `Kqr`, 10 minutes, at most 3 open per user, kept in memory only) and shows it as `burrow://pair?v=1&c=…&k=…&lan=…&pub=…&pin=…`. The app sends an ML-KEM-768 encapsulation key and an X25519 key, MACed with a key derived from `Kqr`; its name and model are sealed under `Kqr` too. Netspline consumes the code on the first correct MAC, encapsulates, and both derive the device key `DK` with HKDF over `Kqr ‖ ss_mlkem ‖ ss_x25519`, salted with the transcript hash. Someone who photographed the code and recorded the traffic still has to break ML-KEM and X25519.
 2. **Sessions.** `POST /api/d/hello` runs the same exchange authenticated by `DK` (a MAC over the request). The session key mixes `DK` with fresh ML-KEM and X25519 secrets, so recorded traffic stays secret if `DK` leaks later. Only a holder of `DK` can produce a reply the app can open: that is the server identity check, and no password or token is ever sent. Sessions last an hour, live in memory (8 per device, oldest dropped), and a restart only costs a new handshake.
 3. **Requests.** `POST /api/d`: a 25-byte header (version, session id, message number), then the real request (method, path, headers, body) in AES-256-GCM segments of 64 KiB under a key derived from the session key and message number. The last segment is flagged in its nonce, so truncation is detected; segments can't be reordered or moved between messages. Message numbers are accepted once (4096-message window). The reply comes back the same way. Inside, the request runs as the device's user through `deviceRoutes()`, an allowlist of the normal handlers: browsing, search, files, thumbnails, links, favorites, writes, uploads and sync. Account and server administration stay in the web UI.
 4. **Both ports, past the admin list.** `/api/d/*` is on the LAN and public ports and outside `admin_cidrs`, since it authenticates every request itself. Every request also checks that the device still exists and its user is active, so removing a phone (or `reset-password` from the CLI, another process) takes effect at once.

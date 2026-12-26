@@ -47,7 +47,7 @@ func cases() map[string]struct {
 	}
 	out := map[string]c{
 		"part of a server": {"landing.html", part},
-		"landing": {"landing.html", s}, "landing full": {"landing.html", full}, "landing own": {"landing.html", own},
+		"landing":          {"landing.html", s}, "landing full": {"landing.html", full}, "landing own": {"landing.html", own},
 		"signin":          {"signin.html", SignIn{Site: s, DeviceKind: "windows", Providers: []Provider{{"google", "/a"}, {"apple", "/b"}}}},
 		"signin both":     {"signin.html", SignIn{Site: pw, Providers: []Provider{{"google", "/a"}}, Password: "/signin/password?a=b", CSRF: "tok"}},
 		"signin password": {"signin.html", SignIn{Site: pw, Password: "/signin/password", Others: "/signin", CSRF: "tok", Username: `"><script>`, Error: "Wrong."}},
