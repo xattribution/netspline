@@ -145,6 +145,10 @@ class ConnectionsTest {
     @Test
     fun aCopyThatCantLandSaysWhy() {
         val locked = File(server.lib, "DOCS/Locked").apply { mkdirs(); setWritable(false) }
+        // permissions don't stop root, which is who runs this in a container
+        fun fixed(on: String) = ProcessBuilder("chattr", on, locked.path).start().waitFor()
+        val root = locked.canWrite()
+        if (root) assertEquals(0, fixed("+i"))
         val top = android.os.Environment.getExternalStorageDirectory()
         File(top, "Download/trip.txt").apply { parentFile!!.mkdirs(); writeText("tickets") }
         ctx.allFiles = true
@@ -154,6 +158,7 @@ class ConnectionsTest {
             s.waitFor("Couldn’t copy trip.txt: that folder on the NAS is read-only")
             assertTrue(locked.list().isNullOrEmpty())
         } finally {
+            if (root) fixed("-i")
             locked.setWritable(true)
             locked.deleteRecursively()
             File(top, "Download").deleteRecursively()

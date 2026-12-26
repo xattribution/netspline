@@ -53,7 +53,7 @@ class DeviceTest {
         val paired = g.device.current
         assertNotNull(paired)
         // the key is sealed in the Keystore and opens again from storage
-        assertArrayEquals(paired!!.keys.deviceKey, DeviceStore(app, KeystoreWrapper()).current!!.keys.deviceKey)
+        assertArrayEquals(paired!!.keys.deviceKey, DeviceStore(app, KeystoreWrapper(Kept.DEVICE_KEY)).current!!.keys.deviceKey)
 
         val roots = g.connection.use { it.ls("") }.entries.map { it.name }
         assertTrue("libraries: $roots", "DOCS" in roots && "PHOTOS" in roots)

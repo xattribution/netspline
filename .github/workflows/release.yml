@@ -161,25 +161,12 @@ jobs:
           sudo --preserve-env=BURROW_SMB_DIR,BURROW_SMB_PORT ci/smb-server.sh | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Test, lint and build
         working-directory: android
-        run: ./gradlew --no-daemon :shared:jvmTest :app:testBurrowDebugUnitTest :app:lintBurrowDebug :app:assembleBurrowDebug
-      - name: The debug APK under the name it always had
-        if: runner.environment == 'github-hosted'
-        run: cp android/app/build/outputs/apk/burrow/debug/app-burrow-debug.apk app-debug.apk
-      - uses: actions/upload-artifact@v4
-        if: runner.environment == 'github-hosted'
-        with:
-          name: burrow-debug-apk
-          path: app-debug.apk
-          retention-days: 2
-      # the consumer edition of the same app (android/app/build.gradle.kts); tested here, not published
-      - name: Test, lint and build the Netspline edition
-        working-directory: android
-        run: ./gradlew --no-daemon :app:testNetsplineDebugUnitTest :app:lintNetsplineDebug :app:assembleNetsplineDebug
-      - uses: actions/upload-artifact@v4 # to try on a phone; never goes into a Burrow release
+        run: ./gradlew --no-daemon :shared:jvmTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - uses: actions/upload-artifact@v4 # to try on a phone
         if: runner.environment == 'github-hosted'
         with:
           name: netspline-debug-apk
-          path: android/app/build/outputs/apk/netspline/debug/app-netspline-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 2
       - uses: actions/upload-artifact@v4
         if: failure() || (always() && runner.environment == 'github-hosted')
@@ -223,8 +210,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build the app, its device tests and the release build
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleBurrowDebug :app:assembleBurrowDebugAndroidTest :app:assembleBurrowRelease :app:assembleNetsplineRelease
-      - name: Start Burrow
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+      - name: Start the server
         run: android/ci/server.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -234,79 +221,3 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash android/ci/device-tests.sh
-
-  # A version tag (v1.2.3) builds the APK signed with the release key, which
-  # only exists in the "release" environment (limited to v* tags), and
-  # attaches it to a GitHub release. Only the Burrow edition: the app installs
-  # updates from here and takes the APK it finds, so no other one may be attached.
-  apk:
-    needs: [test, image, android, android-device] # the release names the image
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","burrow"]') }}
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        if: runner.environment == 'github-hosted'
-        with: { name: native }
-      - name: The native outputs, from the desktop's disk
-        if: runner.environment == 'self-hosted'
-        run: cp -a "$HOME/ci-artifacts/$GITHUB_RUN_ID/." .
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { cache-read-only: true, cache-disabled: "${{ runner.environment == 'self-hosted' }}" }
-      - name: Android SDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
-      - name: Signing key
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE" ]; then echo "::error::The release environment has no ANDROID_KEYSTORE_BASE64 secret."; exit 1; fi
-          umask 077
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.p12"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
-      - name: Build the signed APK
-        working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          BURROW_VERSION: ${{ github.ref_name }}
-        run: ./gradlew --no-daemon :app:assembleBurrowRelease
-      - name: Check the signature
-        id: sig
-        run: |
-          APK=android/app/build/outputs/apk/burrow/release/app-burrow-release.apk
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee certs.txt
-          if grep -q 'Android Debug' certs.txt; then echo "::error::The APK was signed with a debug key."; exit 1; fi
-          echo "cert=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CERT: ${{ steps.sig.outputs.cert }}
-        run: |
-          command -v gh > /dev/null || { sudo apt-get update -q > /dev/null && sudo apt-get install -y -q gh > /dev/null; }
-          V="$GITHUB_REF_NAME"
-          cp android/app/build/outputs/apk/burrow/release/app-burrow-release.apk "burrow-$V.apk"
-          sha256sum "burrow-$V.apk" > SHA256SUMS
-          {
-            echo "## Phone app"
-            echo "Download **burrow-$V.apk** on your Android phone and open it to install (allow installs from your browser or file manager when asked). Updates install over the old version."
-            echo
-            echo "- APK SHA-256: \`$(cut -d' ' -f1 SHA256SUMS)\`"
-            echo "- Signing certificate SHA-256: \`$CERT\` (every release is signed with the same key)"
-            echo
-            echo "## Server"
-            echo "\`ghcr.io/${GITHUB_REPOSITORY}:${V#v}\`"
-          } > notes.md
-          if gh release view "$V" > /dev/null 2>&1; then
-            gh release upload "$V" "burrow-$V.apk" SHA256SUMS --clobber
-          else
-            gh release create "$V" "burrow-$V.apk" SHA256SUMS --title "Burrow $V" --notes-file notes.md --generate-notes --verify-tag
-          fi
-      - name: Remove the key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.p12"

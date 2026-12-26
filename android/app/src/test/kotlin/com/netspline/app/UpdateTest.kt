@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.util.zip.ZipInputStream
 
@@ -41,6 +42,8 @@ class UpdateTest {
     /** The app starting on what the old one left. WorkManager is the real one, set up by the app itself. */
     class UpdatedApp : TestApp() {
         override fun workManager() {
+            // the one of the test before, which a phone that starts the app doesn't have
+            for (f in listOf("sDefaultInstance", "sDelegatedInstance")) ReflectionHelpers.setStaticField(WorkManagerImpl::class.java, f, null)
             allFiles = true
             unpack("phone", dataDir)
             // the server, the folder and the app's own files are somewhere else in every run of the test
