@@ -1,10 +1,10 @@
-# Netspline: design and contracts
+# How devices find and trust each other
 
-The consumer edition of Netspline. Install Netspline, sign in, choose folders. Every device's folders show up as one drive on your other devices. Files go from device to device. Nothing is uploaded to us.
+Notes for developers. To use Netspline, start at the [front page](../README.md).
 
-The name is the owner's choice for now (`docs/PRODUCT.md`). The code, the server program and the container keep the name Netspline, and the relay is called Netspline Connect where people see it.
+Install Netspline, sign in, choose folders. Every device's folders show up as one drive on the others. Files go from device to device.
 
-This lives on its own branch. The self-hosted server on `main` keeps working as it does, and a server without an account behaves as before.
+"We" below is whoever runs the server in the middle. The code keeps the program's first name, Netspline, in places. The server that devices sign in to is called Netspline Connect where people see it.
 
 ---
 
@@ -248,7 +248,7 @@ Under `/api/app/`, for the signed-in local session. `GET /api/app/state`:
 
 ---
 
-## 8. A server that is its own server
+## 8. A NAS that is its own server
 
 With `NETSPLINE_SERVE_CONNECT` the Connect server runs inside Netspline (`connecthost.go`, `internal/broker/host.go`), on the public port and under a name of its own. The Host header decides: that name gets the server and the app, every other name what it got before. When the line changes to another name, the names it had stay good for `/v1/` and `/r/` and nothing else (`formerNames`): a device's signature names the server it signed in at, and an app opening `/signin` there is sent to the new name. Netspline signs people in. Each user is one account, and the NAS is the first device on it and a manager.
 

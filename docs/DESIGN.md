@@ -1,4 +1,6 @@
-# Netspline design
+# How the server works
+
+Notes for developers. To use Netspline, start at the [front page](../README.md). The program was first called Burrow, and what still has that name is listed in `internal/kept`.
 
 How Netspline works and why: architecture, data model, security model, and the planned features.
 
@@ -18,7 +20,7 @@ Netspline is a self-hosted file index and share-link server for a NAS. It is bui
 It takes ideas from copyparty and FileBrowser Quantum, and keeps the footprint small: one binary, one SQLite file.
 
 ### Project conventions
-- **Docker:** quick start at the top of the README; required config is done in a first-launch screen inside the app; a high, uncommon port (**47823**); install under `~/<project>`, not `/opt`; single-line install, update and uninstall commands; backup and restore.
+- **Docker:** required config is done in a first-launch screen inside the app; a high, uncommon port (**47823**); install under `~/netspline`, not `/opt`; single-line install, update and uninstall commands; backup and restore.
 - **UI:** see section 13.
 - **Writing:** American spelling, short plain sentences.
 - **Data** is shown as charts rather than prose.
@@ -203,7 +205,7 @@ Every file access goes through `resolve`. Share access additionally checks that 
   - HTTP/2 is negotiated through ALPN. HSTS is `max-age=31536000`, without includeSubDomains.
 - **One port, sorted by first byte** (`tlsListener`). A TLS handshake goes to the HTTPS server. Anything else goes to `plainHandler`, which redirects browsers to https (308, no body) and refuses proxied plain requests (421, since redirecting them would loop), and never serves content. Connections that say nothing are dropped after 10 s.
 - **Certificates:** cert and key files are re-read at most every 30 s when they change, and a broken renewal keeps the old certificate. Without them, a self-signed ECDSA P-256 certificate is created once in `state/tls`: 10 years, names `netspline`, `burrow`, `localhost` and the hostname, its own trust anchor so a proxy can pin it, key mode 0600. The SHA-256 fingerprint is logged at start.
-- **Behind Nginx Proxy Manager:** either a proxy host with forward scheme https and the self-signed certificate pinned (`proxy_ssl_verify on`, `proxy_ssl_name netspline`), or a TCP stream with Netspline holding the public certificate. The README has both. The stream keeps the proxy from ever seeing plaintext and gives post-quantum key exchange end to end, but Netspline then sees every visitor as the proxy's address, so the per-address limits become shared.
+- **Behind Nginx Proxy Manager:** either a proxy host with forward scheme https and the self-signed certificate pinned (`proxy_ssl_verify on`, `proxy_ssl_name netspline`), or a TCP stream with Netspline holding the public certificate. [Reaching it from outside](reach.md) has both. The stream keeps the proxy from ever seeing plaintext and gives post-quantum key exchange end to end, but Netspline then sees every visitor as the proxy's address, so the per-address limits become shared.
 - **Hardening on the share path:**
   - `Cache-Control: private, no-store` on every `/s/` response, so proxy caches can't keep private files. `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`.
   - The QR code is served only for active links.
@@ -365,10 +367,10 @@ The browser gets the app in `server/web/app` from every server (`pageRoutes` in 
 
 ## 14. Deployment
 
-- **Image:** `Dockerfile` builds a static binary (`CGO_ENABLED=0`, `-trimpath -s -w`, version via `-X main.version`) on `golang:1.26-alpine` and copies it into `alpine:3.22`. About 34 MB. The healthcheck is `netspline healthcheck`.
+- **Image:** `Dockerfile` builds a static binary (`CGO_ENABLED=0`, `-trimpath -s -w`, version via `-X main.version`) and copies it into an Alpine image. The healthcheck is `netspline healthcheck`.
 - **CI:** `.github/workflows/release.yml` runs `go vet` and `go test` on pull requests and on pushes to `main` and `v*` tags. Pushes (not pull requests) then build `linux/amd64` and `linux/arm64` and push `ghcr.io/xattribution/netspline` with `latest` (default branch), semver tags and a short-sha tag.
-- **TrueNAS** (`deploy/truenas-app.yaml`, Install via YAML). The app name must be lowercase letters, digits and dashes. Set `user:` to the uid:gid of the account that owns the files (`id <username>`), replace the three host paths with your own, and create the state and drop folders before installing. The image must be public, or TrueNAS must be logged in to GHCR.
-- **Other Docker hosts:** `install.sh` with `install <library>`, `update`, `uninstall`, `backup`, `restore <file>`, `status`. It installs into `~/netspline` and writes `.env` (LIBRARY, DROP, PORT, PUID, PGID, TZ) next to `compose.yaml`.
+- **TrueNAS** (`deploy/truenas-app.yaml`, Install via YAML). The app name must be lowercase letters, digits and dashes. Two lines are changed by hand: `user:`, the owner of the files, and their path. The state is in a volume, and uploads into shared folders go to `Uploads` among the files. The image must be public, or TrueNAS must be logged in to GHCR.
+- **Other Docker hosts:** `install.sh` with `install <library>`, `update`, `uninstall`, `backup`, `restore <file>`, `status`. It installs into `~/netspline` (an older install stays in `~/burrow`) and writes `.env` (LIBRARY, DROP, PORT, PUID, PGID, TZ) next to `compose.yaml`.
 - **Nginx Proxy Manager, Advanced tab:**
   ```nginx
   client_max_body_size 0;
@@ -418,6 +420,9 @@ Measured on a library of 250,000 files in 3,425 folders:
 |---|---|
 | First full index | 26.6 s (about 9,400 files/s) |
 | Rescan, nothing changed | 1.4 s |
+| Search with 45 matches | 10 ms |
+| Search with 6,300 matches | 47 ms |
+| Search with 47,000 matches, first 300 shown | 76 ms |
 | A change on disk visible in search | about 2 s (inotify) |
 | Database / image / memory idle → indexed | 90 MB / 34 MB / 3.4 MB → 147 MB |
 
@@ -437,7 +442,7 @@ The per-user filter adds nothing measurable. The broad-query cost was already th
 
 ### Structure
 - **`android/shared`**, Kotlin Multiplatform (JVM target today): the channel client (`Protocol.kt`, `Channel.kt`), the typed API (`Api.kt`), resumable uploads (`Transfers.kt`), the sync engine (`Sync.kt`) and its SQLDelight state. Platform pieces sit behind `expect`: `Crypto` (BouncyCastle ML-KEM and X25519, the JCA for AES-GCM and HMAC) and the OkHttp `Transport`. An iPhone app adds iOS targets with CryptoKit and URLSession versions of those two.
-- **`android/app`**, Jetpack Compose with Material 3. `NavigationSuiteScaffold` picks a bottom bar or a rail by window size; Sync uses `NavigableListDetailPaneScaffold`, so a phone or folded foldable shows one pane and an unfolded foldable or tablet shows two, avoiding the hinge. Files lays out its own panes (see "Opening folders and the two panes" below). In tabletop posture a photo or video takes the top half. The activity handles size changes itself, so folding never rebuilds the screen.
+- **`android/app`**, Jetpack Compose with Material 3. The screens are in `ui/net`, with `Shell.kt` around them. The activity handles size changes itself, so folding never rebuilds the screen.
 
 ### Pairing and the channel
 Section 8a covers TLS. The phone channel adds end-to-end encryption on top of it, because TLS ends at a reverse proxy, which then sees everything, and its key exchange may not be post-quantum.
@@ -483,41 +488,40 @@ The QR code carries the home address (`lan_url`, or the address the browser used
 
 ## 16a. Connected NAS (`remote.go`, `remote_ops.go`, `transfer.go`)
 
-- A connection is added on the Netspline it should live on. On the server (this section) it becomes a library for everyone given access to it. In the phone app it will stay on that phone, so a folder someone else shared with you never reaches your own NAS unless you link it there.
-- Each one is a `remoteFS`: SMB through `github.com/cloudsoda/go-smb2` (pure Go, SMB2/3, NTLM), or another server through its REST API with an API token. Without a fingerprint the other server's certificate must be publicly trusted; with one, only that exact certificate is. Redirects aren't followed.
+- A connection is added on the server it should live on. On the server (this section) it becomes a library for everyone given access to it. In the phone app it will stay on that phone, so a folder someone else shared with you never reaches your own NAS unless you link it there.
+- Each one is a `remoteFS`: SMB through `github.com/cloudsoda/go-smb2` (pure Go, SMB2/3, NTLM), or another Netspline server through its REST API with an API token. Without a fingerprint the other server's certificate must be publicly trusted; with one, only that exact certificate is. Redirects aren't followed.
 - The connection's name is its top folder, so grants, favorites and the permission checks work unchanged. A name can't match a local top-level folder, and a local folder with that name can't be enabled as a library.
 - Every path segment on a connected NAS has to pass `validName`: no `.burrow-*` names, no hidden names, no separators or control characters. SMB listings skip links and devices.
 - The config is sealed with AES-256-GCM using `remotes.key` (0600) in the state folder, so a copy of the database alone doesn't expose a password. The settings API returns the config without its secrets, and a change that leaves a secret empty keeps the stored one.
-- Reads stream with ranges (`http.ServeContent` over an SMB file or a range-requesting reader for another server), and content types get the same sandboxing as local files. Thumbnails are cached under a key that includes the connection id, size and mtime.
+- Reads stream with ranges (`http.ServeContent` over an SMB file or a range-requesting reader for another Netspline server), and content types get the same sandboxing as local files. Thumbnails are cached under a key that includes the connection id, size and mtime.
 - Uploads keep their partial file in `state/remote-parts`, checked with SHA-256 like any upload, and are written to the NAS at the end with the same conflict modes. SMB writes create the file exclusively; SMB renames check the target first because the protocol replaces by default.
-- Deletes go to `.burrow-trash/<id>/` on an SMB share and appear in **Recently deleted** (the row's `stored` is `remote:<connection id>:<path>`), with restore and the 30-day purge. Another server keeps its own trash.
+- Deletes go to `.burrow-trash/<id>/` on an SMB share and appear in **Recently deleted** (the row's `stored` is `remote:<connection id>:<path>`), with restore and the 30-day purge. Another Netspline server keeps its own trash.
 - A move between libraries, or between two mounts of this NAS (which used to fail), is a background job: count, copy (never over anything), then trash the original. If any file was skipped because the user can't read it, the original stays put. `GET /api/jobs/{id}` reports progress; the web tray follows it.
 - Not yet: indexing (search), share links, zip downloads and phone sync pairs on a connected NAS.
-- Tests: `remote_test.go` runs the same checks against a real Samba server (`ci/smb-server.sh`, started in CI) and against a second Netspline over TLS with a pinned certificate: listing, range reads, thumbnails, refused paths, mkdir with parents, uploads with every conflict mode, renames that won't replace, moves both ways between libraries as jobs, trash, restore and purge, grants (no access, read-only), refused links, the wrong password, pin or token, and no plaintext secret in the database.
+- Tests: `remote_test.go` runs the same checks against a real Samba server (`ci/smb-server.sh`, started in CI) and against a second server over TLS with a pinned certificate: listing, range reads, thumbnails, refused paths, mkdir with parents, uploads with every conflict mode, renames that won't replace, moves both ways between libraries as jobs, trash, restore and purge, grants (no access, read-only), refused links, the wrong password, pin or token, and no plaintext secret in the database.
 
 ## 16b. Connections on the phone (`android/.../data/Places.kt`, `PlaceFs.kt`)
 
 - A connection lives where it was added. Added in the app, it stays on the phone, so a folder someone else shares with you never reaches your own NAS. **Link to my NAS** hands one over on purpose (`POST /api/remotes`, admins only, through the device channel).
-- Another server is a second pairing with its own device keys, in its own preferences file (`peer-<id>`) sealed under its own Keystore alias, and its own `Connection`. Removing it unpairs the phone there.
+- Another Netspline server is a second pairing with its own device keys, in its own preferences file (`peer-<id>`) sealed under its own Keystore alias, and its own `Connection`. Removing it unpairs the phone there.
 - An SMB share uses smbj (SMB2/3, NTLM through Bouncy Castle). Its sign-in is sealed with the Keystore; listings skip hidden and system entries; reads are at an offset, so players can seek; writes create the file exclusively and pick "name (2).ext" on a clash; renames never replace. A share has no trash the app can show, so a delete there is permanent and the dialog says so.
 - Everything that browses goes through `PlaceFs`: the folder list, previews, thumbnails (made on the phone for SMB), Media3 playback, "Open with" (now the streaming content address instead of a download first) and drag-out addresses (`content://…remote/<place>/<size>/<path>`).
 - Copies between places run in `TransferWorker` (`copy` and `move` rows; the place is carried in the existing columns, so old queues read as before). Folders copy whole and merge into a folder of the same name. A move deletes the original only after everything is written.
-- `POST /api/device/link-token` makes a token whose scope gives the REST API read and edit (`TokenScope.Access`) without any MCP tool; only Netspline sets that field. `tokens.device_id` says which phone made it, and removing the phone deletes it. A link to another server tries its public address, then its home one, each first without the certificate pin (a reverse proxy has a public certificate) and then with it.
+- `POST /api/device/link-token` makes a token whose scope gives the REST API read and edit (`TokenScope.Access`) without any MCP tool; only Netspline sets that field. `tokens.device_id` says which phone made it, and removing the phone deletes it. A link to another Netspline server tries its public address, then its home one, each first without the certificate pin (a reverse proxy has a public certificate) and then with it.
 - From tethersys: the handshake on a new network races the addresses (preferred first, the next 300 ms later), and anything that answers but isn't Netspline no longer ends the search. On someone else's Wi-Fi the app no longer waits out a connect timeout on the home address before trying the public one.
-- Tests: Robolectric against two real servers and a real Samba server: pairing a second Netspline on separate keys, browsing it from the switcher, copying a folder home through the worker, its drag-out address, linking it so the home Netspline lists it, the SMB share (wrong password, ranged read, rename on clash, no-replace move, delete, a move from home onto it) and linking that too, and two places side by side unfolded. The shared tests check the address race against a silent port and a web server that isn't Netspline.
+- Tests: Robolectric against two real servers and a real Samba server: pairing a second server on separate keys, browsing it from the switcher, copying a folder home through the worker, its drag-out address, linking it so the home server lists it, the SMB share (wrong password, ranged read, rename on clash, no-replace move, delete, a move from home onto it) and linking that too, and two places side by side unfolded. The shared tests check the address race against a silent port and a web server that isn't Netspline.
 
-## 16d. The phone as a file explorer (`android/.../data/PhoneFs.kt`, `DocFs.kt`, `ui/files/Pick.kt`)
+## 16d. The phone as a file explorer (`android/.../data/PhoneFs.kt`, `DocFs.kt`, `ui/files/`)
 
 - **Phone storage as places.** `phoneVolumes()` lists the phone's own storage ("This phone", always second in the place menu) and every mounted memory card or USB drive (`StorageManager.storageVolumes`). `Places` re-reads them when media is mounted or removed. `PhoneFs` is a `PlaceFs` over plain files: hidden names skipped, `..` refused, copies never replace (`createNewFile`, then "name (2).ext"), deletes permanent, search by walking names (every word, 500 results at most).
-- **Access.** Android 11 and later: `MANAGE_EXTERNAL_STORAGE` ("All files access", a switch in system settings; the APK is sideloaded, so Play's policy for it doesn't apply). Android 10: the storage permission with `requestLegacyExternalStorage`. Until it's on, a phone place shows one button that opens the switch. `Android/data` and `Android/obb` stay closed whatever the access, and the UI says so. The check is `BurrowApp.phoneAccess()`, which tests replace (Robolectric can't answer it).
+- **Access.** Android 11 and later: `MANAGE_EXTERNAL_STORAGE` ("All files access", a switch in system settings; the APK is sideloaded, so Play's policy for it doesn't apply). Android 10: the storage permission with `requestLegacyExternalStorage`. Until it's on, a phone place shows one button that opens the switch. `Android/data` and `Android/obb` stay closed whatever the access, and the UI says so. The check is `NetsplineApp.phoneAccess()`, which tests replace (Robolectric can't answer it).
 - **App folders.** `DocFs` is a `PlaceFs` over a Storage Access Framework tree (`ACTION_OPEN_DOCUMENT_TREE`, grant persisted): cloud drive apps, Termux, anything that publishes a `DocumentsProvider`. Paths map to document ids level by level. Moves use `moveDocument` and `renameDocument`; the provider decides whether a delete is permanent.
 - **Sync from any phone folder.** A pair's phone side can be `file://<path>` (`PhoneTree`, plain files with All files access) besides a SAF tree and the media library. That covers Downloads and a volume's top, which the system picker refuses. At a volume's top `Android/` is skipped. Without access, a sync fails with a message instead of seeing an empty folder.
 - **Picking several.** Hold an item to start picking; taps add or remove. The bar sends (share sheet, through `RemoteFileProvider`, nothing downloads first), copies or moves (same place: a move; another place: `TransferWorker` copies), and deletes. Dragging a picked item carries every picked item (`DragDrop.Dragged` holds a list), out to other apps as one multi-item clip.
 - **Thumbnails** of phone files come from the file itself (Coil reads the path), and videos get a frame (`ThumbnailUtils`).
-- **Opening folders and the two panes.** `FilesViewModel` keeps the folder on screen (`shown`) apart from the one being loaded (`loading`), so opening a folder never blanks the list: the old one stays, the tapped row stays lit, and a thin progress line appears only after 200 ms. The last 48 listings are kept, so a folder seen before shows at once and is re-read behind it, and each folder's scroll position is kept. Going in slides one way and going up the other. Pulling down re-reads. When a folder won't open, the list stays and a message says why.
-  With room for two panes, the list has the full width until a file is opened or the split button puts a second place beside it; the second half animates open. The split and its place are remembered (`SharedPreferences` "files"). With two places up, a file opens over both and Close returns to them. Back acts on the pane touched last. A pane that shares the screen puts its path bar in the top bar, one row in place of two.
+- **Opening folders.** `FilesViewModel` keeps the folder on screen (`shown`) apart from the one being loaded (`loading`), so opening a folder never blanks the list: the old one stays, the tapped row stays lit, and a thin progress line appears only after 200 ms. The last 48 listings are kept, so a folder seen before shows at once and is re-read behind it, and each folder's scroll position is kept. Going in slides one way and going up the other. Pulling down re-reads. When a folder won't open, the list stays and a message says why.
 - **Transfers that can't land.** `TransferWorker` retries only a lost connection (`retryable`), ten seconds apart. Anything else (a read-only folder, no permission, a full disk) fails that one item at once and the queue goes on. The reason shows as a message when Files is on screen, and as a notification when it isn't. `Transfers.landed` tells open panes which folder changed, so a copy shows up without a refresh. A folder the place reports as not writable shows a lock in its path bar, and a drop on it is refused with the reason.
-- **Tests.** `PhoneFilesTest`: `PhoneFs` reads at an offset, never replaces, refuses short copies and `..`, searches, and requires access; This phone is the second place; `PhoneTree` syncs Downloads and skips hidden and apps' folders. `UiTest.phoneStorageBesideBurrow`: unfolded, the phone beside Netspline asks for access, then shows its files. Two are picked and copied to the NAS through the worker. `unfoldedSplitIsRememberedAndFilesOpenOverIt`: no empty second pane, the split survives a restart, a file covers both places. `aCopyThatCantLandSaysWhy`: a read-only folder shows its lock, and a copy sent there fails once with the reason on screen. `FilesViewModelTest`: the folder on screen stays until the next one loads, a folder that won't open leaves the list alone, a landed copy reloads the pane, and only a lost connection is retried.
+- **Tests.** `PhoneFilesTest`: `PhoneFs` reads at an offset, never replaces, refuses short copies and `..`, searches, and requires access; This phone is the second place; `PhoneTree` syncs Downloads and skips hidden and apps' folders. `aCopyThatCantLandSaysWhy`: a read-only folder shows its lock, and a copy sent there fails once with the reason on screen. `FilesViewModelTest`: the folder on screen stays until the next one loads, a folder that won't open leaves the list alone, a landed copy reloads the pane, and only a lost connection is retried.
 
 ## 16c. Reach from anywhere (`tether.go`, `tether/`, `android/.../data/Tether.kt`)
 
@@ -548,6 +552,32 @@ The QR code carries the home address (`lan_url`, or the address the browser used
 
 ## 18. Contributing
 
-- **Run the tests:** `go test ./...`. For a manual run: `NETSPLINE_DATA=./testdata NETSPLINE_STATE=./state NETSPLINE_DROP=./drop go run ./server`, then open `https://localhost:47823`. For the phone app, see `android/` and the README.
+- **Run the tests:** `go test ./...`. For a manual run: `NETSPLINE_DATA=./testdata NETSPLINE_STATE=./state NETSPLINE_DROP=./drop go run ./server`, then open `https://localhost:47823`. For the phone app, see [build.md](build.md).
 - **Conventions:** errors go through `httpErr`, JSON through `readJSON` and `writeJSON`, and handlers get the user with `userOf(r)`. A new library-facing endpoint needs a grant check (`resolveFor`, `canReach` or `scope`) and a test in `users_test.go`.
 - **Keep it pointer-based:** links and shared folders must never copy library files or create folders before they're needed.
+
+## 19. The name, and what goes with it
+
+One name in each codebase:
+
+| Where | What |
+|---|---|
+| `internal/product/product.go` | `Name` and `ID` (the link address and the names of files) |
+| `server/web/app/index.html` | `<title>` |
+| `desktop/main.go` | `appName`, `appID`, `scheme`. The packages, installers and the `connect` workflow read these |
+| `android/app/build.gradle.kts` | `appId`, `appName`, `appScheme` and the default server above them |
+| `desktop/build/icons.mjs` | the icon: shape and colors. Running it redraws every file, for all apps and the site |
+
+`go test ./internal/product` fails when the first three don't agree. A server can be given another name without a build, with `NETSPLINE_CONNECT_NAME`.
+
+Also by hand: the tests that expect `Netspline` on screen (`server/web/app/test/_test.mjs`) or `netspline://` (`internal/broker`), the comment at the top of `internal/drive/drive.go`, `docs/CONNECT.md`, the README and `deploy/connect/`.
+
+IDs that can't change after the first release without people losing something:
+
+| ID | Value |
+|---|---|
+| Links that open the app | `netspline://`. |
+| Mac bundle, Windows and Linux app | `com.netspline.desktop` |
+| Android | `com.netspline.app` |
+| Settings and keys on a computer | the `Netspline` folder in `%LocalAppData%`, `~/Library/Application Support` or `~/.config` |
+| The drive | the `Netspline` folder in the home folder |
