@@ -373,8 +373,13 @@ func TestUpgradeAccounts(t *testing.T) {
 	var tok struct{ Token string }
 	web.want(200, "POST", netURL+"/api/tokens", M{"name": "Crew", "scope": M{"folders": []string{"DOCS"}, "tools": readScope, "dropoff": true, "hub": true}}).into(t, &tok)
 	crew := &crew{ai: &ai{e: e, server: aiFiles, access: tok.Token, from: h.browser("160.79.104.9")}}
-	crew.has("m-1", "Editor", "m-2", "Checker")
-	editor, called := crew.you("m-1", "Editor")
+	editor, called := "", ""
+	if out := crew.as("m-1", "Editor", "dropoff_agents", nil); strings.Contains(out.text(), "unknown tool") {
+		t.Log("that version knows no programs with several AIs")
+	} else {
+		crew.has("m-1", "Editor", "m-2", "Checker")
+		editor, called = crew.you("m-1", "Editor")
+	}
 
 	gifts := 0
 	gift := func(what string) (id, text string) { // One leaves something for Two
@@ -445,8 +450,10 @@ func TestUpgradeAccounts(t *testing.T) {
 		if out := reader.call("list_directory", M{"path": "PHOTOS"}); !out.Result.IsError {
 			t.Fatal(what, "the AI sees a folder it wasn't given")
 		}
-		if id, name := crew.you("m-1", "Editor"); id != editor || name != called {
-			t.Fatal(what, "an AI of the program is another one:", id, name)
+		if editor != "" {
+			if id, name := crew.you("m-1", "Editor"); id != editor || name != called {
+				t.Fatal(what, "an AI of the program is another one:", id, name)
+			}
 		}
 		if out := crew.as("m-2", "Checker", "read_text_file", M{"path": "DOCS/plan.txt"}); out.Result.IsError || !strings.Contains(out.text(), "the plan") {
 			t.Fatal(what, "the program's key reads", out)
