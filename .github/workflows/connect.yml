@@ -91,6 +91,7 @@ jobs:
       - run: ci/upgrade-test.sh
       - run: OLDER=ef82b6e ci/upgrade-test.sh   # the first one that people had as their own server
       - run: OLDER=8168ecd ci/upgrade-test.sh
+      - run: OLDER=015f023 ci/upgrade-test.sh   # 0.1.4, the last one called Burrow inside
 
   # The image from the TrueNAS settings, behind a TLS proxy as the README sets one up:
   # a node signs in and reads a file each way.

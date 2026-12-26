@@ -11,4 +11,4 @@ git archive "$OLDER" | tar x -C "$D/src"
 P=.; [ ! -d "$D/src/server" ] || P=./server # where the package was until it moved
 (cd "$D/src" && CGO_ENABLED=0 go build -o "$D/older" $P)
 CGO_ENABLED=0 go build -o "$D/newer" ./server
-NETSPLINE_TEST_OLDER="$D/older" NETSPLINE_TEST_NEWER="$D/newer" go test -count=1 -timeout 5m -run '^TestUpgrade$' "$@" ./server
+NETSPLINE_TEST_OLDER="$D/older" NETSPLINE_TEST_NEWER="$D/newer" go test -count=1 -timeout 5m -run '^TestUpgrade' "$@" ./server

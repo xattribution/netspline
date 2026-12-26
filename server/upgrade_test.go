@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -73,8 +74,11 @@ func (r *release) stop() {
 	r.cmd = nil
 }
 
-func TestUpgrade(t *testing.T) {
-	older, newer := os.Getenv("NETSPLINE_TEST_OLDER"), os.Getenv("NETSPLINE_TEST_NEWER")
+// upgrade gives the two programs, a state folder with some files next to it, and a client for
+// the three names this server has.
+func upgrade(t *testing.T) (older, newer string, r *release, h *hostEnv) {
+	t.Helper()
+	older, newer = os.Getenv("NETSPLINE_TEST_OLDER"), os.Getenv("NETSPLINE_TEST_NEWER")
 	if older == "" || newer == "" {
 		t.Skip("run ci/upgrade-test.sh")
 	}
@@ -86,7 +90,7 @@ func TestUpgrade(t *testing.T) {
 		defer ln.Close()
 		return ln.Addr().String()
 	}
-	r := &release{t: t, dir: t.TempDir(), home: free(), public: free()}
+	r = &release{t: t, dir: t.TempDir(), home: free(), public: free()}
 	for f, body := range map[string]string{"DOCS/plan.txt": "the plan", "DOCS/taxes/2025.txt": "taxes", "PHOTOS/cat.txt": "a cat", "Drop/.keep": ""} {
 		p := filepath.Join(r.dir, "data", f)
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
@@ -99,30 +103,41 @@ func TestUpgrade(t *testing.T) {
 	if r.log, err = os.Create(filepath.Join(r.dir, "log")); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		r.stop()
 		if t.Failed() {
 			b, _ := os.ReadFile(r.log.Name())
 			t.Logf("what they said:\n%s", b)
 		}
-	}()
-	h := &hostEnv{t: t, header: kept.Header, tr: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+	})
+	h = &hostEnv{t: t, header: kept.Header, tr: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 		to := r.public
 		if strings.HasPrefix(addr, "home.test:") {
 			to = r.home
 		}
 		return (&net.Dialer{}).DialContext(ctx, "tcp", to)
 	}}}
+	return older, newer, r, h
+}
+
+// setupKey is the one the last start printed.
+func (r *release) setupKey() string {
+	r.t.Helper()
+	logged, _ := os.ReadFile(r.log.Name())
+	key := regexp.MustCompile(`Setup key: (\S+)`).FindSubmatch(logged)
+	if key == nil {
+		r.t.Fatalf("no setup key in the log: %s", logged)
+	}
+	return string(key[1])
+}
+
+func TestUpgrade(t *testing.T) {
+	older, newer, r, h := upgrade(t)
 
 	// ---- the released version, as someone uses it ----
 	r.start(older)
 	ben := h.browser("192.168.5.7")
-	logged, _ := os.ReadFile(r.log.Name())
-	key := regexp.MustCompile(`Setup key: (\S+)`).FindSubmatch(logged)
-	if key == nil {
-		t.Fatalf("no setup key in the log: %s", logged)
-	}
-	ben.want(200, "POST", homeURL+"/api/setup", map[string]any{"user": "ben", "password": goodPass, "public_url": shareURL, "roots": []string{"DOCS", "PHOTOS", "Drop"}, "key": string(key[1])})
+	ben.want(200, "POST", homeURL+"/api/setup", map[string]any{"user": "ben", "password": goodPass, "public_url": shareURL, "roots": []string{"DOCS", "PHOTOS", "Drop"}, "key": r.setupKey()})
 	ben.want(200, "POST", homeURL+"/api/users", map[string]any{"username": "anna", "password": goodPass, "grants": []Grant{{Path: "PHOTOS", Read: true}}})
 	share := func(in map[string]any) string {
 		t.Helper()
@@ -173,9 +188,15 @@ func TestUpgrade(t *testing.T) {
 		Done   bool
 	}
 	mom := h.browser("198.51.100.7")
-	mom.want(200, "POST", drop+"/upload-start", map[string]any{"name": "film.mkv", "size": len(film)}).into(t, &up)
+	sends := mom.send("POST", drop+"/upload-start", map[string]any{"name": "film.mkv", "size": len(film)}) // 1.3.3 can't do that yet
+	if sends.code != 404 {
+		sends.into(t, &up)
+	}
 	goOn := func(what string) {
 		t.Helper()
+		if up.ID == "" {
+			return
+		}
 		mom.want(200, "GET", drop+"/upload-state?u="+up.ID, nil).into(t, &up)
 		from, to := up.Offset, up.Offset+len(film)/4
 		if g := mom.send("PUT", fmt.Sprintf("%s/upload-part?u=%s&offset=%d", drop, up.ID, from), film[from:to]); g.code != 200 {
@@ -291,7 +312,9 @@ func TestUpgrade(t *testing.T) {
 	// ---- and forward again ----
 	r.start(newer, serve)
 	works("forward again:")
-	if got, _ := filepath.Glob(filepath.Join(r.dir, "data", "Drop", "*", "film.mkv")); len(got) != 1 {
+	if up.ID == "" {
+		t.Log("that version can't go on with half an upload")
+	} else if got, _ := filepath.Glob(filepath.Join(r.dir, "data", "Drop", "*", "film.mkv")); len(got) != 1 {
 		t.Fatal("the film:", got)
 	} else if b, _ := os.ReadFile(got[0]); !bytes.Equal(b, film) {
 		t.Fatal("the film is damaged")
@@ -304,5 +327,159 @@ func TestUpgrade(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal("the PC isn't back:", err)
+	}
+}
+
+// What people have on a server with accounts: AIs that signed in, keys, one for a program with
+// several AIs, what lies in the drop-off, half an upload, and what is in Recently deleted.
+func TestUpgradeAccounts(t *testing.T) {
+	older, newer, r, h := upgrade(t)
+	serve := "BURROW_SERVE_CONNECT=" + netURL
+	r.start(older, serve)
+	ben := h.browser("192.168.5.7")
+	ben.want(200, "POST", homeURL+"/api/setup", M{"user": "ben", "password": goodPass, "public_url": shareURL, "roots": []string{"DOCS", "PHOTOS", "Drop"}, "key": r.setupKey()})
+	if ben.send("GET", homeURL+"/api/ai", nil).code == 404 {
+		t.Skip("that version has no server for AIs")
+	}
+	web := h.browser("192.168.5.7").login(netURL, "ben") // stays signed in all the way
+	web.want(200, "PUT", netURL+"/api/settings", M{"public_mcp": true})
+	web.want(200, "PATCH", netURL+"/api/ai/settings", M{"files_on": true, "share_on": true})
+	web.want(200, "POST", netURL+"/api/favorites", M{"path": "PHOTOS/cat.txt"})
+
+	e := &aiEnv{hostEnv: h, t: t, b: web}
+	var reg struct {
+		ID string `json:"client_id"`
+	}
+	back := "http://localhost:7777/callback"
+	if g := h.browser("160.79.104.9").want(201, "POST", netURL+"/oauth/register", M{"client_name": "Helper", "redirect_uris": []string{back}}); json.Unmarshal([]byte(g.body), &reg) != nil {
+		t.Fatal(g.body)
+	}
+	signedIn := func(server, name string) *ai {
+		t.Helper()
+		id := strings.TrimPrefix(web.want(303, "GET", e.authorizeURL(server, reg.ID, back), nil).to(), "/?connect=")
+		web.want(200, "GET", netURL+"/api/ai/asks/"+id, nil)
+		in := M{"allow": true, "name": name}
+		if server == aiFiles {
+			in["scope"] = M{"folders": []string{"DOCS"}, "tools": readScope}
+		}
+		a := &ai{e: e, server: server, client: reg.ID, back: back, from: h.browser("160.79.104.9"), code: e.consent(web, id, in).Get("code")}
+		if g := a.token(url.Values{"grant_type": {"authorization_code"}, "code": {a.code}, "client_id": {reg.ID}, "redirect_uri": {back}, "code_verifier": {aiVerifier}, "resource": {netURL + aiPaths[server]}}); !a.take(g) {
+			t.Fatalf("no token: %d %s", g.code, g.body)
+		}
+		return a
+	}
+	reader, one, two := signedIn(aiFiles, "Reader"), signedIn(aiShares, "One"), signedIn(aiShares, "Two")
+	two.id = two.ok("agents", nil)["you"].(M)["id"].(string)
+	var tok struct{ Token string }
+	web.want(200, "POST", netURL+"/api/tokens", M{"name": "Crew", "scope": M{"folders": []string{"DOCS"}, "tools": readScope, "dropoff": true, "hub": true}}).into(t, &tok)
+	crew := &crew{ai: &ai{e: e, server: aiFiles, access: tok.Token, from: h.browser("160.79.104.9")}}
+	crew.has("m-1", "Editor", "m-2", "Checker")
+	editor, called := crew.you("m-1", "Editor")
+
+	gifts := 0
+	gift := func(what string) (id, text string) { // One leaves something for Two
+		t.Helper()
+		gifts++
+		text = fmt.Sprintf("gift %d", gifts)
+		return one.ok("share", M{"title": what, "files": textFile("a.txt", text), "to": []string{two.id}, "end_when_received": false})["id"].(string), text
+	}
+	first, text := gift("first")
+
+	remove := func(name string) string { // to Recently deleted
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(r.dir, "data", "PHOTOS", name), []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var out []struct {
+			Trash string `json:"trash_id"`
+		}
+		web.want(200, "POST", netURL+"/api/fs/delete", M{"paths": []string{"PHOTOS/" + name}}).into(t, &out)
+		if len(out) != 1 || out[0].Trash == "" {
+			t.Fatalf("%s isn't in Recently deleted: %+v", name, out)
+		}
+		return out[0].Trash
+	}
+	gone := remove("old.txt")
+	restore := func(what, id, name string) {
+		t.Helper()
+		web.want(200, "POST", netURL+"/api/trash/"+id+"/restore", M{})
+		if g := web.want(200, "GET", netURL+"/api/raw?path=PHOTOS%2F"+name, nil); g.body != "hello" {
+			t.Fatal(what, "restored:", g.body)
+		}
+	}
+
+	film := bytes.Repeat([]byte("sixteen bytes..\n"), 64<<10)
+	var up struct {
+		ID     string
+		Offset int
+	}
+	web.want(200, "POST", netURL+"/api/uploads", M{"dir": "PHOTOS", "name": "film.mkv", "size": len(film)}).into(t, &up)
+	quarter := func(what string) {
+		t.Helper()
+		web.want(200, "GET", netURL+"/api/uploads/"+up.ID, nil).into(t, &up)
+		from := up.Offset
+		if g := web.send("PUT", fmt.Sprintf("%s/api/uploads/%s?offset=%d", netURL, up.ID, from), film[from:from+len(film)/4]); g.code != 200 {
+			t.Fatal(what, "half an upload:", g.code, g.body)
+		}
+	}
+
+	works := func(what string) {
+		t.Helper()
+		if s := web.devices(netURL); s.Phase != "ready" || len(s.Devices) != 1 {
+			t.Fatalf("%s the account: %+v", what, s)
+		}
+		if g := web.want(200, "GET", netURL+"/api/favorites", nil); !strings.Contains(g.body, "PHOTOS/cat.txt") {
+			t.Fatal(what, "favorites:", g.body)
+		}
+		for _, a := range []*ai{reader, one, two} {
+			if g := a.rpc(a.server, "tools/list", M{}); g.code != 200 {
+				t.Fatal(what, "an AI is signed out:", g.code, g.body)
+			}
+			if !a.take(a.token(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {a.refresh}, "client_id": {reg.ID}})) {
+				t.Fatal(what, "an AI can't stay signed in")
+			}
+		}
+		if out := reader.call("read_text_file", M{"path": "DOCS/plan.txt"}); out.Result.IsError || !strings.Contains(fmt.Sprint(out), "the plan") {
+			t.Fatal(what, "the AI reads", out)
+		}
+		if out := reader.call("list_directory", M{"path": "PHOTOS"}); !out.Result.IsError {
+			t.Fatal(what, "the AI sees a folder it wasn't given")
+		}
+		if id, name := crew.you("m-1", "Editor"); id != editor || name != called {
+			t.Fatal(what, "an AI of the program is another one:", id, name)
+		}
+		if out := crew.as("m-2", "Checker", "read_text_file", M{"path": "DOCS/plan.txt"}); out.Result.IsError || !strings.Contains(out.text(), "the plan") {
+			t.Fatal(what, "the program's key reads", out)
+		}
+		id, t2 := gift(what)
+		for i, want := range map[string]string{first: text, id: t2} {
+			if out := two.call("get_share", M{"id": i}); !strings.Contains(fmt.Sprint(out), want) {
+				t.Fatal(what, "drop-off:", out)
+			}
+		}
+		quarter(what)
+	}
+	works("released version:")
+	r.stop()
+
+	r.start(newer, serve)
+	works("upgraded:")
+	restore("upgraded:", gone, "old.txt")
+	gone = remove("new.txt")
+	r.stop()
+
+	r.start(older, serve)
+	works("gone back:")
+	restore("gone back:", gone, "new.txt")
+	r.stop()
+
+	r.start(newer, serve)
+	works("forward again:")
+	web.want(200, "POST", netURL+"/api/uploads/"+up.ID+"/finish", M{})
+	if b, _ := os.ReadFile(filepath.Join(r.dir, "data", "PHOTOS", "film.mkv")); !bytes.Equal(b, film) {
+		t.Fatal("the film is damaged")
+	}
+	if left, _ := filepath.Glob(filepath.Join(r.dir, "data", "*", ".*burrow-part*")); len(left) != 0 {
+		t.Fatal("left behind:", left)
 	}
 }
