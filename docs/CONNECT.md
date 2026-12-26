@@ -250,9 +250,9 @@ Under `/api/app/`, for the signed-in local session. `GET /api/app/state`:
 
 ## 8. A Burrow that is its own server
 
-With `BURROW_SERVE_CONNECT` the Connect server runs inside Burrow (`connecthost.go`, `internal/broker/host.go`), on the public port and under a name of its own. The Host header decides: that name gets the server and the web UI, every other name what it got before. When the line changes to another name, the names it had stay good for `/v1/` and `/r/` and nothing else (`formerNames`): a device's signature names the server it signed in at, and an app opening `/signin` there is sent to the new name. Burrow signs people in. Each user is one account, and the NAS is the first device on it and a manager.
+With `BURROW_SERVE_CONNECT` the Connect server runs inside Burrow (`connecthost.go`, `internal/broker/host.go`), on the public port and under a name of its own. The Host header decides: that name gets the server and the app, every other name what it got before. When the line changes to another name, the names it had stay good for `/v1/` and `/r/` and nothing else (`formerNames`): a device's signature names the server it signed in at, and an app opening `/signin` there is sent to the new name. Burrow signs people in. Each user is one account, and the NAS is the first device on it and a manager.
 
-The browser gets the app, `web/app`, the same one as on a computer (`appweb.go`); its calls are in `web/test/_API.md`. Where another device's links or files are asked for, this server passes the call on as that account's device (`peerFileCall` lists what).
+The browser gets the app, `web/app`, the same one as on a computer (`appweb.go`); its calls are in `web/test/_API.md`. A server without the line shows it too, without what needs accounts (`alone.go`). Where another device's links or files are asked for, this server passes the call on as that account's device (`peerFileCall` lists what).
 
 Direct connections need someone who tells a device its public address. That is UDP port 3478 of this server (`BURROW_CONNECT_STUN_ADDR`), a helper elsewhere (`BURROW_CONNECT_STUN`), or nobody: Settings, Direct connections. No helper is used unless an admin names one.
 
@@ -287,7 +287,7 @@ Both want a browser's session, the header `X-Burrow` and, where the browser says
 
 **Older copies.** The NAS has its own copy of each list, and gives the server what an older `connect.db` lacks. If the whole state folder is an older one, another device's longer list does the same. Neither can take the NAS off its account.
 
-**Copying between devices** (`peerside.go`). The web UI can copy a file or folder between the NAS and another device, or between two others. The NAS does the work as a job of that person's account, so the page can be closed, nobody else sees it, and it ends when the person is turned off or deleted. On the NAS side the person's folder access counts and is read again as it runs; the other device decides for itself what the NAS may do there. It never moves, and a taken name is refused.
+**Copying between devices** (`peerside.go`). The app in the browser can copy a file or folder between the NAS and another device, or between two others. The NAS does the work as a job of that person's account, so the page can be closed, nobody else sees it, and it ends when the person is turned off or deleted. On the NAS side the person's folder access counts and is read again as it runs; the other device decides for itself what the NAS may do there. It never moves, and a taken name is refused.
 
 - A device that goes away is waited for, up to a week. Reading goes on at the byte where it stopped. Sending goes on after the last byte that arrived; the part waits as an unfinished upload.
 - Copied into a folder that is there already, with `more`, only what is missing goes, and nothing is replaced. So a copy that ended early can be started again.
@@ -299,7 +299,7 @@ Both want a browser's session, the header `X-Burrow` and, where the browser says
 - Files between two other devices pass through the NAS, which can read them.
 - The server's limit on relayed requests doesn't count the NAS's own, or a folder of thousands of files would run into it.
 
-**Codes of errors** beyond section 4: `turned_off` (the user is turned off), `signed_out` (see above), `not_ready` (the NAS is still setting up the account), `own_device` (the NAS stays on its account), `admin_only` (deleting an account is done under Users on the NAS), `roster_full`. The web UI's calls are in `web/test/_API.md`.
+**Codes of errors** beyond section 4: `turned_off` (the user is turned off), `signed_out` (see above), `not_ready` (the NAS is still setting up the account), `own_device` (the NAS stays on its account), `admin_only` (deleting an account is done under Users on the NAS), `roster_full`. The browser's calls are in `web/test/_API.md`.
 
 ---
 

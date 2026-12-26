@@ -737,6 +737,11 @@ func TestAccountJoinOnStart(t *testing.T) {
 	if _, _, ok := a.acct.ready(); !ok {
 		t.Fatal("no longer on the account")
 	}
+	// its own page in a browser goes by the same name and says whose account it is on
+	host := map[string]any{}
+	if a.aloneState(&User{Admin: true}, host); host["account_at"] != a.acct.server() || host["trouble"] != nil || a.aloneFor(1).s.Name != "Attic" {
+		t.Fatal(host, a.aloneFor(1).s.Name)
+	}
 }
 
 // One key, several devices: read-only on the others, only in the chosen folders.

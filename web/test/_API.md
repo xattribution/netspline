@@ -145,8 +145,7 @@ With hosting off or not started they are sent back as they were, if the token ha
 
 ## Files
 
-`/favicon.svg` is `web/app/icon.svg`. It is served by
-`handleAsset` like the rest, and isn't in `publicAssets`.
+`/favicon.svg` is `web/app/icon.svg`, on every port.
 
 ## Copying between devices
 

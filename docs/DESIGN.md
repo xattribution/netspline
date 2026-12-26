@@ -55,8 +55,8 @@ writes.go        new folders, moves, delete to trash, resumable uploads, sync li
 tether.go        Reach from anywhere: runs burrow-tether, invites phones, the bridged listener
 tether/          burrow-tether (Rust): the tethersys bridge, and `connect` for a computer
 *_test.go        integration tests through real HTTP (httptest): permissions, security, devices, writes
-web/             embedded UI: index.html, app.js, app.css, base.css, share.html, share.js, share.css, fonts, favicon
-internal/look/   the components and typeface of every page visitors of the consumer edition see: web/visit.html (its share pages), web/ailink.html, web/aiconsent.html, internal/sendpage, internal/broker/site, desktop/send
+web/             embedded: app/ (the app in the browser and in the desktop window), visit.html with share.js and send.js (the page behind a link), ailink.html, aiconsent.html
+internal/look/   the components and typeface of every page visitors see: web/visit.html (share pages), web/ailink.html, web/aiconsent.html, internal/sendpage, internal/broker/site, desktop/send
 android/         the phone app: shared/ (Kotlin Multiplatform core) and app/ (Jetpack Compose); see section 16
 deploy/truenas-app.yaml   TrueNAS "Install via YAML" template
 compose.yaml, install.sh, Dockerfile, .github/workflows/release.yml
@@ -236,7 +236,7 @@ Every file access goes through `resolve`. Share access additionally checks that 
 - **QR code** as PNG: public at `/s/<id>/qr.png`, and from the admin side at `/api/shares/<id>/qr.png`, which can be downloaded at 1024 px.
 - **Zip** downloads are streamed with no compression (`zip.Store`), so they run at disk speed, use no memory, and skip hidden names and symlinks.
 - **Events** are logged with IP and user agent: view, download, zip, upload, password-fail.
-- **Public pages** are server-rendered (`web/share.html`). They work without JavaScript; `share.js` adds files and folders by drop or button, progress, pause, and sends that resume (below). Pages send `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and a CSP with `script-src 'self'` and `form-action 'self'`.
+- **Public pages** are server-rendered (`web/visit.html`). They work without JavaScript; `share.js` adds files and folders by drop or button, progress, pause, and sends that resume (below). Pages send `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and a CSP with `script-src 'self'` and `form-action 'self'`.
 - **Opening files** goes through `openNoFollow`: `openat2` with `RESOLVE_NO_SYMLINKS | RESOLVE_BENEATH` relative to the library (or drop) folder, so a symlink swapped in after `resolve` checked the path isn't followed. Where the kernel or seccomp lacks openat2, it falls back to `O_NOFOLLOW`.
 - **Serving files** uses `http.ServeContent` on the open file, so Range requests work and whole files go out through `sendfile` (no copy through Go's memory).
 
@@ -358,23 +358,7 @@ File drops and recipient uploads write to `/drop`, which sits outside every fold
 
 ## 13. UI design rules
 
-The rules, as numbered in the CSS comments:
-
-| Rule | Meaning | How it's done |
-|---|---|---|
-| O1 | No tinted or translucent selected states | selected rows: solid neutral step plus a solid accent bar; selected nav, toggles and segments: solid `--accent` |
-| O2 | Accent colors are CSS variables, so sub-themes can be swapped | all colors are tokens in `web/base.css` (`--paper`, `--surface`, `--surface-2`, `--ink`, `--ink-2`, `--rule`, `--accent`, `--on-accent`, `--ok`, `--caution`, `--bad`, `--hit`), with light and dark sets |
-| O3 | No explainer or subtitle text on pages | help goes in the small (i) tooltip, `info()` in `app.js` |
-| O4 | Don't round every corner or box every section | regions sit flush, separated by single rules; the 4 px radius is only on controls |
-
-- **OLED black:** in dark mode the page background is pure black (`--paper`) on the web, and `background`/`surface` are pure black in the app, with neutral near-blacks for raised surfaces. On OLED screens those pixels are off.
-- **Accent:** amber on the web (filled amber folder icons, the current folder in the path bar). The app follows the phone's wallpaper colors (dynamic color), and falls back to the same amber on Android 11 and older.
-- **Path bar:** a pill with a home icon and chevrons; the folder you're in is in the accent color. In the app the folder name is a large title that collapses into the bar as you scroll.
-- **Font:** Atkinson Hyperlegible 400 and 700, embedded (OFL, `web/FONT-LICENSE.txt`). It was chosen because file names are the data, and I/l/1 and O/0 must be easy to tell apart. Share ids and tokens use the mono font.
-- **Status ladder:** `--ok` active, `--caution` expiring within 24 h, `--bad` expired, revoked, used up, missing, unavailable. Color plus a shape (dot, triangle, square).
-- **Code:** vanilla JS, no build step. `h()` builds elements, and `put()` replaces children while skipping `null` (plain `replaceChildren` prints "null"). All view state lives in the URL: `view, path, q, kind, sort, sel, share, tab, within, add, user`.
-- **Layout:** sidebar | main | side panel. The panel overlays the page below 1100 px, and the phone layout starts below 760 px.
-- **Writing:** American spelling, short plain sentences.
+The browser gets the app in `web/app` from every server (`pageRoutes` in `connecthost.go`). A server without accounts tells it so with `alone` in its state (`alone.go`), and what needs an account isn't shown. All colors and sizes are tokens in `web/app/tokens.css`, with a light and a dark set, and the pages for visitors use the same ones (`internal/look`). Nothing explains itself in a bubble or an info icon; a test in `web/app/test/_test.mjs` looks for that. The phone app has the same colors in `ui/net/Look.kt`.
 
 ---
 
