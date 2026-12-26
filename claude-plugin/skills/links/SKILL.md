@@ -1,11 +1,11 @@
 ---
 name: links
-description: Review Burrow share links, flag the exposed ones, and turn off the ones you pick.
+description: Review Netspline share links, flag the exposed ones, and turn off the ones you pick.
 argument-hint: [a library path, or "all" to include expired and revoked links]
 disable-model-invocation: true
 ---
 
-Review Burrow share links. Scope: $ARGUMENTS
+Review Netspline share links. Scope: $ARGUMENTS
 
 Empty scope means all active links. "all" includes expired, revoked and used-up links. A path means the links for that path.
 

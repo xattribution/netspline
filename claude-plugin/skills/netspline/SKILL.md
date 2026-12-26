@@ -1,13 +1,13 @@
 ---
-name: burrow
-description: Search, browse, read, share and organize files on the user's Burrow NAS through the burrow MCP tools. Use when the user mentions Burrow, their NAS or home server files, finding a file they own, share links, shared folders, file drops, saving a note to the NAS, or what changed on their storage.
+name: netspline
+description: Search, browse, read, share and organize files on the user's Netspline NAS through the netspline MCP tools. Use when the user mentions Netspline, their NAS or home server files, finding a file they own, share links, shared folders, file drops, saving a note to the NAS, or what changed on their storage.
 ---
 
-# Burrow
+# Netspline
 
-Burrow indexes the user's NAS. Every tool acts as the user who made the API token, narrowed by that token's settings in Burrow (which tools, which folders). A "not allowed" error or a missing tool is a boundary the user set, not a bug: say so and stop. Changing it is done in Burrow under **Settings → MCP and API tokens**.
+Netspline indexes the user's NAS. Every tool acts as the user who made the API token, narrowed by that token's settings in Netspline (which tools, which folders). A "not allowed" error or a missing tool is a boundary the user set, not a bug: say so and stop. Changing it is done in Netspline under **Settings → MCP and API tokens**.
 
-The user approves every Burrow call in a permission prompt. Make each call count: plan the searches you need, batch independent ones, and don't call tools to double-check what a previous result already told you.
+The user approves every Netspline call in a permission prompt. Make each call count: plan the searches you need, batch independent ones, and don't call tools to double-check what a previous result already told you.
 
 ## Paths
 
@@ -62,4 +62,4 @@ Editing also needs edit access on the folder and the folder mounted writable. A 
 
 ## Not available through MCP
 
-Content search, uploading binary files, custom link names, restoring from Recently deleted, and editing an existing link's expiry or password (revoke and recreate instead). These live in Burrow's web UI and phone app; point the user there.
+Content search, uploading binary files, custom link names, restoring from Recently deleted, and editing an existing link's expiry or password (revoke and recreate instead). These live in Netspline's web UI and phone app; point the user there.

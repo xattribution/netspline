@@ -1,11 +1,11 @@
 ---
 name: find
-description: Find files on Burrow from a plain-language description.
+description: Find files on Netspline from a plain-language description.
 argument-hint: <what you're looking for>
 disable-model-invocation: true
 ---
 
-Find on Burrow: $ARGUMENTS
+Find on Netspline: $ARGUMENTS
 
 Turn the description into `search_files` calls:
 
