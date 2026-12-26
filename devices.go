@@ -401,9 +401,9 @@ type Device struct {
 
 func (a *App) listDevices(u *User, all bool) ([]Device, error) {
 	q := `SELECT d.id,d.user_id,coalesce(u.username,''),d.name,d.platform,d.model,d.app_version,d.created,d.last_seen,d.last_ip,d.last_via FROM devices d LEFT JOIN users u ON u.id=d.user_id`
-	// When hosting, account devices are listed with their account: removing only the row wouldn't remove them.
-	q += ` WHERE (d.acct='' OR ?)`
-	args := []any{a.hosted == nil}
+	// Account devices are listed with their account: removing only the row wouldn't remove them.
+	q += ` WHERE d.acct=''`
+	var args []any
 	if !(all && u.Admin) {
 		q += ` AND d.user_id=?`
 		args = append(args, u.ID)
@@ -439,7 +439,7 @@ func (a *App) ownedDevice(u *User, id string) bool {
 	if a.st.db.QueryRow(`SELECT user_id FROM devices WHERE id=?`, id).Scan(&uid) != nil {
 		return false
 	}
-	if a.hosted != nil && a.acctDevice(id) { // removed and named on its account, where it would only come back from here
+	if a.acctDevice(id) { // removed and named on its account, where it would only come back from here
 		return false
 	}
 	return uid == u.ID || u.Admin

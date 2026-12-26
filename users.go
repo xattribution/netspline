@@ -627,6 +627,7 @@ func (a *App) apiPatchUser(w http.ResponseWriter, r *http.Request) {
 		_, _ = a.st.exec(`UPDATE users SET disabled=? WHERE id=?`, *in.Disabled, id)
 		if *in.Disabled {
 			a.dropSessions(id)
+			a.endAlone(id)
 		}
 	}
 	if in.Reset2FA {
@@ -661,6 +662,7 @@ func (a *App) apiDeleteUser(w http.ResponseWriter, r *http.Request) {
 	if u := a.deleteUser(w, r); u != nil {
 		a.dropLinks(u.ID)
 		a.host.off(u, true)
+		a.endAlone(u.ID)
 		writeJSON(w, map[string]bool{"ok": true})
 	}
 }

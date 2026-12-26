@@ -214,7 +214,7 @@ func TestPublicPortSurface(t *testing.T) {
 		return r.StatusCode
 	}
 	closed := []string{"GET /", "GET /api/state", "GET /api/ls?path=", "GET /api/raw?path=DOCS/notes.txt", "POST /api/login", "POST /api/setup",
-		"GET /api/roots/available", "POST /mcp", "GET /healthz", "GET /assets/app.js", "GET /assets/app.css", "GET /assets/index.html", "GET /assets/FONT-LICENSE.txt"}
+		"GET /api/roots/available", "POST /mcp", "GET /healthz", "GET /app/main.js", "GET /app/app.css", "GET /assets/visit.html", "GET /assets/aiconsent.html"}
 	check := func(want int, routes []string) {
 		t.Helper()
 		for _, rt := range routes {
@@ -225,7 +225,7 @@ func TestPublicPortSurface(t *testing.T) {
 		}
 	}
 	check(404, closed)
-	check(200, []string{"GET /s/" + s.ID, "GET /s/" + s.ID + "/raw", "GET /assets/share.css", "GET /assets/base.css", "GET /assets/share.js", "GET /favicon.svg"})
+	check(200, []string{"GET /s/" + s.ID, "GET /s/" + s.ID + "/raw", "GET /assets/page.css", "GET /assets/send.js", "GET /assets/share.js", "GET /favicon.svg"})
 
 	e.do("PUT", "/api/settings", map[string]any{"public_mcp": true}, 200)
 	if got := status("POST", "/mcp"); got != 401 {
@@ -233,7 +233,7 @@ func TestPublicPortSurface(t *testing.T) {
 	}
 	check(404, []string{"GET /", "GET /api/state"})
 	e.do("PUT", "/api/settings", map[string]any{"public_ui": true}, 200)
-	check(200, []string{"GET /", "GET /api/state", "GET /assets/app.js"})
+	check(200, []string{"GET /", "GET /api/state", "GET /app/main.js"})
 	if got := status("GET", "/api/ls?path="); got != 401 {
 		t.Fatalf("API without sign-in: %d", got)
 	}

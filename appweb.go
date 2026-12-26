@@ -1,8 +1,8 @@
 package main
 
-// The app in the browser. With BURROW_SERVE_CONNECT the pages people see here are the
-// ones of the app on their computers (web/app), and these are the answers it needs beyond
-// what the program on a computer gives it: docs/CONNECT.md section 7 and web/test/_API.md.
+// The app in the browser. The pages people see here are the ones of the app on their
+// computers (web/app), and these are the answers it needs beyond what the program on a
+// computer gives it: docs/CONNECT.md section 7 and web/test/_API.md.
 
 import (
 	"context"
@@ -25,13 +25,16 @@ import (
 	"burrow/internal/receive"
 )
 
-// showsApp: the browser gets the app and not Burrow's own page.
-func (a *App) showsApp() bool { return a.hosted != nil && a.host.on() }
+// accounts: devices can sign in here, so each user has an account with them on it.
+func (a *App) accounts() bool { return a.hosted != nil && a.host.on() }
 
 // ---- state ----
 
 // saidTo has the pages of the user uid look again.
-func (a *App) saidTo(uid int64) { a.acctOf(uid).said() }
+func (a *App) saidTo(uid int64) {
+	a.acctOf(uid).said()
+	a.alone.of(uid).said()
+}
 
 type folderCount struct {
 	at           time.Time
@@ -117,6 +120,7 @@ func (s *appServer) hostState(u *User, out map[string]any, devices []map[string]
 			host["tailscale_ends"] = e
 		}
 	}
+	a.aloneState(u, host)
 	out["host"] = host
 	out["moving"] = s.moving(u)
 }
@@ -247,7 +251,7 @@ func (a *App) linkedAs(u *User) (google, apple string) {
 }
 
 func (a *App) hostSettingsOf(u *User) *hostSettings {
-	if !a.showsApp() {
+	if !a.accounts() {
 		return nil
 	}
 	out := &hostSettings{}
@@ -315,7 +319,7 @@ func (a *App) checkStun(how, helper *string) error {
 }
 
 func (a *App) setStun(how, helper *string) {
-	if !a.showsApp() || how == nil && helper == nil {
+	if !a.accounts() || how == nil && helper == nil {
 		return
 	}
 	if helper != nil {

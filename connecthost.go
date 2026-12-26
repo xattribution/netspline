@@ -63,21 +63,23 @@ func (h *hosting) on() bool { return h != nil && h.srv != nil }
 // serveOrJoin starts the Connect server if BURROW_SERVE_CONNECT asks for one. Otherwise
 // this Burrow can be on someone else's.
 func (a *App) serveOrJoin(ctx context.Context) error {
-	address := env("BURROW_SERVE_CONNECT", "")
-	if address == "" {
-		return a.joinOnStart(ctx)
+	if address := env("BURROW_SERVE_CONNECT", ""); address != "" {
+		h, err := startHosting(ctx, a, address)
+		if err == nil {
+			log.Printf("connect: serving %s on the public port", h.url)
+			return nil
+		}
+		log.Printf("connect: didn't start: %v", err)
+		a.host = &hosting{a: a, url: strings.TrimRight(address, "/"), err: sentence(err) + "."}
+		if u, perr := url.Parse(address); perr == nil {
+			a.host.host = webHost(u.Host)
+		}
 	}
-	h, err := startHosting(ctx, a, address)
-	if err == nil {
-		log.Printf("connect: serving %s on the public port", h.url)
-		return nil
+	if err := a.joinOnStart(ctx); err != nil {
+		return err
 	}
-	log.Printf("connect: didn't start: %v", err)
-	a.host = &hosting{a: a, url: strings.TrimRight(address, "/"), err: sentence(err) + "."}
-	if u, perr := url.Parse(address); perr == nil {
-		a.host.host = webHost(u.Host)
-	}
-	return a.joinOnStart(ctx)
+	a.startAlone()
+	return nil
 }
 
 func startHosting(ctx context.Context, a *App, address string) (_ *hosting, err error) {
@@ -594,17 +596,19 @@ func (h *hosting) beginAgain(ctx context.Context, u *User) (*acct, error) {
 // ---- this Burrow's name on the accounts ----
 
 // name is what other devices call this one. A container's host name is a random number.
-func (h *hosting) name() string {
+func (h *hosting) name() string { return h.a.nasName() }
+
+func (a *App) nasName() string {
 	if n := env("BURROW_NAME", ""); n != "" {
 		return trunc(n, 60)
 	}
-	if n := h.a.st.get("nas_name"); n != "" {
+	if n := a.st.get("nas_name"); n != "" {
 		return n
 	}
 	return "NAS"
 }
 
-func (h *hosting) rename(name string) error {
+func (a *App) renameNAS(name string) error {
 	name, err := deviceName(name)
 	if err != nil {
 		return err
@@ -612,8 +616,11 @@ func (h *hosting) rename(name string) error {
 	if env("BURROW_NAME", "") != "" {
 		return errors.New("the name comes from BURROW_NAME in the container's settings; change it there")
 	}
-	h.a.st.set("nas_name", name)
-	for _, c := range h.a.hosted.all() {
+	a.st.set("nas_name", name)
+	for _, c := range append(a.accts(), a.alone.all()...) {
+		if !c.on() && !c.alone {
+			continue
+		}
 		c.mu.Lock()
 		c.s.Name = name
 		_ = c.save()
@@ -697,7 +704,7 @@ func brokerPath(p string) bool {
 }
 
 // front is the public port when a Connect server was asked for. Its name gets that server
-// and the whole web UI. Every other name gets public, as if there were none.
+// and the app. Every other name gets public, as if there were none.
 func (h *hosting) front(public http.Handler) http.Handler { return edge.Handler(h.byName(public)) }
 
 func (h *hosting) byName(public http.Handler) http.Handler {
@@ -727,7 +734,7 @@ func (h *hosting) byName(public http.Handler) http.Handler {
 	})
 }
 
-// ours is what the Connect server's name gets: that server and the whole web UI.
+// ours is what the Connect server's name gets: that server and the app.
 func (h *hosting) ours() http.Handler {
 	web, srv := h.a.routes(), h.srv.Handler()
 	return markPublic(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -789,18 +796,15 @@ func (h *hosting) down(public http.Handler) http.Handler {
 	})
 }
 
-// ---- what the web UI gets ----
+// ---- what the pages get ----
 
-// connectState is the "connect" part of /api/state, nil when nothing was asked for.
+// connectState is the "connect" part of /api/state, nil where devices can't sign in.
 func (a *App) connectState(u *User) map[string]any {
 	h, admin := a.host, u != nil && u.Admin
-	switch {
-	case h == nil || h.srv == nil && !admin:
+	if !h.on() {
 		return nil
-	case h.srv == nil:
-		return map[string]any{"url": h.url, "error": h.err}
 	}
-	out := map[string]any{"name": product.Name, "url": h.url} // the name is what turns everything on over there
+	out := map[string]any{"name": product.Name, "url": h.url}
 	if u != nil {
 		ds := []map[string]string{}
 		for _, d := range h.downloads {
@@ -822,25 +826,24 @@ func (a *App) connectState(u *User) map[string]any {
 	return out
 }
 
-// connectRoutes are the calls about a person's other devices and the files on them, for a
-// browser that is signed in. The account is always the session's user's own.
-func (a *App) connectRoutes(m *http.ServeMux) {
-	if a.hosted == nil {
-		return
+// pageRoutes are what the app asks for beyond the files themselves, for a browser that is
+// signed in: about this server, the person's other devices, and the files on those. The
+// account is always the session's user's own.
+func (a *App) pageRoutes(m *http.ServeMux) {
+	if a.cfg.App {
+		return // it has its own way in (appServer.routes)
 	}
-	a.signinRoutes(m)
-	m.HandleFunc("POST /api/app/confirm", a.requireSession(a.apiConfirm))
-	a.aiRoutes(m)
-	a.tailRoutes(m)
 	on := func(pattern string, f func(*appServer, http.ResponseWriter, *http.Request)) {
 		m.HandleFunc(pattern, a.requireSession(func(w http.ResponseWriter, r *http.Request) {
 			c := a.acctOf(userOf(r).ID)
-			if !c.on() && a.host.on() { // it failed earlier; the loop tries only now and then
+			if a.hosted == nil {
+				c = a.aloneFor(userOf(r).ID)
+			} else if !c.on() && a.host.on() { // it failed earlier; the loop tries only now and then
 				ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 				c, _ = a.host.ensure(ctx, userOf(r).ID)
 				cancel()
 			}
-			if !c.on() {
+			if !c.on() && !c.alone {
 				httpErr(w, 404, sentence(errSettingUp)+".")
 				return
 			}
@@ -855,6 +858,40 @@ func (a *App) connectRoutes(m *http.ServeMux) {
 		w.Header().Set("X-Accel-Buffering", "no") // nginx would hold them back
 		s.events(w, r)
 	})
+	m.HandleFunc("GET /app/{file...}", (&appServer{a: a}).asset)
+	on("PATCH /api/app/device", func(s *appServer, w http.ResponseWriter, r *http.Request) {
+		if !userOf(r).Admin { // one name, on everyone's account
+			httpErr(w, 403, "Only an admin can rename this NAS.")
+			return
+		}
+		var in struct{ Name string }
+		_ = readJSON(r, &in)
+		s.reply(w, a.renameNAS(in.Name))
+	})
+	m.HandleFunc("GET /api/app/ai-change", a.requireSession(a.apiAIChanges))
+	m.HandleFunc("PUT /api/app/ai-change", a.requireSession(a.apiAIChanges))
+	on("GET /api/app/search", (*appServer).search)
+	on("GET /api/app/receives", (*appServer).hostReceives)
+	on("POST /api/app/copy", (*appServer).copy)
+	on("POST /api/app/copy/{id}", (*appServer).holdCopy)
+	on("GET /api/app/copy", (*appServer).copies)
+	on("DELETE /api/app/copy/{id}", (*appServer).endCopy)
+	on("/api/peer/{device}/api/{rest...}", func(s *appServer, w http.ResponseWriter, r *http.Request) {
+		// also whether that device lets AIs change files; to change them this way is for AIs alone
+		if rest := r.PathValue("rest"); !peerFileCall(rest) && !(r.Method == http.MethodGet && "/api/"+rest == aiChangePath) {
+			httpErr(w, 404, "There is nothing here.")
+			return
+		}
+		s.peerProxy(w, r)
+	})
+	if a.hosted == nil {
+		return
+	}
+	a.signinRoutes(m)
+	m.HandleFunc("POST /api/app/confirm", a.requireSession(a.apiConfirm))
+	a.aiRoutes(m)
+	a.tailRoutes(m)
+	m.HandleFunc("POST /api/app/stun", a.requireAdminSession(a.apiStunCheck))
 	on("POST /api/app/joins/{id}/open", func(s *appServer, w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.c.openJoin(r.Context(), r.PathValue("id")))
 	})
@@ -879,33 +916,6 @@ func (a *App) connectRoutes(m *http.ServeMux) {
 	})
 	on("DELETE /api/app/devices/{id}", func(s *appServer, w http.ResponseWriter, r *http.Request) {
 		s.reply(w, s.c.removeDevice(r.Context(), r.PathValue("id")))
-	})
-	on("PATCH /api/app/device", func(s *appServer, w http.ResponseWriter, r *http.Request) {
-		if !userOf(r).Admin { // one name, on everyone's account
-			httpErr(w, 403, "Only an admin can rename this NAS.")
-			return
-		}
-		var in struct{ Name string }
-		_ = readJSON(r, &in)
-		s.reply(w, a.host.rename(in.Name))
-	})
-	m.HandleFunc("GET /app/{file...}", (&appServer{a: a}).asset)
-	m.HandleFunc("GET /api/app/ai-change", a.requireSession(a.apiAIChanges))
-	m.HandleFunc("PUT /api/app/ai-change", a.requireSession(a.apiAIChanges))
-	on("GET /api/app/search", (*appServer).search)
-	on("GET /api/app/receives", (*appServer).hostReceives)
-	m.HandleFunc("POST /api/app/stun", a.requireAdminSession(a.apiStunCheck))
-	on("POST /api/app/copy", (*appServer).copy)
-	on("POST /api/app/copy/{id}", (*appServer).holdCopy)
-	on("GET /api/app/copy", (*appServer).copies)
-	on("DELETE /api/app/copy/{id}", (*appServer).endCopy)
-	on("/api/peer/{device}/api/{rest...}", func(s *appServer, w http.ResponseWriter, r *http.Request) {
-		// also whether that device lets AIs change files; to change them this way is for AIs alone
-		if rest := r.PathValue("rest"); !peerFileCall(rest) && !(r.Method == http.MethodGet && "/api/"+rest == aiChangePath) {
-			httpErr(w, 404, "There is nothing here.")
-			return
-		}
-		s.peerProxy(w, r)
 	})
 }
 

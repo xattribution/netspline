@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -68,6 +69,8 @@ async function person(size = [1440, 900], more = {}) {
   p.at = async h => { await p.goto(p.url().split('#')[0].split('?')[0] + h); };
   return p;
 }
+// withKey calls a server with a key, as an AI does
+const withKey = (url, key, body) => new Promise((ok, no) => { const r = https.request(url, { method: 'POST', rejectUnauthorized: false, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' } }, x => { let b = ''; x.on('data', d => { b += d; }); x.on('end', () => ok(b)); }); r.on('error', no); r.end(JSON.stringify(body)); });
 let failed = 0, ran = 0;
 async function test(name, fn) {
   // each builds on the ones before, so a name part only says where to stop
@@ -399,6 +402,71 @@ await test('a computer that is off says so, and can be removed', async () => {
   await p.reload(); await p.getByText(/Tower is off|Tower is offline|Off/).first().waitFor();
   await p.at('/#/devices/' + tower); await p.getByRole('button', { name: 'Remove from account' }).click(); await p.getByLabel('Type Tower to confirm').fill('tower'); await p.btn('Remove device').click();
   await until(async () => (await p.api('/api/app/state')).devices.length === 1, 'it is gone');
+});
+// ---- a server without accounts: BURROW_SERVE_CONNECT isn't set ----
+for (const [f, b] of [['Photos/Hill.png', png(320, 240, 5)], ['Photos/Notes.txt', 'up and down\n'], ['Music/Song.bin', noise(5000, 3)]]) write(at('plain/data', f), b);
+fs.mkdirSync(at('plain/drop')); fs.mkdirSync(at('plain/state'));
+const [ph, pp] = [await free(), await free()], PLAIN = `https://127.0.0.1:${ph}`, OUT = `https://localhost:${pp}`;
+const plainEnv = { BURROW_ADDR: `127.0.0.1:${ph}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${pp}`, BURROW_DATA: at('plain/data'), BURROW_DROP: at('plain/drop'), BURROW_STATE: at('plain/state'), BURROW_TLS_CERT: at('cert.pem'), BURROW_TLS_KEY: at('key.pem'), BURROW_CONNECT_STUN_ADDR: 'off' };
+const startPlain = async (env = {}) => { run('plain', [], { ...plainEnv, ...env }); await until(() => /public port on/.test(logs.plain), 'it starts'); };
+const m = await person(), title = t => m.getByRole('heading', { name: t, level: 1 }).waitFor();
+let secret = '';
+const code = async () => { // of the authenticator app
+  const bits = [...secret].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map(b => parseInt(b, 2))), t = Buffer.alloc(8); t.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const d = crypto.createHmac('sha1', key).update(t).digest(), o = d[19] & 15;
+  return String((d.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+};
+await test('without accounts: set up, and the same app with everything that needs no other device', async () => {
+  await startPlain(); await m.goto(PLAIN + '/');
+  await m.getByRole('heading', { name: 'Set up Netspline' }).waitFor();
+  await m.getByLabel('Username').fill('mara'); await m.getByLabel('Password').fill(PASS); await m.btn('Finish').click(); await title('Files');
+  await m.locator('main').getByRole('link', { name: 'Photos' }).click(); await title('Photos');
+  await m.getByRole('link', { name: 'Hill.png' }).click(); await m.locator('.preview .look.has img').waitFor();
+  await m.act('Notes.txt', 'Copy to'); await m.locator('.pick-list').getByRole('button', { name: /^NAS/ }).click(); await m.locator('.pick-list').getByText('Music').click(); await m.btn('Copy to Music').click();
+  await until(() => fs.existsSync(at('plain/data/Music/Notes.txt')), 'copied');
+  await m.act('Notes.txt', 'Rename'); await m.getByLabel('Name', { exact: true }).fill('Up.txt'); await m.btn('Rename').click(); await until(() => fs.existsSync(at('plain/data/Photos/Up.txt')), 'renamed');
+  await m.act('Up.txt', 'Delete'); await until(() => !fs.existsSync(at('plain/data/Photos/Up.txt')), 'deleted'); await m.btn('Undo').click(); await until(() => fs.existsSync(at('plain/data/Photos/Up.txt')), 'and back');
+  await m.at('/#/search?q=Song'); await m.locator('main').getByText('Song.bin').waitFor();
+});
+await test('without accounts: links, and what people outside get', async () => {
+  const l = await m.api('/api/shares', { method: 'POST', body: JSON.stringify({ path: 'Photos', mode: 'link' }) });
+  await m.at('/#/links'); await m.getByRole('link', { name: /^Photos/ }).first().waitFor();
+  const q = await person(); await q.goto(`${OUT}/s/${l.id}`); await q.getByText('Hill.png').first().waitFor(); assert.match(await q.locator('link[rel=stylesheet]').getAttribute('href'), /page\.css/);
+  assert.equal((await q.goto(OUT + '/')).status(), 404); await q.context().close();
+});
+await test('without accounts: every page of Settings, a person, a key for an AI', async () => {
+  const bad = []; m.on('response', r => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+  await m.at('/#/settings'); const rows = m.locator('.set-index a.row'); await rows.first().waitFor();
+  const names = (await rows.locator('.row-label').allTextContents()); assert.deepEqual(names, ['Signing in', 'Appearance', 'Notifications', 'People', 'AIs', 'Allowed networks', 'Folders', 'Storage and index', 'New links', 'Addresses', 'About']);
+  for (const h of ['sign-in', 'people', 'networks', 'folders', 'storage', 'links', 'address', 'about']) { await m.at('/#/settings/' + h); await m.locator('.set-page .content > *').first().waitFor(); }
+  for (const h of ['transfers', 'activity', 'trash', 'devices']) { await m.at('/#/' + h); await m.locator('main h1').waitFor(); await wait(200); }
+  assert.equal(await m.getByText('Trouble').count() + await m.locator('.notice').count(), 0);
+  await m.at('/#/settings/people'); await m.btn('Add person').click(); await m.getByLabel('Username').fill('greta'); await m.getByLabel('Password').fill(PASS); await m.locator('.panel').getByRole('button', { name: 'Add person' }).click(); await m.getByRole('heading', { name: 'greta' }).waitFor();
+  assert.equal(await m.getByText('Google').count(), 0);
+  await m.at('/#/ai'); await m.getByRole('heading', { name: 'AI access' }).waitFor(); await m.btn('Make a key').click(); await m.getByLabel('Name', { exact: true }).fill('Helper'); await m.locator('.panel').getByLabel('Read NAS', { exact: true }).check(); await m.locator('.panel').getByRole('button', { name: 'Make key' }).click();
+  const key = await m.locator('.made .join-code').first().textContent(), r = await withKey(PLAIN + '/mcp', key, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_directory', arguments: { path: 'Music' } } });
+  assert.match(JSON.stringify(r), /Song\.bin/); assert.deepEqual(bad, []);
+});
+await test('without accounts: how a device could be added is said, and nothing is promised', async () => {
+  await m.at('/#/devices'); await m.btn('Add device').click(); await m.locator('.panel').getByText('BURROW_SERVE_CONNECT: https://netspline.example.com').waitFor();
+  const [w] = await Promise.all([m.context().waitForEvent('page'), m.locator('.panel').getByRole('link', { name: 'All steps' }).click()]); await w.waitForLoadState(); assert.match(w.url(), /\/help\/.+/); await w.locator('h1').waitFor(); await w.close();
+});
+await test('without accounts: the second step, by password', async () => {
+  await m.at('/#/settings/sign-in'); await m.getByRole('button', { name: 'Set up an authenticator app' }).click(); secret = (await m.locator('.panel .join-code').textContent()).trim();
+  await m.getByLabel('Code from the app').fill(await code()); await m.getByLabel('Your password').fill('wrong wrong'); await m.btn('Turn on').click(); await m.getByText('Password is wrong').waitFor();
+  await m.getByLabel('Your password').fill(PASS); await m.btn('Turn on').click(); await m.btn('I saved them').click(); await m.getByText('On, 10 recovery codes left').waitFor();
+  const q = await person(); await q.goto(PLAIN + '/'); await q.getByLabel('Username').fill('greta'); await q.getByLabel('Password').fill(PASS); await q.btn('Sign in').click(); await q.getByRole('heading', { name: 'Files', level: 1 }).waitFor();
+  await q.at('/#/settings'); await q.locator('.set-index a.row').first().waitFor(); assert.equal(await q.getByText('Allowed networks').count(), 0); await q.context().close();
+});
+await test('without accounts: an address that is wrong is said to an admin, and everything goes on', async () => {
+  await stopped(running.plain); await startPlain({ BURROW_SERVE_CONNECT: 'http://nas.example' }); await m.goto(PLAIN + '/'); await title('Files');
+  await m.locator('.notice', { hasText: 'Other devices can\u2019t sign in to this server.' }).waitFor(); await m.getByText('must look like https://connect.example.com').waitFor();
+});
+await test('with an address after all: the same people and links, and devices can sign in', async () => {
+  await stopped(running.plain); await startPlain({ BURROW_SERVE_CONNECT: OUT }); await m.goto(PLAIN + '/#/files/this/Photos'); await title('Photos');
+  assert.equal((await m.api('/api/app/state')).host.alone, undefined); assert.equal((await m.api('/api/shares')).length, 1);
+  await m.at('/#/devices'); await m.btn('Add device').click(); await m.locator('.panel').getByText('Use my own server').waitFor();
 });
 if (SHOTS && !failed) for (const [n, size, m] of [['desktop', [1440, 900], {}], ['fold', [880, 980], { hasTouch: true, isMobile: true }], ['phone', [412, 915], { hasTouch: true, isMobile: true }]]) for (const colorScheme of ['light', 'dark']) {
   const q = await person(size, { ...m, colorScheme }); await q.goto(CONNECT); await q.screenshot({ path: path.join(SHOTS, `door-${n}-${colorScheme}.png`) });

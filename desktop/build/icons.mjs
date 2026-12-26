@@ -62,7 +62,7 @@ const vector = (size, scale, one, two) => `<?xml version="1.0" encoding="utf-8"?
             android:pathData="${half[1]}" />
     </group>
 </vector>`;
-const res = 'android/app/src/netspline/res';
+const res = 'android/app/src/main/res';
 fs.mkdirSync(path.join(root, res, 'drawable'), { recursive: true });
 fs.mkdirSync(path.join(root, res, 'values'), { recursive: true });
 const hex = c => '#FF' + c.slice(1).toUpperCase();

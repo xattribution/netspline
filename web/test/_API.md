@@ -1,23 +1,38 @@
-# What the web UI asks of a Burrow that serves Connect
+# What the app in the browser asks of a server
 
-With `BURROW_SERVE_CONNECT` the browser gets the app (`web/app`), at home and under the Connect
-name. `web/app.js` stays for a Burrow without that line, and its calls stay for tabs that are open
-during an update. What the app needs beyond the calls below is at the end, under "The app in the browser".
+The browser gets the app (`web/app`), at home and, with `BURROW_SERVE_CONNECT`, under the server's
+own name. The calls below come on top of the ones for files, links and people. They are `pageRoutes`
+and `connectState` in `connecthost.go`; shapes marked *as is* come from `appapi.go`. What the app
+needs beyond them is at the end, under "The app in the browser".
 
-The calls `web/app.js` and `web/connect.js` make beyond what every Burrow answers, as `_mock.mjs`
-answers them too. They are `connectRoutes` and `connectState` in `connecthost.go`; shapes marked
-*as is* come from `appapi.go`.
 Every call but the first needs a browser session (401 without one, and the page then shows the
 sign-in form). Writes carry `X-Burrow: 1`. Errors are `{"error": "A sentence."}`.
 
+## A server without accounts
+
+Without `BURROW_SERVE_CONNECT`, when that part didn't start, or on a server that is a device on
+someone else's account, nobody's devices sign in here (`alone.go`). The page is the same. Its state has
+
+```
+"device":  {"id": "this", …}
+"devices": [this server and nothing else, with the id "this"]
+"host":    {"alone": true, "tether": bool,       paired phones reach it from outside; admins
+            "account_at": "https://…",           whose account it is on, if any
+            "trouble": "A sentence.", …}         why that part didn't start; admins
+```
+
+and no `ai`, `ways` or `tailscale` in `host`. State, events, search, receives, copy, the new name and
+the files under `/api/peer/this/` work. Everything else below is 404: signing in with Google or
+Apple, joins, invites, email, Tailscale, direct connections and `/api/ai`.
+
 ## GET /api/state
 
-As now, plus `connect`. **Leave the key out when the new line is absent:** the page then makes
-none of the calls below and says Burrow. It is needed on every name and port, signed in or not.
+`setup_done`, `signed_in`, `version`, `needs_key` before the setup, and for whoever is signed in `user`,
+`admin` and `public_url`. Where devices can sign in also `connect`, on every name and port:
 
 ```
 "connect": {
-  "name": "Netspline",                      product.Name; its presence is what turns everything on
+  "name": "Netspline",                      product.Name
   "url": "https://netspline.example.com",   BURROW_SERVE_CONNECT, no slash at the end
   // signed in only:
   "downloads": [{"platform": "windows", "version": "1.4.0", "url": "https://…", "size": "24 MB", "sha256": "…"}],
@@ -26,11 +41,8 @@ none of the calls below and says Burrow. It is needed on every name and port, si
 }
 ```
 
-- `platform`: windows, mac, linux, android (site.Download with JSON names). An empty `url`, one that
-  isn't https, or a missing platform shows "Not available yet".
-- `home: ""` shows admins the hint about the home address. Leave the key out for others.
-- Connect was asked for but didn't start: only to signed-in admins,
-  `{"url": "…", "error": "A sentence."}` with **no `name`**. Settings shows it; nothing else changes.
+- `platform`: windows, mac, linux, android (site.Download with JSON names). The page leaves out what
+  has no `https://` address.
 
 ## Signing in for a device
 
@@ -133,7 +145,7 @@ With hosting off or not started they are sent back as they were, if the token ha
 
 ## Files
 
-`/assets/netspline.svg` is `web/app/icon.svg`; a test checks they are the same. It is served by
+`/favicon.svg` is `web/app/icon.svg`. It is served by
 `handleAsset` like the rest, and isn't in `publicAssets`.
 
 ## Copying between devices
@@ -186,8 +198,8 @@ storage: no folders to browse, no "my files", no library. People read "drop-off"
 ### The page to connect an AI: exists, `web/aiconsent.html`
 
 A page of its own at `/?connect=<24 letters and digits>` under the Connect name; the server answers it
-before the web UI. Without a session it goes to `/?next=/?connect=…`, so **the sign-in page has to let
-exactly `^/\?connect=[a-z0-9]{24}$` through as `next`** (`nextStep` in connect.js does). `again=1`
+before the app. Without a session it goes to `/?next=/?connect=…`, so **the sign-in page has to let
+exactly `^/\?connect=[a-z0-9]{24}$` through as `next`** (`nextStep` in signin.js does). `again=1`
 beside `next` shows the form to someone who is signed in. A redesign may replace the page; it needs:
 
 ```

@@ -138,10 +138,7 @@ func (a *App) aiVals(h aiHas) {
 
 // aiProduct is what the person calls this.
 func (a *App) aiProduct() string {
-	if a.cfg.App || a.ai != nil {
-		return product.Name
-	}
-	return "Burrow"
+	return product.Name
 }
 
 var errAIBinary = errors.New("binary file; not readable as text. What is in pictures, PDFs and other such files can't be read with these tools: say so")

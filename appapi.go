@@ -390,6 +390,9 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 		out["alert"], out["alert_about"] = alerts[0]["text"], alerts[0]["about"]
 	}
 	dev := map[string]any{"name": c.s.Name, "kind": c.kind, "id": ""}
+	if c.alone {
+		dev["id"], out["server"] = "this", map[string]any{"address": "", "own": false, "default": false, "providers": nil, "error": "", "help": ""}
+	}
 	if c.me != nil {
 		dev["id"] = c.me.ID()
 	}
@@ -406,7 +409,7 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 	}
 	out["approve"] = map[string]any{"code": f.digits, "opened": f.digits != "", "error": f.note, "ask": f.ask, "waiting": f.waiting, "at": f.approvePage()}
 	acc := map[string]any{"email": email, "provider": c.s.Provider, "plan": c.me2.Plan, "relay": c.me2.Relay, "recovery_saved": c.s.Recovery, "manager": false, "last_manager": false, "new_code": "", "url": ""}
-	if srv := c.serverLocked(); srv != "" {
+	if srv := c.serverLocked(); srv != "" && !c.alone {
 		acc["url"] = srv + "/account"
 	}
 	devices := []map[string]any{}
@@ -442,6 +445,8 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 			}
 			devices = append(devices, d)
 		}
+	} else if c.alone {
+		devices = append(devices, map[string]any{"id": "this", "kind": c.kind, "manager": false, "this": true, "online": true, "link": "this", "name": c.s.Name, "last_seen": now(), "folders": 0})
 	}
 	joins := []map[string]any{}
 	for _, j := range c.joins {

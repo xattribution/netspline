@@ -1,7 +1,7 @@
 // Settings, Signing in: one's own ways in, the second step, the way back in by mail, and for
 // admins what everyone has to do and the keys that make Google's and Apple's buttons work.
 import { h, put, icon, btn, busy, api, post, row, section, field, errorLine, fail, toast, plural, copy, toggle, segmented, select } from './util.js';
-import { refresh, href } from './state.js';
+import { S, refresh, href } from './state.js';
 import { panel } from './side.js';
 import { authenticator } from './signin.js';
 
@@ -11,7 +11,10 @@ export function signingPage(box, st, admin, again) {
   const trouble = (x, at = err) => fail(at, x);
 
   async function read() {
-    [v, providers] = await Promise.all([api('/api/signin').catch(() => ({ providers: [], linked: [], password: true, two_factor: st.two_factor, here: false, recovery: '', mail: false, rules: { required: false, counts: false, passwords: true } })), admin ? api('/api/signin/providers').catch(() => []) : []]);
+    try { Object.assign(st, await api('/api/settings')); } catch { /* as it was */ }
+    const plain = { providers: [], linked: [], password: true, two_factor: st.two_factor, here: false, recovery: '', mail: false, rules: { required: false, counts: false, passwords: true } };
+    if (S.state.host.alone) { v = plain; draw(); return; } // names and passwords only
+    [v, providers] = await Promise.all([api('/api/signin').catch(() => plain), admin ? api('/api/signin/providers').catch(() => []) : []]);
     draw();
   }
   // leave goes to Google or Apple; the way back leads to this page
@@ -30,7 +33,7 @@ export function signingPage(box, st, admin, again) {
     put(box, section('', row('Username', h('span', { class: 'value' }, st.user)),
       v.password ? row('Password', btn('Change', password, { 'aria-label': 'Change password' })) : rules.passwords && !v.linked.length && row('Password', btn('Set', password, { 'aria-label': 'Set a password' }), { note: 'None yet' }),
       v.linked.length > 0 && rules.passwords && which('Sign in with', v.password, 'no-password', async () => { await password(); draw(); }, err),
-      v.mail ? row('Recovery email', btn(v.recovery ? 'Change' : 'Add', recovery, { 'aria-label': v.recovery ? 'Change the recovery email' : 'Add a recovery email' }), { note: v.recovery || 'None' }) : admin && row('Recovery email', h('a', { class: 'btn', href: href('settings', ['email']) }, 'Set up email first'))), err,
+      v.mail ? row('Recovery email', btn(v.recovery ? 'Change' : 'Add', recovery, { 'aria-label': v.recovery ? 'Change the recovery email' : 'Add a recovery email' }), { note: v.recovery || 'None' }) : admin && v.asking && row('Recovery email', h('a', { class: 'btn', href: href('settings', ['email']) }, 'Set up email first'))), err,
       v.providers.length + v.linked.length > 0 && section('Google and Apple', v.linked.map(l => row(l.email || l.name, btn('Remove', act(l.key, { method: 'DELETE' }), { 'aria-label': `Remove ${l.email || l.name}` }), { note: l.on ? l.name : `${l.name} is turned off on this server`, ic: 'person', cls: 'account address' })), v.providers.map(adding)),
       section('Second step', row('Authenticator app', !v.two_factor ? btn('Set up', stepOn, { 'aria-label': 'Set up an authenticator app' }) : !rules.required && btn('Turn off', stepOff, { 'aria-label': 'Turn off the authenticator app' }), { note: v.two_factor ? `On, ${plural(st.recovery_left, 'recovery code')} left` : 'Off' }),
         v.two_factor && (!rules.required || rules.counts) && up.map(l => row(`${l.email || l.name} is enough without the code`, toggle(l.trusted, on => trust(l, on), { 'aria-label': `${l.email || l.name} is enough without the code` }), { cls: 'address' }))),
@@ -86,13 +89,15 @@ export function signingPage(box, st, admin, again) {
     let d;
     try { d = await post('/api/2fa/start'); } catch (x) { trouble(x); return; }
     panel('Authenticator app', close => {
-      return authenticator(d, async code => { const r = await post('/api/2fa/enable', { code }, { guess: true }); read(); again(); return r; }, () => close());
+      const [a, fa] = v.asking ? [] : pass('Your password', 'current-password'); // a server without accounts asks for it here
+      return authenticator(d, async code => { const r = await post('/api/2fa/enable', { code, ...(a && { password: a.value }) }, { guess: true }); read(); again(); return r; }, () => close(), fa);
     });
   }
   function stepOff() {
     form('Turn off the second step', 'Turn off', close => {
       const code = h('input', { type: 'text', autocomplete: 'one-time-code', class: 'mono', placeholder: '000000', required: true, autofocus: true });
-      return [[field('Code from the app, or a recovery code', code)], async () => { await post('/api/2fa/disable', { code: code.value }, { guess: true }); close(); toast('Turned off'); read(); again(); }];
+      const [a, fa] = v.asking ? [] : pass('Your password', 'current-password');
+      return [[field('Code from the app, or a recovery code', code), fa], async () => { await post('/api/2fa/disable', { code: code.value, ...(a && { password: a.value }) }, { guess: true }); close(); toast('Turned off'); read(); again(); }];
     });
   }
   async function trust(l, on) {

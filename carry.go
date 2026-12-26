@@ -118,7 +118,7 @@ func (v *visitors) turn(ctx context.Context, dev string) (func(), bool) {
 }
 
 // carries: links here can lead to other devices.
-func (a *App) carries() bool { return a.showsApp() && a.host.srv.CarriesLinks() }
+func (a *App) carries() bool { return a.accounts() && a.host.srv.CarriesLinks() }
 
 // ---- on the device ----
 
@@ -128,9 +128,8 @@ type linkPage struct {
 	Entries []Entry `json:"entries"` // in the folder, or beside the file
 }
 
-// linkHas looks at sub inside the link s. The entries of the folder around a file are only
-// read with beside.
-func (a *App) linkHas(s Share, owner *User, abs, rel string, info fs.FileInfo, sub string, beside bool) (p linkPage) {
+// linkHas looks at sub inside the link s.
+func (a *App) linkHas(s Share, owner *User, abs, rel string, info fs.FileInfo, sub string) (p linkPage) {
 	sub = cleanRel(sub)
 	in := strings.TrimPrefix(strings.TrimPrefix(rel, s.Path), "/")
 	if in == "" {
@@ -140,7 +139,7 @@ func (a *App) linkHas(s Share, owner *User, abs, rel string, info fs.FileInfo, s
 	if info.IsDir() {
 		p.Entries = a.entriesFor(owner, abs, rel, sub)
 		sortEntries(p.Entries)
-	} else if sub != "" && beside {
+	} else if sub != "" {
 		p.Entries = a.entriesFor(owner, filepath.Dir(abs), path.Dir(rel), cleanRel(path.Dir(sub)))
 	}
 	return p
@@ -176,7 +175,7 @@ func (a *App) apiLink(w http.ResponseWriter, r *http.Request) {
 	}
 	switch what := r.PathValue("what"); {
 	case what == "page":
-		writeJSON(w, a.linkHas(s, u, abs, rel, info, q.Get("p"), true))
+		writeJSON(w, a.linkHas(s, u, abs, rel, info, q.Get("p")))
 	case what == "raw" && !info.IsDir():
 		a.serveFile(w, r, abs, info, false)
 	case what == "thumb":

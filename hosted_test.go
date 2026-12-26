@@ -553,22 +553,20 @@ func TestAccountHomeAddress(t *testing.T) {
 	}
 }
 
-// Only a Burrow that hosts leaves account devices out of the paired devices list.
-func TestAccountDevicesStayListed(t *testing.T) {
+// Devices of an account aren't among the paired ones, whether the account is here or elsewhere.
+func TestAccountDevicesArentPaired(t *testing.T) {
 	h := newHostNAS(t)
 	ben, anna := h.user("ben", true), h.user("anna", false)
 	for _, u := range []*User{ben, anna} {
 		_, _ = h.a.st.exec(`INSERT INTO devices(id,user_id,name,key,created,acct) VALUES(?,?,'PC',x'00',1,?)`, "pc-"+u.Name, u.ID, "of "+u.Name)
 	}
-	for _, c := range []struct {
-		hosted    *hostedAccts
-		all, hers int
-	}{{nil, 2, 1}, {h.a.hosted, 0, 0}} {
-		h.a.hosted = c.hosted
+	_, _ = h.a.st.exec(`INSERT INTO devices(id,user_id,name,key,created) VALUES('fold',?,'Fold',x'00',1)`, anna.ID)
+	for _, hosted := range []*hostedAccts{nil, h.a.hosted} {
+		h.a.hosted = hosted
 		all, err := h.a.listDevices(ben, true)
 		hers, err2 := h.a.listDevices(anna, true)
-		if err != nil || err2 != nil || len(all) != c.all || len(hers) != c.hers {
-			t.Fatal(c.hosted != nil, len(all), len(hers), err, err2)
+		if err != nil || err2 != nil || len(all) != 1 || len(hers) != 1 || all[0].ID != "fold" {
+			t.Fatal(hosted != nil, len(all), len(hers), err, err2)
 		}
 	}
 }

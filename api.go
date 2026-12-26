@@ -68,6 +68,7 @@ type App struct {
 	tlsCfg    *tls.Config      // what the listeners serve, for the tether listener too
 	acct      *acct            // Burrow Connect, nil unless this Burrow can join an account
 	hosted    *hostedAccts     // nil unless this Burrow runs the Connect server; see acctOf
+	alone     hostedAccts      // what the pages use when it doesn't (alone.go)
 	host      *hosting         // the Connect server, nil if none was asked for (connecthost.go)
 	with      *signinWith      // Google and Apple, nil unless hosting (signinwith.go)
 	tail      *tailnet         // this server in a Tailscale network, nil unless hosting and built in (tailnet.go)
@@ -274,7 +275,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/devices/{id}", ses(a.apiRenameDevice))
 	mux.HandleFunc("DELETE /api/devices/{id}", ses(a.apiRevokeDevice))
 	a.channelRoutes(mux)
-	a.connectRoutes(mux)
+	a.pageRoutes(mux)
 	return a.secure(mux)
 }
 
@@ -482,8 +483,7 @@ func (a *App) publicRoutes() http.Handler {
 // publicAssets are the files share pages load; the admin UI's code isn't among them.
 var publicAssets = map[string]bool{
 	"page.css": true, "nunito-sans-latin-wght-normal.woff2": true, "nunito-sans-latin-ext-wght-normal.woff2": true,
-	"base.css": true, "share.css": true, "share.js": true, "send.js": true, "favicon.svg": true,
-	"atkinson-hyperlegible-latin-400-normal.woff2": true, "atkinson-hyperlegible-latin-700-normal.woff2": true,
+	"share.js": true, "send.js": true, "favicon.svg": true,
 }
 
 func (a *App) adminAllowed(r *http.Request) bool {
@@ -531,22 +531,8 @@ func badCIDR(list string) string {
 }
 
 func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if a.showsApp() {
-		w.Header().Set("Content-Security-Policy", appCSP)
-		(&appServer{a: a}).file(w, r, "index.html")
-		return
-	}
-	b, err := webFS.ReadFile("web/index.html")
-	if err != nil {
-		http.Error(w, "missing UI", 500)
-		return
-	}
-	b = bytes.ReplaceAll(b, []byte(`.js"`), []byte(`.js?v=`+assetVersion()+`"`))
-	b = bytes.ReplaceAll(b, []byte(`.css"`), []byte(`.css?v=`+assetVersion()+`"`))
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'")
-	_, _ = w.Write(b)
+	w.Header().Set("Content-Security-Policy", appCSP)
+	(&appServer{a: a}).file(w, r, "index.html")
 }
 
 var startTime = time.Now()
@@ -568,8 +554,8 @@ func (a *App) handleAsset(w http.ResponseWriter, r *http.Request) {
 	case look.Font(w, name):
 		return
 	}
-	if a.netspline() && name == "favicon.svg" {
-		file = "web/app/icon.svg" // the consumer edition's own, on share pages too
+	if name == "favicon.svg" {
+		file = "web/app/icon.svg"
 	}
 	b, err := fs.ReadFile(webFS, file)
 	if err != nil || strings.HasSuffix(name, ".html") {

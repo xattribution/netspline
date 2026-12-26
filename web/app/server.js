@@ -37,13 +37,15 @@ const PAGES = [
     ['address', 'Addresses', 'globe', c => c.st.public_url.replace(/^https:\/\//, '') || 'Not set', 'public home url name proxy lan tailscale vpn', true],
     ['tailscale', 'Tailscale', 'net', c => tailValue(c.st.tailscale), 'vpn tailnet ts.net private network https', true],
     ['email', 'Email', 'mail', c => (c.mail.error ? 'Needs a look' : c.mail.on ? c.mail.from : 'Not set up'), 'mail smtp server recovery forgot password send test', true],
-    ['direct', 'Direct connections', 'swap', c => ({ own: 'On, own port', helper: 'On, with a helper', off: 'Off' }[c.st.stun]), 'stun udp relay phones tether away', true],
+    ['direct', 'Direct connections', 'swap', c => ({ own: 'On, own port', helper: 'On, with a helper', off: 'Off' }[c.st.stun] || 'Paired phones'), 'stun udp relay phones tether away', true],
     ['about', 'About', 'server', () => S.state.version, 'version help name']]],
 ];
 
 export function serverSettings(main) {
-  const admin = S.state.host.admin;
-  const pages = PAGES.map(([t, ps]) => [t, ps.filter(p => (admin || !p[5]) && (p[0] !== 'tailscale' || S.state.host.tailscale))]).filter(([, ps]) => ps.length);
+  const admin = S.state.host.admin, { alone, tailscale } = S.state.host;
+  // what belongs to accounts isn't there without them; phones that are paired need no account
+  const has = id => (id === 'tailscale' ? tailscale : id === 'email' ? !alone : id === 'direct' ? !alone || S.state.host.tether : true);
+  const pages = PAGES.map(([t, ps]) => [t, ps.filter(p => (admin || !p[5]) && has(p[0]))]).filter(([, ps]) => ps.length);
   const flat = pages.flatMap(([, ps]) => ps);
   const warn = h('div', {}), index = h('div', { class: 'set-index' }), pane = h('div', { class: 'set-page' });
   const find = h('input', { type: 'search', placeholder: 'Search settings', 'aria-label': 'Search settings', autocomplete: 'off', oninput: () => { if (at && main.clientWidth < 720 && find.value) go(href('settings'), true); else draw(); } });
@@ -55,7 +57,7 @@ export function serverSettings(main) {
 
   async function read() {
     const get = (p, or) => api(p).catch(() => or);
-    const [st, users, tokens, remotes, stats, mail] = await Promise.all([api('/api/settings'), admin ? get('/api/users', []) : [], get('/api/tokens', []), admin ? get('/api/remotes', []) : [], get('/api/stats', { status: {}, by_root: [], by_kind: [] }), admin ? get('/api/mail', {}) : {}]);
+    const [st, users, tokens, remotes, stats, mail] = await Promise.all([api('/api/settings'), admin ? get('/api/users', []) : [], get('/api/tokens', []), admin ? get('/api/remotes', []) : [], get('/api/stats', { status: {}, by_root: [], by_kind: [] }), admin && !alone ? get('/api/mail', {}) : {}]);
     c = { st, users, tokens, remotes, stats, mail };
   }
   function draw() {
@@ -86,12 +88,12 @@ export function serverSettings(main) {
     storage,
     links: () => [h('div', { class: 'field' }, h('span', {}, 'New links end after', saved()), segmented('New links end after', EXPIRY, String(c.st.default_expiry_hours), v => set({ default_expiry_hours: +v }, pane.querySelector('.seg')))),
       line('Largest file people can send, in MB', 'max_upload_mb', { type: 'number', min: 0, placeholder: 'No limit', value: c.st.max_upload_mb || '' })],
-    address: () => [section('', row('For your devices and this app', h('span', { class: 'value' }, S.state.account.url.replace(/^https:\/\/|\/account$/g, '')))), line('Address for links and for everyone outside', 'public_url', { placeholder: 'https://files.example.com', inputmode: 'url' }), homes(), found(),
+    address: () => [!alone && section('', row('For your devices and this app', h('span', { class: 'value' }, S.state.account.url.replace(/^https:\/\/|\/account$/g, '')))), line('Address for links and for everyone outside', 'public_url', { placeholder: 'https://files.example.com', inputmode: 'url' }), homes(), found(),
       section('Also open from outside', onoff('This app under every address', 'public_ui'), onoff('AI keys', 'public_mcp'))],
     email,
-    direct: () => [h('div', { class: 'field' }, h('span', {}, 'Finding a direct way between devices', saved()), segmented('Finding a direct way', [['own', 'Own port'], ['helper', 'With a helper'], ['off', 'Off']], c.st.stun, async v => { if (await set({ stun: v }, pane.querySelector('.seg'))) show(); })),
+    direct: () => [!alone && h('div', { class: 'field' }, h('span', {}, 'Finding a direct way between devices', saved()), segmented('Finding a direct way', [['own', 'Own port'], ['helper', 'With a helper'], ['off', 'Off']], c.st.stun, async v => { if (await set({ stun: v }, pane.querySelector('.seg'))) show(); })),
       c.st.stun === 'helper' && line('Helper', 'stun_helper', { placeholder: 'stun.example.com:3478', class: 'mono' }),
-      c.st.stun !== 'off' && row(c.st.stun === 'own' ? 'Reached from outside' : 'Helper answers', [h('span', { class: 'value' }, c.st.stun_ok ? 'Yes' : c.st.stun === 'own' ? 'Not yet' : 'No'), btn('Check', e => busy(e.currentTarget, async () => { try { Object.assign(c.st, { stun_note: '' }, await post('/api/app/stun')); show(); } catch (x) { toast(x.message); } }))], { note: c.st.stun_note || (c.st.stun === 'own' ? 'Port 3478, UDP' : 'It sees only the public addresses of the two sides') }),
+      !alone && c.st.stun !== 'off' && row(c.st.stun === 'own' ? 'Reached from outside' : 'Helper answers', [h('span', { class: 'value' }, c.st.stun_ok ? 'Yes' : c.st.stun === 'own' ? 'Not yet' : 'No'), btn('Check', e => busy(e.currentTarget, async () => { try { Object.assign(c.st, { stun_note: '' }, await post('/api/app/stun')); show(); } catch (x) { toast(x.message); } }))], { note: c.st.stun_note || (c.st.stun === 'own' ? 'Port 3478, UDP' : 'It sees only the public addresses of the two sides') }),
       section('', onoff('Paired phones without a port forward', 'tether'), c.st.tether && tether())],
     tailscale: () => (c.st.tailscale ? tailPage(c.st.tailscale, v => { c.st.tailscale = v; draw(); }) : null),
     about: () => section('', row('Name of this server', h('span', { class: 'value' }, here().name, admin && btn('Rename', () => renameThis().then(show)))), row('Version', h('span', { class: 'value num' }, S.state.version)), helpURL() && h('a', { class: 'row', href: helpURL(), target: '_blank', rel: 'noopener' }, h('span', { class: 'row-text' }, 'Help'), icon('open', 'go'))),

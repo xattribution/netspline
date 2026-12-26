@@ -170,6 +170,7 @@ type acct struct {
 	uid    int64 // 0: not hosted
 	srvURL string
 	tr     http.RoundTripper
+	alone  bool            // on no account and never on one, see alone.go
 	life   context.Context // until retire
 	end    context.CancelFunc
 	copies jobSet         // to and from the user's other devices
@@ -227,13 +228,7 @@ func newAcct(a *App, kind string) (*acct, error) {
 
 // loadAcct fills in the rest of c from what its folder holds.
 func loadAcct(c *acct) (*acct, error) {
-	c.port, c.phase, c.poke = c.a.acctPort(), phaseWelcome, make(chan struct{}, 1)
-	c.relisten, c.retunnel = make(chan struct{}, 1), make(chan struct{}, 1)
-	c.devices, c.approvals, c.subs = map[string]*acctDevice{}, map[string]*approving{}, map[chan struct{}]bool{}
-	c.peers, c.forks = map[string]*peer{}, map[string]bool{}
-	if c.life == nil {
-		c.life, c.end = context.WithCancel(context.Background())
-	}
+	c.blank()
 	if c.keys = c.a.cfg.Keys; c.keys == nil || c.uid != 0 {
 		c.keys = keyFile(filepath.Join(c.dir, "device.key"))
 	}
@@ -241,6 +236,21 @@ func loadAcct(c *acct) (*acct, error) {
 	if c.tr != nil {
 		c.hc.Transport = c.tr
 	}
+	return c.load()
+}
+
+// blank is c before anything is read into it.
+func (c *acct) blank() {
+	c.port, c.phase, c.poke = c.a.acctPort(), phaseWelcome, make(chan struct{}, 1)
+	c.relisten, c.retunnel = make(chan struct{}, 1), make(chan struct{}, 1)
+	c.devices, c.approvals, c.subs = map[string]*acctDevice{}, map[string]*approving{}, map[chan struct{}]bool{}
+	c.peers, c.forks = map[string]*peer{}, map[string]bool{}
+	if c.life == nil {
+		c.life, c.end = context.WithCancel(context.Background())
+	}
+}
+
+func (c *acct) load() (*acct, error) {
 	if b, err := os.ReadFile(filepath.Join(c.dir, "account.json")); err == nil {
 		if err := json.Unmarshal(b, &c.s); err != nil {
 			return nil, fmt.Errorf("account.json is damaged: %w", err)

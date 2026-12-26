@@ -112,13 +112,7 @@ func (a *App) api2FAStart(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(raw)
 	secret := b32.EncodeToString(raw)
 	_, _ = a.st.exec(`UPDATE users SET totp_pending=? WHERE id=?`, secret, u.ID)
-	issuer := "Burrow"
-	if pu, err := url.Parse(a.st.get("public_url")); err == nil && pu.Host != "" {
-		issuer = "Burrow (" + pu.Host + ")"
-	}
-	if a.showsApp() {
-		issuer = product.Name
-	}
+	issuer := product.Name
 	uri := fmt.Sprintf("otpauth://totp/%s:%s?secret=%s&issuer=%s&algorithm=SHA1&digits=6&period=30",
 		url.PathEscape(issuer), url.PathEscape(u.Name), secret, url.QueryEscape(issuer))
 	png, err := qrPNG(uri, 400)

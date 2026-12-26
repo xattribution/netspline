@@ -1,9 +1,8 @@
 // The page behind a link that takes files, in Chromium with real files and folders,
-// against a real Burrow.
+// against a real server.
 //
 //   node web/test/_share.mjs [name part]
 //
-// LOOK=app takes a server that shows the app, whose visitors see web/visit.html.
 // Builds Burrow with go, or uses the program in BURROW_BIN. Needs Playwright with Chromium.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +34,7 @@ class Burrow {
   async start() {
     for (const d of ['data/DOCS', 'drop', 'state']) fs.mkdirSync(path.join(this.dir, d), { recursive: true });
     fs.mkdirSync(path.join(this.dir, 'programs'), { recursive: true }); fs.writeFileSync(path.join(this.dir, 'programs', 'netspline-send.exe'), 'x');
-    const env = { ...process.env, BURROW_SEND_PROGRAMS: this.dir + '/programs', BURROW_DATA: this.dir + '/data', BURROW_DROP: this.dir + '/drop', BURROW_STATE: this.dir + '/state', BURROW_ADDR: `127.0.0.1:${this.port}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${this.port + 1}`, ...(process.env.LOOK === 'app' ? { BURROW_SERVE_CONNECT: `https://localhost:${this.port + 1}` } : {}) };
+    const env = { ...process.env, BURROW_SEND_PROGRAMS: this.dir + '/programs', BURROW_DATA: this.dir + '/data', BURROW_DROP: this.dir + '/drop', BURROW_STATE: this.dir + '/state', BURROW_ADDR: `127.0.0.1:${this.port}`, BURROW_PUBLIC_ADDR: `127.0.0.1:${this.port + 1}` };
     this.log = '';
     this.p = spawn(bin, [], { env });
     for (const s of [this.p.stdout, this.p.stderr]) s.on('data', b => { this.log += b; });
@@ -69,7 +68,7 @@ export async function drop(p, sel, paths) {
 
 let browser;
 async function test(name, { link = {}, size = [1100, 900], ...opt } = {}, fn) {
-  if (!name.includes(pick) || process.env.LOOK === 'app' && name.startsWith('web UI')) return;
+  if (!name.includes(pick)) return;
   ran++;
   browser ||= await pw.chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
   const dir = path.join(tmp, 't' + ++nr), src = path.join(dir, 'src'), b = new Burrow(path.join(dir, 'b')), errors = [];
@@ -144,7 +143,7 @@ await test('a name that turns the text around says what it is', {}, async ({ p, 
   await drop(p, '.zone', [src + '/photo\u202egpj.exe', src + '/b.txt', src + '/F']);
   await btn('Send').click(); await sentAll(p);
   assert.match(await p.locator('#drop').innerText(), /another name(, because theirs was taken)?: F\/a:b_c as F\/a_b.c\./);
-  if (process.env.LOOK === 'app') assert.ok(tree(t.in)['photo_gpj.exe']);
+  assert.ok(tree(t.in)['photo_gpj.exe']);
 });
 await test('a file that can\u2019t be read doesn\u2019t stop the rest, is named, and can be retried', {}, async ({ p, put, src, btn, s, b, ...t }) => {
   for (let i = 0; i < 5; i++) put(`F/${i}.txt`, 'x' + i);
@@ -338,7 +337,7 @@ await test('Choose folder: with its empty folders, and pause and resume', {}, as
   assert.deepEqual(Object.keys(tree(t.in)).sort(), ['Picked/', 'Picked/empty/', 'Picked/in/', 'Picked/in/a.bin']);
 });
 
-if (process.env.LOOK === 'app') await test('more than 20 GB: the program is offered with the time each way takes, and leads to its page', { link: { path: 'DOCS', label: 'Films' } }, async ({ p, src, s, btn }) => {
+await test('more than 20 GB: the program is offered with the time each way takes, and leads to its page', { link: { path: 'DOCS', label: 'Films' } }, async ({ p, src, s, btn }) => {
   const f = src + '/film.mov'; fs.writeFileSync(f, ''); fs.truncateSync(f, 21 * 2 ** 30); // takes no room on the disk
   await p.setInputFiles('#files', f);
   await p.locator('#up-program', { hasText: /^Here (about|less).*With the program (about|less).* or less/ }).waitFor();
@@ -346,36 +345,35 @@ if (process.env.LOOK === 'app') await test('more than 20 GB: the program is offe
   await p.getByRole('heading', { name: 'Films' }).waitFor(); await p.getByText(/With the .* Send program/).waitFor();
 });
 
-// ---- the web UI, signed in ----
+// ---- the app, signed in ----
 const signIn = async (b, cx) => {
   await cx.addCookies(b.cookie.split('; ').map(c => { const i = c.indexOf('='); return { name: c.slice(0, i), value: c.slice(i + 1), url: b.url }; }));
   const p = await cx.newPage(); p.setDefaultTimeout(20000); return p;
 };
-await test('web UI: a dropped folder, twice, and one that can\u2019t be read', {}, async ({ put, src, b, cx }) => {
+await test('app: a dropped folder, twice, and one that can\u2019t be read', {}, async ({ put, src, b, cx }) => {
   put('F/sub/a.txt', 'a'); put('F/big.bin', rnd(20 * M)); put('F/gone.bin', rnd(2 * M)); fs.mkdirSync(src + '/F/empty');
   const p = await signIn(b, cx), dir = path.join(b.dir, 'data', 'DOCS'), tray = p.locator('.tray');
-  await p.goto(b.url + '/?path=DOCS'); await p.getByText('This folder is empty.').waitFor();
+  await p.goto(b.url + '/#/files/this/DOCS'); await p.getByText('This folder is empty').waitFor();
   await cx.route(/api\/send\/list/, async r => { fs.rmSync(src + '/F/gone.bin', { force: true }); await r.continue(); });
-  await drop(p, '#content', [src + '/F']);
-  await tray.getByRole('button', { name: 'Retry' }).waitFor();
+  await drop(p, '#places a[data-drop="DOCS"]', [src + '/F']);
+  await tray.getByText('1 file not uploaded').waitFor(); await tray.getByRole('button', { name: 'Show transfers' }).click(); await tray.getByRole('button', { name: 'Try again' }).waitFor();
   assert.match(await tray.innerText(), /F\/gone.bin: can.t be read/);
   assert.deepEqual(tree(dir), tree(src));
-  await p.locator('.files .label', { hasText: 'F' }).waitFor(); // the list shows it without a reload
-  await p.reload(); await p.locator('.files').waitFor();
-  await drop(p, '#content', [src + '/F']);
-  await tray.getByText('Already there').waitFor();
+  await p.locator('#main').getByRole('link', { name: 'F', exact: true }).waitFor(); // the list shows it without a reload
+  await p.reload(); await p.locator('#main').getByRole('link', { name: 'F', exact: true }).waitFor();
+  await drop(p, '#places a[data-drop="DOCS"]', [src + '/F']);
+  await tray.getByRole('button', { name: 'Show transfers' }).click(); await tray.getByText('Already there').waitFor();
   assert.deepEqual(tree(dir), tree(src));
 });
-await test('web UI: Add files in a shared folder, and what is arriving through a link', { link: { mode: 'collection', label: 'Box', allow_upload: true } }, async ({ put, src, b, s, cx }) => {
+await test('app: files added to a shared folder', { link: { mode: 'collection', label: 'Box', allow_upload: true } }, async ({ put, src, b, s, cx }) => {
   put('one.bin', rnd(20 * M)); put('two.txt', 'two');
   const p = await signIn(b, cx), into = path.join(b.dir, 'drop', s.path);
-  await p.goto(`${b.url}/?view=shares&share=${s.id}`);
+  await p.goto(`${b.url}/?view=shares&share=${s.id}`); // an address from before the app was here
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Upload files' }).click()]);
   await fc.setFiles([src + '/one.bin', src + '/two.txt']);
-  await p.locator('.tray').getByText('Done').waitFor();
-  await p.locator('.panel').getByText('two.txt').first().waitFor();
+  await p.locator('#main, .side').getByText('two.txt').first().waitFor();
+  await until(() => tree(into)['one.bin'], 'both arrive');
   assert.deepEqual(tree(into), tree(src));
-  await p.getByText('Complete: 2 files').waitFor();
 });
 
 // ---- the page behind a code ----

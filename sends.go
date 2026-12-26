@@ -108,14 +108,12 @@ func (a *App) shareDest(s Share, visitor bool) *sendDest {
 	d := &sendDest{scope: "s/" + s.ID, root: a.uploadDir(s), keep: keepPath, after: func(map[string]bool) {}}
 	if visitor {
 		d.limit, d.share = a.maxUploadBytes(), &s
-		if a.netspline() {
-			d.keep = func(p string) (string, error) {
-				segs := strings.Split(p, "/")
-				for i := range segs {
-					segs[i] = strangersName(segs[i])
-				}
-				return keepPath(strings.Join(segs, "/"))
+		d.keep = func(p string) (string, error) {
+			segs := strings.Split(p, "/")
+			for i := range segs {
+				segs[i] = strangersName(segs[i])
 			}
+			return keepPath(strings.Join(segs, "/"))
 		}
 	}
 	if s.Mode == "drop" {

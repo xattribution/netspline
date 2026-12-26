@@ -333,8 +333,7 @@ func (a *App) handleCollection(w http.ResponseWriter, r *http.Request, s Share, 
 		e := entryFromInfo(sub, info)
 		pg.File = &e
 		pg.Preview = previewKind(e)
-		if dir := cleanRel(path.Dir(sub)); !a.netspline() {
-		} else if dir == "" {
+		if dir := cleanRel(path.Dir(sub)); dir == "" {
 			var all []Entry
 			for _, c := range a.sources(s, owner) {
 				all = append(all, entryFromInfo(c.Name, c.Info))
@@ -529,11 +528,7 @@ func (a *App) receiveUploads(w http.ResponseWriter, r *http.Request, s Share, di
 			part.Close()
 			return n, err
 		}
-		name := part.FileName()
-		if a.netspline() {
-			name = strangersName(name)
-		}
-		name = safeFileName(name)
+		name := safeFileName(strangersName(part.FileName()))
 		saved, written, err := saveUpload(dir, name, &spaceReader{r: part, check: func() error { return a.checkSpaceAt(dir, 0) }})
 		part.Close()
 		if err != nil {

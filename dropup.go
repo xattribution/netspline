@@ -146,10 +146,7 @@ func (a *App) startDropUp(w http.ResponseWriter, r *http.Request, s Share, dir s
 		httpErr(w, 500, "upload folder unavailable")
 		return
 	}
-	if a.netspline() {
-		in.Name = strangersName(in.Name)
-	}
-	up := &dropUp{ID: randSlug(24), Name: safeFileName(in.Name), Size: in.Size}
+	up := &dropUp{ID: randSlug(24), Name: safeFileName(strangersName(in.Name)), Size: in.Size}
 	f, err := os.OpenFile(filepath.Join(dir, partName(up.ID)), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o664)
 	if err != nil {
 		httpErr(w, 500, "could not start the upload")

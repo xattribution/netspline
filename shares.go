@@ -167,7 +167,7 @@ func (a *App) baseURL(r *http.Request) string {
 
 // address fills in the link as its owner hands it out.
 func (a *App) address(r *http.Request, s *Share) {
-	s.Outside = a.hosted != nil && s.Mode == "drop" && !s.InLibrary
+	s.Outside = s.Mode == "drop" && !s.InLibrary
 	if s.Mode == "receive" {
 		a.fillReceive(s, a.baseURL(r))
 		return
@@ -246,7 +246,7 @@ func (a *App) sharesOf(r *http.Request, u *User, pathFilter string, activeOnly b
 		if (activeOnly && s.State != "active") || !a.shareInScope(u, s) {
 			continue
 		}
-		s.URL, s.Outside = a.linkOn(base, s.ID), a.hosted != nil && s.Mode == "drop" && !s.InLibrary
+		s.URL, s.Outside = a.linkOn(base, s.ID), s.Mode == "drop" && !s.InLibrary
 		if s.Mode == "receive" {
 			a.fillReceive(&s, base)
 		}
@@ -348,7 +348,7 @@ func (a *App) createShare(r *http.Request, u *User, in ShareInput) (Share, error
 		}
 		rel, isDir = cr, info.IsDir()
 	case "drop":
-		if strings.TrimSpace(in.Path) != "" && (a.hosted != nil || a.cfg.App) { // into a folder of the library
+		if strings.TrimSpace(in.Path) != "" { // into a folder of the library
 			if in.Sort == "sender" {
 				return Share{}, errors.New("a link with a password doesn't ask who is sending; sort by day instead")
 			}
@@ -744,16 +744,7 @@ func assetVersion() string { return version + "-" + strconv.FormatInt(startTime.
 
 func hasThumb(e Entry) bool { return !e.IsDir && thumbExts[e.Ext] }
 
-var shareTmpl = template.Must(template.New("").Funcs(template.FuncMap{
-	"size":    humanSize,
-	"version": assetVersion,
-	"thumb":   hasThumb,
-	"date":    func(t int64) string { return time.Unix(t, 0).Format("Jan 2, 2006 15:04") },
-	"join":    func(a, b string) string { return strings.TrimPrefix(a+"/"+b, "/") },
-	"kindv":   func(k string) bool { return k == "image" || k == "video" || k == "audio" },
-}).ParseFS(webFS, "web/share.html"))
-
-// visitTmpl is the same page in the look of the consumer edition (internal/look).
+// visitTmpl is the page behind a link, in the look every page for others has (internal/look).
 var visitTmpl = template.Must(template.New("").Funcs(template.FuncMap{
 	"size":    sizeWords,
 	"version": assetVersion,
@@ -1094,7 +1085,7 @@ func (a *App) handleShare(w http.ResponseWriter, r *http.Request) {
 	if sub == "" {
 		a.logShare(r, s.ID, "view", "")
 	}
-	a.renderShare(w, 200, a.pageOf(s, sub, a.linkHas(s, owner, abs, rel, info, sub, a.netspline())))
+	a.renderShare(w, 200, a.pageOf(s, sub, a.linkHas(s, owner, abs, rel, info, sub)))
 }
 
 // pageOf is the page of what is at sub in the link s.
@@ -1138,10 +1129,6 @@ func (a *App) entriesFor(owner *User, abs, lib, sub string) (out []Entry) {
 	}
 	return out
 }
-
-// netspline: this is the consumer edition, on someone's computer or as a server that
-// signs in their devices. Its visitors see its look; Burrow's keep the page they know.
-func (a *App) netspline() bool { return a.cfg.App || a.showsApp() }
 
 // countsAsDownload is false for range requests that resume past byte 0.
 func countsAsDownload(r *http.Request) bool {
@@ -1253,11 +1240,7 @@ func (a *App) renderShare(w http.ResponseWriter, code int, pg sharePage) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
 	w.WriteHeader(code)
-	t, name := shareTmpl, "share.html"
-	if a.netspline() {
-		t, name = visitTmpl, "visit.html"
-	}
-	if err := t.ExecuteTemplate(w, name, pg); err != nil {
+	if err := visitTmpl.ExecuteTemplate(w, "visit.html", pg); err != nil {
 		log.Printf("share template: %v", err)
 	}
 }
@@ -1267,7 +1250,7 @@ func (a *App) renderShare(w http.ResponseWriter, code int, pg sharePage) {
 // new password or a limit ends the code (patchShare).
 func (a *App) programLink(w http.ResponseWriter, r *http.Request, s Share) {
 	server := a.codeServer(a.baseURL(r))
-	if r.Method != http.MethodPost || s.Mode != "drop" || !s.InLibrary || s.maxDrop > 0 || a.maxUploadBytes() > 0 || !a.netspline() || (server == a.baseURL(r) && !a.sendPage().Has()) {
+	if r.Method != http.MethodPost || s.Mode != "drop" || !s.InLibrary || s.maxDrop > 0 || a.maxUploadBytes() > 0 || (server == a.baseURL(r) && !a.sendPage().Has()) {
 		http.NotFound(w, r)
 		return
 	}

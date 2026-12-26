@@ -83,6 +83,7 @@ function notices() {
     const end = tailEnd();
     if (end && store('tail-read') !== end.id && !(route().view === 'settings' && route().parts[0] === 'tailscale')) out.push(notice('warn', `${end.text}.`, end.more, end.machine && h('a', { class: 'btn', href: end.machine, target: '_blank', rel: 'noopener' }, 'Open in Tailscale'), !end.machine && h('a', { class: 'btn', href: href('settings', ['tailscale']) }, 'Show'), iconBtn('x', 'Close', () => { store('tail-read', end.id); notices(); }, { cls: 'plain' })));
     if (!s.online && others) out.push(notice('warn', `${CONNECT} can\u2019t be reached.`, 'Devices on the same network still work.'));
+    if (s.host?.trouble && ['files', 'devices', 'settings'].includes(route().view) && route().parts.length < 1) out.push(notice('warn', 'Other devices can\u2019t sign in to this server.', s.host.trouble));
     // everywhere else the number beside Devices says it
     if (route().view === 'files' && !route().parts.length) for (const j of s.joins || []) out.push(notice('devices', `A new ${kindOf(j.kind).word} wants to join.`, '', btn('Review', () => reviewJoin(j))));
     if (route().view === 'files' && !route().parts.length) for (const x of A.list) out.push(notice('clock', `${x.title}.`, x.text, askButtons(x)));
@@ -162,8 +163,8 @@ function draw(fromState) {
     return;
   }
   if (mode !== 'app') { mode = 'app'; shell(); screen = null; screenKey = ''; }
-  const r = route(), of = r.view === 'ai' && host() ? 'settings' : r.view; // on a server the AIs are a page of Settings
-  if (r.parts[0] === 'this' && ['files', 'links', 'trash'].includes(r.view)) { const me = devices().find(d => d.this)?.id; if (me) { go(href(r.view, [me, ...r.parts.slice(1)], Object.fromEntries(r.q)), true); return; } }
+  const r = route(), of = r.view === 'ai' && host()?.ai ? 'settings' : r.view; // on a server where AIs can sign in they are a page of Settings
+  if (r.parts[0] === 'this' && ['files', 'links', 'trash'].includes(r.view)) { const me = devices().find(d => d.this)?.id; if (me && me !== 'this') { go(href(r.view, [me, ...r.parts.slice(1)], Object.fromEntries(r.q)), true); return; } }
   if (r.view === 'join') { toast('This device is already on an account. The code is for another device.'); go(href('files'), true); return; }
   if (!SCREENS[r.view]) { go(href('files'), true); return; }
   if (!fromState) closeForms();

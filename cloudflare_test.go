@@ -703,7 +703,7 @@ func TestNothingPrivateStaysAtCloudflare(t *testing.T) {
 		netURL + "/api/shares/" + file + "/qr.png", netURL + "/v1/config", netURL + "/signin", netURL + "/nope.png", netURL + "/mcp",
 		shareURL + "/s/" + file, shareURL + "/s/" + folder, shareURL + "/s/" + drop, shareURL + "/s/nope", shareURL + "/nope.zip", shareURL + "/mcp",
 		shareURL + "/s/" + file + "/raw", shareURL + "/s/" + file + "/dl", shareURL + "/s/" + file + "/view", shareURL + "/s/" + folder + "/raw?p=cover.png", shareURL + "/s/" + folder + "/thumb?p=cover.png", shareURL + "/s/" + folder + "/zip",
-		netURL + "/assets/app.js", netURL + "/help",
+		netURL + "/app/main.js", netURL + "/help",
 	} {
 		who := b
 		if strings.HasPrefix(u, shareURL) {

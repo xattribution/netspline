@@ -30,10 +30,10 @@ export function refresh() {
   return inflight;
 }
 
-// A server that shows this app in the browser says how one can sign in there. The program on
-// a computer has no such answer: its window is signed in by its icon.
+// A server says how one can sign in there. The program on a computer has no such answer: its
+// window is signed in by its icon.
 async function site() {
-  try { const r = await fetch('/api/state'), v = await r.json(); return v.connect || v.setup_done === false ? { connect: {}, ...v } : null; } catch { return null; }
+  try { const r = await fetch('/api/state'); return r.ok ? { connect: {}, ...await r.json() } : null; } catch { return null; }
 }
 
 let es = null, timer = null;
@@ -102,9 +102,10 @@ export function accountURL(hash = '') {
 }
 
 // The wiki (internal/help) is on the server this device uses: the account's, else the chosen
-// one, else the build's. The app has no copy. Without a server there is no address.
+// one, else the build's. The app has no copy. Without a server there is no address, except
+// for a page that a server shows.
 export function helpURL(page = '') {
-  const u = S.state?.server?.help;
+  const u = S.state?.server?.help || (S.state?.host?.alone && `${location.origin}/help`);
   try { return u && ['https:', 'http:'].includes(new URL(u).protocol) ? u + (page && '/' + page) : ''; } catch { return ''; }
 }
 // ---- routes: #/files/<device>/<folders>?open=<name> ----

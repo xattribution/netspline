@@ -303,7 +303,7 @@ func (a *App) watchReceives() {
 		if !moving {
 			l.watch = false
 			l.mu.Unlock()
-			for _, c := range append(a.accts(), a.acct) { // someone went away
+			for _, c := range append(append(a.accts(), a.acct), a.alone.all()...) { // someone went away
 				c.said()
 			}
 			return
@@ -539,6 +539,7 @@ func (a *App) apiTransfer(w http.ResponseWriter, r *http.Request) {
 		a.saveTransfer(s.ID, c)
 	}
 	a.acct.said()
+	a.alone.of(userOf(r).ID).said()
 	writeJSON(w, view)
 }
 

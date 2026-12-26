@@ -164,7 +164,7 @@ func (v *verifier) checkSurface(u *url.URL) {
 		v.report("WARN", "no Strict-Transport-Security header; turn on HSTS in the proxy or update Burrow")
 	}
 	uiOpen := false
-	for _, p := range []string{"/", "/api/state", "/api/ls?path=", "/api/users", "/assets/app.js", "/healthz"} {
+	for _, p := range []string{"/", "/api/state", "/api/ls?path=", "/api/users", "/app/main.js", "/healthz"} {
 		resp, body, err := v.get(base + p)
 		if err != nil {
 			continue
@@ -203,7 +203,7 @@ func (v *verifier) checkTraversal(u *url.URL) {
 		"/s/..%2f..%2fetc%2fpasswd",
 		"/s/%2e%2e/%2e%2e/etc/passwd",
 		"/assets/..%2f..%2f..%2fetc%2fpasswd",
-		"/assets/..%2fapp.js",
+		"/assets/..%2fapp%2fmain.js",
 		"/assets/%2e%2e%2fmain.go",
 	}
 	bad := 0

@@ -1,6 +1,6 @@
 // Devices: who is on the account and how each one is connected right now.
 import { APP, h, put, icon, kindOf, btn, busy, post, api, dialog, confirm, segmented, errorLine, fail, copy, when, plural, empty, toast, cap, say, digitsOut, size, iconBtn } from './util.js';
-import { S, devices, device, here, reachable, offers, linkWords, wayTo, wayWords, href, fileHref, go, refresh, onState } from './state.js';
+import { S, devices, device, here, reachable, offers, linkWords, wayTo, wayWords, href, fileHref, go, refresh, onState, helpURL } from './state.js';
 import { split } from './split.js';
 import { recoveryCode } from './settings.js';
 import { panel } from './side.js';
@@ -17,7 +17,7 @@ export function devicesScreen(main) {
   addEventListener('phones-changed', readPhones);
   readPhones();
   const unpair = async d => { if (!await confirm({ title: `Remove ${d.name}?`, text: ['It has to be paired again to open files here.', 'A NAS that was linked with it loses its connection to this one too.'], action: 'Remove' })) return; try { await api('/api/devices/' + d.id, { method: 'DELETE' }); toast(`${d.name} was removed`); readPhones(); } catch (x) { toast(x.message); } };
-  const manager = () => S.state.account?.manager !== false;
+  const manager = () => S.state.account?.manager !== false, alone = S.state.host?.alone;
 
   function draw() {
     const me = here(), others = devices().filter(d => !d.this).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
@@ -25,7 +25,7 @@ export function devicesScreen(main) {
     const key = JSON.stringify([devices(), S.state.host?.way, S.state.host?.cloudflare, joins, manager(), phones]);
     if (key !== drawn) {
       drawn = key;
-      put(head, h('h1', {}, 'Devices'), manager() && btn('Add device', () => addDevice(), { ic: 'plus', cls: joins.length ? '' : 'primary' }));
+      put(head, h('h1', {}, 'Devices'), (manager() || alone && S.state.host.admin) && btn('Add device', () => addDevice(), { ic: 'plus', cls: joins.length ? '' : 'primary' }));
       const one = d => h('a', { class: 'row twig' + (reachable(d) ? '' : ' off'), href: href('devices', [d.id]), 'data-id': d.id }, h('span', { class: 'dev-ic' }, icon(kindOf(d.kind).icon)),
         h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, d.name), h('span', { class: 'note' }, linkWords(d))),
         d.total > 0 && reachable(d) && h('span', { class: 'visits num' }, `${size(d.free)} free`), icon('chevron', 'go'));
@@ -34,7 +34,7 @@ export function devicesScreen(main) {
           h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, `A ${kindOf(j.kind).word}`), h('span', { class: 'note' }, `Asked ${when(j.created)}`)), btn('Review', () => reviewJoin(j), { cls: 'primary' }))))),
         h('section', { class: 'group' }, joins.length > 0 && h('h2', {}, 'On your account'), h('div', { class: 'section' }, one(me), others.map(one))),
         phones.length > 0 && h('section', { class: 'group' }, h('h2', {}, 'Paired phones'), h('div', { class: 'section' }, phones.map(d => h('div', { class: 'row twig' }, h('span', { class: 'dev-ic' }, icon('phone')), h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, d.name), h('span', { class: 'note' }, d.last_seen ? `Paired, last seen ${when(d.last_seen)}` : 'Paired')), btn('Remove', () => unpair(d), { 'aria-label': `Remove ${d.name}` }))))),
-        !others.length && h('div', { class: 'alone' }, h('p', {}, 'Add your other devices to open their files here.')));
+        !others.length && !alone && h('div', { class: 'alone' }, h('p', {}, 'Add your other devices to open their files here.')));
     }
     pick();
   }
@@ -61,7 +61,7 @@ export function devicesScreen(main) {
         !d.this && on && S.state.host && wayWords(d) && wayWords(d) !== linkWords(d) && fact(`From ${here().name}`, wayWords(d)),
         !d.this && !on && fact('Last seen', d.last_seen ? cap(when(d.last_seen)) : 'Not yet'),
         d.total > 0 && fact('Space', `${size(d.free)} free of ${size(d.total)}`),
-        fact('Can add devices', d.manager ? 'Yes' : 'No')),
+        !alone && fact('Can add devices', d.manager ? 'Yes' : 'No')),
       d.folders > 0 && on ? [h('h2', {}, 'Folders'), list] : null,
       h('div', { class: 'section todo' },
         offers(d) && !(d.folders > 0 && on) && h('a', { class: 'row', href: fileHref(d.id) }, icon('files', 'lead'), h('span', { class: 'row-text' }, 'Show its files'), icon('chevron', 'go')),
@@ -151,7 +151,18 @@ function apps() {
   return box;
 }
 
+// noAccounts: what a server needs before other devices can sign in to it
+function noAccounts() {
+  const { account_at: at, admin } = S.state.host, line = 'BURROW_SERVE_CONNECT: https://netspline.example.com', c = btn('Copy line', () => copy(line, c), { ic: 'copy', cls: 'primary copy' });
+  return panel('Add a device', () => h('div', { class: 'add' }, at ? h('p', {}, 'This server is a device on an account at ', h('b', {}, at.replace(/^https:\/\//, '')), '. Add your other devices there.')
+    : !admin ? h('p', {}, 'Other devices can\u2019t sign in to this server yet. An admin has to set that up.')
+      : [h('p', {}, 'Computers and phones sign in at an address of this server that has a real certificate. It can be a name of your own, or one that Tailscale gives you.'),
+        h('ol', { class: 'steps' }, h('li', {}, 'Add this line to the container\u2019s settings, with your address in it.', h('code', { class: 'join-code' }, line), h('div', { class: 'actions start' }, c)), h('li', {}, 'Start the container again.'), h('li', {}, 'Come back here. This page then has the apps and what to type into them.')),
+        h('div', { class: 'actions start' }, h('a', { class: 'btn', href: helpURL('burrow-connect'), target: '_blank', rel: 'noopener' }, h('span', {}, 'All steps'), icon('open')))]));
+}
+
 export async function addDevice() {
+  if (S.state.host?.alone) return noAccounts();
   const known = new Set(devices().map(d => d.id));
   let stop;
   await panel('Add a device', close => {

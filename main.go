@@ -289,6 +289,7 @@ func main() {
 		}
 	}
 	app.host.stop()
+	app.stopAlone()
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for _, l := range listeners {

@@ -879,17 +879,13 @@ func TestAccountAIKeyAcrossDevices(t *testing.T) {
 	refused("list_devices", nil)
 }
 
-// Each edition shows its own icon, also to people who open a link.
-func TestAppAndServerIcons(t *testing.T) {
-	icon := func(app bool) string {
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", "/favicon.svg", nil)
-		r.SetPathValue("file", "favicon.svg")
-		(&App{cfg: Config{App: app}}).handleAsset(w, r)
-		return w.Body.String()
-	}
-	want, _ := webFS.ReadFile("web/app/icon.svg")
-	if icon(true) != string(want) || icon(false) == string(want) || !strings.Contains(icon(false), "<svg") {
+// The icon is the app's, also for people who open a link.
+func TestIcon(t *testing.T) {
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/favicon.svg", nil)
+	r.SetPathValue("file", "favicon.svg")
+	(&App{}).handleAsset(w, r)
+	if want, _ := webFS.ReadFile("web/app/icon.svg"); len(want) == 0 || w.Body.String() != string(want) {
 		t.Fatal("wrong icon")
 	}
 }

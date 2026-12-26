@@ -148,7 +148,7 @@ func TestDropUploadRules(t *testing.T) {
 	freeSpace = func(string) (uint64, uint64, error) { return 10 << 40, 20 << 40, nil }
 
 	// no limit unless an admin sets one
-	if _, page := publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID); !strings.Contains(string(page), "Any size.") {
+	if _, page := publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID); strings.Contains(string(page), "Up to ") || !strings.Contains(string(page), `data-max="0"`) {
 		t.Fatal("the page still names a limit")
 	}
 	up := e.anon("POST", "/s/"+s.ID+"/upload-start", huge, 200)

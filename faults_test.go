@@ -551,15 +551,12 @@ func TestSharePageShowsWhatItCan(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(e.data, "PROJECTS/lamp", n), []byte("x"), 0o644)
 	}
 	s := e.share(map[string]any{"path": "PROJECTS/lamp"})
-	for _, app := range []bool{false, true} { // Burrow's page, and the consumer edition's
-		e.app.cfg.App = app
-		_, b := publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID)
-		if page := string(b); !strings.Contains(page, "thumb?p=trip.jpg") || strings.Contains(page, "thumb?p=trip.heic") {
-			t.Errorf("a picture there is no small version of is asked for all the same (app: %v)", app)
-		}
-		if _, b = publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID+"?p=sub/inner.txt"); !strings.Contains(string(b), `data-text="/s/`+s.ID+`/raw?p=sub`) {
-			t.Errorf("nothing of a text file is shown (app: %v)", app)
-		}
+	_, b := publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID)
+	if page := string(b); !strings.Contains(page, "thumb?p=trip.jpg") || strings.Contains(page, "thumb?p=trip.heic") {
+		t.Error("a picture there is no small version of is asked for all the same")
+	}
+	if _, b = publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID+"?p=sub/inner.txt"); !strings.Contains(string(b), `data-text="/s/`+s.ID+`/raw?p=sub`) {
+		t.Error("nothing of a text file is shown")
 	}
 }
 
@@ -567,18 +564,27 @@ func TestSharePageShowsWhatItCan(t *testing.T) {
 func TestPagesNameTheVersionOfTheirFiles(t *testing.T) {
 	e := setup(t)
 	s := e.share(map[string]any{"path": "PROJECTS/lamp"})
-	for _, u := range []string{"/", "/s/" + s.ID} {
+	files := func(u, dir string, ok func(string) bool) {
 		_, b := publicGet(t, http.DefaultClient, e.srv.URL+u)
 		n := 0
 		for _, x := range strings.Split(string(b), `"`) {
-			if strings.HasPrefix(x, "/assets/") {
-				if n++; !strings.Contains(x, "?v="+assetVersion()) {
+			if strings.HasPrefix(x, dir) && !strings.HasSuffix(x, ".woff2") { // the typeface stays the same
+				if n++; !ok(x) {
 					t.Errorf("%s: %s", u, x)
 				}
 			}
 		}
-		if n < 3 {
+		if n < 2 {
 			t.Errorf("%s loads %d files", u, n)
 		}
 	}
+	files("/s/"+s.ID, "/assets/", func(x string) bool { return strings.Contains(x, "?v="+assetVersion()) })
+	files("/", "/app/", func(x string) bool { // the app's are asked for again each time
+		r, err := http.Get(e.srv.URL + x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		return r.StatusCode == 200 && r.Header.Get("Cache-Control") == "no-cache"
+	})
 }

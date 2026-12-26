@@ -37,7 +37,7 @@ function access(grants, changed) {
 
 export function peoplePage(box, again) {
   let users = [], sel = '', passwords = true;
-  async function read() { const v = await Promise.all([api('/api/users'), api('/api/signin').catch(() => null)]); users = v[0]; passwords = v[1]?.rules?.passwords !== false; }
+  async function read() { const v = await Promise.all([api('/api/users'), S.state.host.alone ? null : api('/api/signin').catch(() => null)]); users = v[0]; passwords = v[1]?.rules?.passwords !== false; }
   function draw() {
     put(box, h('div', { class: 'section' }, users.map(u => h('a', { class: 'row' + (u.disabled ? ' off' : ''), href: href('settings', ['people', String(u.id)]), 'aria-current': String(u.id) === sel && wide() ? 'true' : null }, icon('person', 'lead'),
       h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, u.username), h('span', { class: 'note' }, reach(u))), h('span', { class: 'visits' }, u.disabled ? 'Can\u2019t sign in' : u.invited ? 'Invited' : u.admin ? 'Admin' : ''), icon('chevron', 'go')))));
@@ -52,7 +52,7 @@ export function peoplePage(box, again) {
     return h('div', { class: 'person' }, h('header', {}, h('h2', { class: 'd-title', tabindex: -1 }, u.username), iconBtn('x', 'Close', close, { cls: 'plain' })),
       h('div', { class: 'section' }, h('div', { class: 'row wrap' }, h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, 'Role')), segmented('Role', [['', 'Member'], ['admin', 'Admin']], u.admin ? 'admin' : '', async v => { await save(u, { admin: !!v }); again_(); })),
         row('Can sign in', toggle(!u.disabled, (v, el) => save(u, { disabled: !v }, () => { el.checked = !v; }), { 'aria-label': 'Can sign in' })),
-        !u.invited && row('Google', h('span', { class: 'value' }, u.google || 'Not linked')), u.apple && row('Apple', h('span', { class: 'value' }, u.apple)),
+        !u.invited && !S.state.host.alone && row('Google', h('span', { class: 'value' }, u.google || 'Not linked')), u.apple && row('Apple', h('span', { class: 'value' }, u.apple)),
         !u.invited && row('Second step', [h('span', { class: 'value' }, u.two_factor ? 'On' : 'Off'), u.two_factor && u.username !== S.state.host?.user && btn('Turn off', async () => { if (await confirm({ title: `Turn off the second step of ${u.username}?`, text: 'For someone who lost their phone. They sign in with the password alone until they set it up again.', action: 'Turn off' })) await save(u, { reset_2fa: true }, null, true).then(again_); }, { 'aria-label': `Turn off the second step of ${u.username}` })]),
         u.invited && row('Invitation', btn('New link', () => invite(u)), { note: 'They haven\u2019t used it yet' }),
         !passwords && !u.invited && u.username !== S.state.host?.user && row('Lost their account', btn('New invitation', async () => { if (await confirm({ title: `New invitation for ${u.username}?`, text: 'Their accounts here, sessions and devices end. The link lets them choose another Google or Apple account.', action: 'Make link' })) await invite(u, true); })),

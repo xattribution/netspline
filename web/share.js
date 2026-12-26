@@ -34,7 +34,7 @@ function page() {
   const $ = id => document.getElementById(id);
   const input = $('files'), zone = form.querySelector('.zone'), rows = $('queue'), button = $('send'), sum = $('up-sum'), line = $('up-line'), more = $('up-more'), bad = $('up-bad'), bar = $('up-bar'), clear = $('clear'), pw = $('up-pw');
   const base = new URL(form.action).pathname.replace(/upload$/, 'send-'), here = base.replace(/\/send-$/, '');
-  const max = Number(form.dataset.max || 0), short = 'short' in form.dataset; // the consumer edition's page says less
+  const max = Number(form.dataset.max || 0);
   // storage can be blocked; nothing here depends on it
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* blocked */ } return ''; };
   const who = store('burrow-who') || [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36)).join('');
@@ -98,7 +98,6 @@ function page() {
   }
   clear.addEventListener('click', () => { fresh(); draw(); if (program) program.hidden = true; });
   $('pick').hidden = false;
-  $('zone-main').textContent = 'Drop files or folders here';
 
   // ---- on screen ----
   let raf = 0;
@@ -122,15 +121,13 @@ function page() {
       let r = items.get(k);
       if (!r) {
         r = { li: document.createElement('li'), name: document.createElement('span'), at: document.createElement('span'), bar: document.createElement('progress') };
-        r.name.textContent = t.name + (t.dir && !$('i-folder') ? '/' : '');
-        const pic = $(t.dir ? 'i-folder' : 'i-file')?.content.cloneNode(true);
-        if (pic) r.li.append(pic);
-        r.li.append(r.name, r.at, r.bar);
+        r.name.textContent = t.name;
+        r.li.append($(t.dir ? 'i-folder' : 'i-file').content.cloneNode(true), r.name, r.at, r.bar);
         rows.append(r.li); items.set(k, r);
       }
       const all = t.done === t.files, begun = busy || t.sent > 0;
-      text(r.at, all && s.state === 'done' ? (short ? size(t.bytes) : 'sent') : t.failed && !busy ? `${count(t.failed, 'file')} not sent` : t.dir ? (begun ? `${t.done.toLocaleString('en-US')} of ${count(t.files, 'file')}, ` : count(t.files, 'file') + ', ') + size(t.bytes) : begun && t.bytes ? `${Math.floor(t.sent / t.bytes * 100)}% of ${size(t.bytes)}` : size(t.bytes), all && s.state === 'done' && !short ? 'done' : t.failed && !busy ? 'err' : 'muted num');
-      r.bar.hidden = !begun || short && s.state === 'done'; r.bar.max = t.bytes || 1; r.bar.value = all ? t.bytes || 1 : t.sent;
+      text(r.at, all && s.state === 'done' ? size(t.bytes) : t.failed && !busy ? `${count(t.failed, 'file')} not sent` : t.dir ? (begun ? `${t.done.toLocaleString('en-US')} of ${count(t.files, 'file')}, ` : count(t.files, 'file') + ', ') + size(t.bytes) : begun && t.bytes ? `${Math.floor(t.sent / t.bytes * 100)}% of ${size(t.bytes)}` : size(t.bytes), t.failed && !busy ? 'err' : 'muted num');
+      r.bar.hidden = !begun || s.state === 'done'; r.bar.max = t.bytes || 1; r.bar.value = all ? t.bytes || 1 : t.sent;
     }
     const rest = tops.size - show.length;
     text($('up-rest'), rest > 0 ? `and ${rest.toLocaleString('en-US')} more` : '');
@@ -145,10 +142,10 @@ function page() {
     const names = l => l.slice(0, 5).map(i => plain(i.path)).join(', ') + (l.length > 5 ? ` and ${l.length - 5} more` : '');
     text(more, [there && `${count(there, 'file')} ${there === 1 ? 'was' : 'were'} there already.`,
       changed.length && `Changed since sending began, so sent from the start: ${names(changed)}.`,
-      renamed.length && `Saved under another name${short ? '' : ', because theirs was taken'}: ${names(renamed.map(i => ({ path: `${i.path} as ${i.saved}` })))}.`,
+      renamed.length && `Saved under another name: ${names(renamed.map(i => ({ path: `${i.path} as ${i.saved}` })))}.`,
       s.retries && `${count(s.retries, 'request')} had to be repeated${s.waited > 30 ? `, ${time(s.waited)} spent waiting` : ''}. Last reason: ${s.problem}.`,
-      busy && (short ? 'Keep this page open. If it closes, choose the same files again and only the rest is sent.' : 'Keep this page open and in front: browsers slow down pages in the background. If it closes, choose the same files or folders again, and only what is missing is sent.')].filter(Boolean).join(' '), short ? 'fine' : 'muted');
-    zone.classList.toggle('small', n > 0); zone.hidden = short && done;
+      busy && 'Keep this page open. If it closes, choose the same files again and only the rest is sent.'].filter(Boolean).join(' '), 'fine');
+    zone.classList.toggle('small', n > 0); zone.hidden = done;
     const key = failed.length + (failed[0]?.path || '') + busy;
     if (bad.dataset.k !== key) {
       bad.dataset.k = key; bad.hidden = !failed.length;

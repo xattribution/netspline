@@ -730,8 +730,11 @@ type copyRun struct {
 
 // goOnCopies takes up the copies that were under way when this Burrow stopped.
 func (c *acct) goOnCopies() {
-	_, _ = c.a.st.exec(`DELETE FROM copies WHERE user_id=? AND me<>?`, c.person(), c.myID())
-	rows, err := c.a.st.db.Query(`SELECT id,from_dev,from_path,to_dev,to_path,started,file,mark,paused FROM copies WHERE user_id=? ORDER BY started`, c.person())
+	mine := c.myID()
+	if !c.alone { // those of another account are over; the ones within this device go on
+		_, _ = c.a.st.exec(`DELETE FROM copies WHERE user_id=? AND me<>? AND me<>''`, c.person(), mine)
+	}
+	rows, err := c.a.st.db.Query(`SELECT id,from_dev,from_path,to_dev,to_path,started,file,mark,paused FROM copies WHERE user_id=? AND me IN (?,'') ORDER BY started`, c.person(), mine)
 	if err != nil {
 		return
 	}

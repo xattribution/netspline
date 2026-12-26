@@ -137,6 +137,7 @@ func (h *hostEnv) start() {
 	h.stop = func() {
 		once.Do(func() {
 			a.host.stop()
+			a.stopAlone()
 			a.acct.stop()
 			cancel()
 			hs1.Close()
@@ -496,7 +497,7 @@ func TestFrontRoutes(t *testing.T) {
 	if g := b.send("POST", netURL+"/s/"+s.ID+"/auth", nil); g.code != 307 {
 		t.Error("a form:", g.code)
 	}
-	for u, has := range map[string]string{"/": `<div id="app">`, "/healthz": "ok", "/device": "code", "/assets/app.js": "hosting", "/api/ls?path=": "Music", "/api/search?q=music": "in Music.txt", "/site/site.css": "{"} {
+	for u, has := range map[string]string{"/": `<div id="app">`, "/healthz": "ok", "/device": "code", "/app/main.js": "SCREENS", "/api/ls?path=": "Music", "/api/search?q=music": "in Music.txt", "/site/site.css": "{"} {
 		if g := b.send("GET", netURL+u, nil); g.code != 200 || !strings.Contains(g.body, has) {
 			t.Errorf("%s: %d %.80s", u, g.code, g.body)
 		}
@@ -522,7 +523,7 @@ func TestFrontRoutes(t *testing.T) {
 	// every other name is what it was without a Connect server
 	was := httptest.NewServer(h.a.publicRoutes())
 	defer was.Close()
-	for _, u := range []string{"/", "/api/state", "/api/login", "/api/ls?path=", "/api/app/state", "/api/peer/x/api/ls", "/v1/config", "/v1/events", "/r/x/api/d", "/signin", "/signin?device=x", "/consent", "/device", "/site/site.css", "/account", "/mcp", "/healthz", "/assets/app.js", "/assets/connect.js", "/assets/share.css", "/favicon.svg", "/s/" + s.ID, "/s/nope"} {
+	for _, u := range []string{"/", "/api/state", "/api/login", "/api/ls?path=", "/api/app/state", "/api/peer/x/api/ls", "/v1/config", "/v1/events", "/r/x/api/d", "/signin", "/signin?device=x", "/consent", "/device", "/site/site.css", "/account", "/mcp", "/healthz", "/app/main.js", "/app/app.css", "/assets/page.css", "/assets/share.js", "/favicon.svg", "/s/" + s.ID, "/s/nope"} {
 		for _, m := range []string{"GET", "POST"} {
 			g := b.send(m, shareURL+u, nil)
 			req, _ := http.NewRequest(m, was.URL+u, nil)
@@ -702,7 +703,7 @@ func TestLoginWithoutHosting(t *testing.T) {
 	if b := e.do("GET", "/api/state", nil, 200); strings.Contains(string(b), "connect") {
 		t.Fatal(string(b))
 	}
-	for _, p := range []string{"/api/app/state", "/api/peer/x/api/ls", "/api/app/events"} {
+	for _, p := range []string{"/api/signin", "/api/peer/x/api/ls", "/api/ai"} {
 		e.do("GET", p, nil, 404)
 	}
 }
@@ -1356,13 +1357,27 @@ func TestHostingFailsSoft(t *testing.T) {
 		h.start()
 		defer h.stop()
 		var st struct{ Connect map[string]any }
-		home.want(200, "GET", homeURL+"/api/state", nil).into(t, &st)
-		if msg, _ := st.Connect["error"].(string); !strings.Contains(msg, says) || st.Connect["name"] != nil {
-			t.Errorf("%s: Settings says %v", what, st.Connect)
-		}
 		h.browser("192.168.5.8").want(200, "GET", homeURL+"/api/state", nil).into(t, &st)
+		if st.Connect != nil {
+			t.Errorf("%s: strangers are told %v", what, st.Connect)
+		}
+		var app struct {
+			Host struct {
+				Alone   bool
+				Trouble string
+				User    string
+			}
+			Devices []struct {
+				ID   string
+				This bool
+			}
+		}
+		home.want(200, "GET", homeURL+"/api/app/state", nil).into(t, &app)
+		if !app.Host.Alone || app.Host.User != "ben" || !strings.Contains(app.Host.Trouble, says) || app.Host.Trouble == "" || len(app.Devices) != 1 || !app.Devices[0].This {
+			t.Errorf("%s: the page gets %+v", what, app)
+		}
+		home.want(200, "GET", homeURL+"/", nil)
 		home.want(200, "GET", homeURL+"/api/ls?path=Music", nil)
-		home.want(404, "GET", homeURL+"/api/app/state", nil)
 		if g := home.send("GET", s.URL+"/raw", nil); g.code != 200 || g.body != "from Music" {
 			t.Errorf("%s: the link gives %d", what, g.code)
 		}

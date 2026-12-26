@@ -41,7 +41,7 @@ export function aiScreen(main) {
     const item = k => h('a', { class: 'row', href: href('ai', [k.id]), 'data-id': String(k.id) }, h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, k.name), h('span', { class: 'note' }, over(k) ? `Ended ${when(k.expires)}` : canWords(k.scope))), !over(k) && h('span', { class: 'visits' }, k.last_used ? ago(k.last_used) : 'Not here yet'), icon('chevron', 'go'));
     const live = keys.filter(k => !over(k)), old = keys.filter(over);
     sp.list(A.list.length > 0 && section('Waiting for you', A.list.map(askRow)), live.length ? section(null, live.map(item)) : empty('No AI can read your files', 'A key lets one AI read the folders you pick.'),
-      old.length > 0 && section('Ended', old.map(item)), section('', changes ||= h('div', {}, changesRow())));
+      old.length > 0 && section('Ended', old.map(item)), (!S.state.host?.alone || S.state.host.account_at) && section('', changes ||= h('div', {}, changesRow())));
     pick();
   }
   function pick() {
