@@ -68,14 +68,18 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import io.github.xattribution.burrow.core.AccountPhase
 import io.github.xattribution.burrow.data.Place
-import io.github.xattribution.burrow.ui.files.placeIcon
+import io.github.xattribution.burrow.ui.common.placeIcon
 import io.github.xattribution.burrow.graph
 import io.github.xattribution.burrow.ui.common.formatSize
 import io.github.xattribution.burrow.ui.common.friendly
-import io.github.xattribution.burrow.ui.links.ExtendLink
-import io.github.xattribution.burrow.ui.links.copy
-import io.github.xattribution.burrow.ui.links.qrBitmap
-import io.github.xattribution.burrow.ui.links.shareText
+import io.github.xattribution.burrow.ui.common.ExtendLink
+import io.github.xattribution.burrow.ui.net.Btn
+import io.github.xattribution.burrow.ui.net.Button
+import io.github.xattribution.burrow.ui.net.NetTheme
+import io.github.xattribution.burrow.ui.net.look
+import io.github.xattribution.burrow.ui.common.copy
+import io.github.xattribution.burrow.ui.common.qrBitmap
+import io.github.xattribution.burrow.ui.common.shareText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,7 +128,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val shared = sharedOf(intent)
         setContent {
-            EditionTheme {
+            NetTheme {
                 var picking by remember { mutableStateOf(false) }
                 val account by graph.account.state.collectAsState()
                 val places by graph.places.list.collectAsState()
@@ -171,16 +175,12 @@ class ShareActivity : ComponentActivity() {
                 Text("None of your devices is on", style = MaterialTheme.typography.titleLarge)
                 Text("A link needs one of your computers or your NAS to be on and sharing a folder.")
             }
-            graph.connectUrl.isNotEmpty() -> {
+            else -> {
                 Text("Sign in first", style = MaterialTheme.typography.titleLarge)
                 Text("Open ${BuildConfig.APP_NAME} and sign in, then share again.")
             }
-            else -> {
-                Text("Pair Burrow first", style = MaterialTheme.typography.titleLarge)
-                Text("Open the Burrow app and scan the code from Burrow's Settings.")
-            }
         }
-        EditionButton("Open ${BuildConfig.APP_NAME}", null, Modifier.fillMaxWidth(), main = true) { startActivity(Intent(this, MainActivity::class.java)); finish() }
+        Button("Open ${BuildConfig.APP_NAME}", { startActivity(Intent(this, MainActivity::class.java)); finish() }, Modifier.fillMaxWidth(), Btn.PRIMARY)
     }
 
     @Composable
@@ -205,7 +205,7 @@ class ShareActivity : ComponentActivity() {
             }
             else -> {
               if (targets.size > 1) Via(target, targets, onTarget)
-              EditionButton("QR code", Icons.Outlined.QrCode2, Modifier.fillMaxWidth(), main = true) {
+              Button("QR code", {
                 making = true
                 err = null
                 scope.launch {
@@ -218,13 +218,13 @@ class ShareActivity : ComponentActivity() {
                         making = false
                     }
                 }
-              }
+              }, Modifier.fillMaxWidth(), Btn.PRIMARY, Icons.Outlined.QrCode2)
             }
         }
         err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             if (link == null) {
-                EditionButton("Add to folder", Icons.Outlined.CreateNewFolder, Modifier.weight(1f), onClick = onAddToFolder)
+                Button("Add to folder", onAddToFolder, Modifier.weight(1f), icon = Icons.Outlined.CreateNewFolder)
             }
             TextButton(onClick = onClose, modifier = if (link == null) Modifier else Modifier.weight(1f)) { Text("Done") }
         }
@@ -255,7 +255,7 @@ class ShareActivity : ComponentActivity() {
             if (isImage) {
                 AsyncImage(first, null, Modifier.size(56.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentScale = ContentScale.Crop)
             } else {
-                Icon(if (shared is Shared.Link) Icons.Outlined.Link else Icons.Outlined.Description, null, Modifier.size(32.dp), tint = editionIcon())
+                Icon(if (shared is Shared.Link) Icons.Outlined.Link else Icons.Outlined.Description, null, Modifier.size(32.dp), tint = look.ink2)
             }
             Column(Modifier.weight(1f)) {
                 val (title, sub) = when (shared) {
@@ -280,8 +280,8 @@ class ShareActivity : ComponentActivity() {
         }
         Text(url, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EditionButton("Copy", Icons.Outlined.ContentCopy) { copy(this@ShareActivity, url); Toast.makeText(this@ShareActivity, "Link copied", Toast.LENGTH_SHORT).show() }
-            EditionButton("Send", Icons.Outlined.Share) { shareText(this@ShareActivity, url) }
+            Button("Copy", { copy(this@ShareActivity, url); Toast.makeText(this@ShareActivity, "Link copied", Toast.LENGTH_SHORT).show() }, icon = Icons.Outlined.ContentCopy)
+            Button("Send", { shareText(this@ShareActivity, url) }, icon = Icons.Outlined.Share)
         }
         if (link != null) ExtendLink(link, place, onExtended)
     }
@@ -371,7 +371,7 @@ class ShareActivity : ComponentActivity() {
             is Shared.Link -> "link"
             else -> "text"
         }
-        EditionFolderPicker(
+        FolderPicker(
             title = if (graph.places.onlyHome) "Save $what to $SERVER" else "Save $what", action = "Save here",
             onCancel = onCancel,
             onPick = { place, dir ->

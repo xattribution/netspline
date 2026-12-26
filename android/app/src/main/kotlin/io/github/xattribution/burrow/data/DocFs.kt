@@ -27,7 +27,6 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class DocFs(override val id: String, ctx: Context, val tree: Uri) : PlaceFs {
     override val isBurrow = false
-    override val canSearch = true
     private val cr: ContentResolver = ctx.contentResolver
     private val rootId = DocumentsContract.getTreeDocumentId(tree)
     private val ids = ConcurrentHashMap<String, String>().apply { put("", rootId) }

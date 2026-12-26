@@ -12,7 +12,7 @@ import io.github.xattribution.burrow.core.OkHttpConnect
 import io.github.xattribution.burrow.data.KeyWrapper
 import io.github.xattribution.burrow.data.KeystoreWrapper
 import io.github.xattribution.burrow.data.PhoneAccess
-import io.github.xattribution.burrow.ui.editionStarted
+import io.github.xattribution.burrow.work.Notices
 import io.github.xattribution.burrow.work.Problems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -37,7 +37,7 @@ open class BurrowApp : Application(), SingletonImageLoader.Factory {
         followUse()
         graph.notifications.createChannels()
         graph.scheduler.reschedule()
-        editionStarted(graph)
+        Notices.of(graph).start()
         Thread {
             tidyCache()
             // uploads cut off by a crash or a reboot carry on from where they stopped
@@ -91,7 +91,7 @@ open class BurrowApp : Application(), SingletonImageLoader.Factory {
         })
     }
 
-    /** The Connect server to sign in to; empty in the edition without accounts (tests swap it out). */
+    /** The Connect server to sign in to (tests swap it out). */
     open fun connectUrl(): String = BuildConfig.CONNECT_URL
 
     /** The way to the Connect server (tests put trouble on it). */

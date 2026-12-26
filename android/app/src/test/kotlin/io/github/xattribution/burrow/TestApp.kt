@@ -8,8 +8,8 @@ import io.github.xattribution.burrow.core.ConnectReply
 import io.github.xattribution.burrow.core.OkHttpConnect
 import io.github.xattribution.burrow.data.KeyWrapper
 
-/** Where screenshots go: each edition's in its own folder. */
-const val SHOTS = "build/outputs/roborazzi/" + BuildConfig.FLAVOR
+/** Where screenshots go. */
+const val SHOTS = "build/outputs/roborazzi"
 
 /** The screens people have: a phone, and a foldable's cover and inside. */
 const val PHONE = "w411dp-h914dp-port-xxhdpi"
@@ -17,9 +17,11 @@ const val COVER = "w412dp-h960dp-port-xhdpi"
 const val OPEN = "w880dp-h980dp-port-xhdpi"
 
 /** The app under Robolectric: a test WorkManager, and no Android Keystore (Robolectric has none). */
-class TestApp : BurrowApp() {
+open class TestApp : BurrowApp() {
+    open fun workManager() = WorkManagerTestInitHelper.initializeTestWorkManager(this, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+
     override fun onCreate() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(this, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+        workManager()
         getSharedPreferences("allow", MODE_PRIVATE).edit().putBoolean("asked", true).commit() // AllowTest is about that step
         super.onCreate()
     }
@@ -29,7 +31,7 @@ class TestApp : BurrowApp() {
 
     override fun phoneAccess() = allFiles
 
-    /** The Connect server a test runs; empty, as in the edition without accounts, unless it sets one. */
+    /** The Connect server a test runs; empty unless it sets one. */
     override fun connectUrl() = connect
 
     /** Calls to the Connect server matching [failing] ("POST /v1/roster") get this far and are answered with an error. */

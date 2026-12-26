@@ -72,7 +72,6 @@ fun phoneVolumes(ctx: Context): List<PhoneVolume> {
  */
 class PhoneFs(override val id: String, val root: File, private val access: () -> Boolean) : PlaceFs {
     override val isBurrow = false
-    override val canSearch = true
 
     /** The file at [path]; paths come from listings, but ".." never leaves the volume. */
     fun file(path: String): File {

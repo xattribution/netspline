@@ -8,10 +8,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import io.github.xattribution.burrow.BuildConfig
 import io.github.xattribution.burrow.graph
+import io.github.xattribution.burrow.ui.net.NetTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    /** A pairing link (burrow://pair, from any Burrow) or a join link of this edition this activity was opened with (from a QR scanned in another app). */
+    /** A pairing link (burrow://pair, from any Burrow) or a join link this activity was opened with (from a QR scanned in another app). */
     private val pairLink = mutableStateOf<String?>(null)
 
     /** What a notification was about that this was opened with. */
@@ -28,8 +29,8 @@ class MainActivity : ComponentActivity() {
             ask.value = savedInstanceState.getString("ask")
         }
         setContent {
-            EditionTheme {
-                EditionUi(link = pairLink.value, onLinkUsed = { pairLink.value = null }, ask = ask.value, onAsked = { ask.value = null })
+            NetTheme {
+                App(link = pairLink.value, onLinkUsed = { pairLink.value = null }, ask = ask.value, onAsked = { ask.value = null })
             }
         }
     }
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
 
     private fun linkOf(i: Intent?): String? {
         val u = i?.data ?: return null
-        val accounts = u.scheme == BuildConfig.SCHEME && graph.connectUrl.isNotEmpty()
+        val accounts = u.scheme == BuildConfig.SCHEME
         return when {
             u.scheme == "burrow" && u.host == "pair" -> u.toString()
             accounts && u.host == "join" -> u.toString()

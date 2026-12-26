@@ -52,9 +52,6 @@ interface PlaceFs {
     /** Burrow places have links, favorites, search and server thumbnails; an SMB share has files. */
     val isBurrow: Boolean
 
-    /** Whether [find] works here (a Burrow searches its own index instead). */
-    val canSearch: Boolean get() = false
-
     /** Names under [under] containing every word of [query]. */
     suspend fun find(under: String, query: String, limit: Int = 500): List<Entry> = throw UnsupportedOperationException("This place can't be searched.")
 
