@@ -479,9 +479,21 @@ func TestAppGoesOnSendingForTheOlder(t *testing.T) {
 		}
 		o := startApp(t, state, bin, []string{"app", "--shell"}, "TEST_VERSION=0.1.6")
 		var v sendView
-		api(opens(o), "POST", "/api/app/sends", map[string]any{"code": sh.URL, "paths": []string{src}}, &v)
+		was := opens(o)
+		again := func(r appRun) string {
+			t.Helper()
+			u, err := r.ask("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return u
+		}
+		api(was, "POST", "/api/app/sends", map[string]any{"code": sh.URL, "paths": []string{src}}, &v)
 		to := filepath.Join(a.dir, in)
 		appWithin(t, "some of it is there", func() bool { return treeSize(to) > 20<<20 })
+		if i == 0 { // else it can be done before the new one is there. With a real older one it just runs
+			api(again(isRunning(t, state)), "POST", "/api/app/sends/"+v.ID, map[string]string{"action": "pause"}, &v)
+		}
 		n := startApp(t, state, theApp(t), []string{"app", "--shell"}, "TEST_VERSION=0.1.7")
 		open := opens(n)
 		if o.running() && isRunning(t, state).PID != n.Process.Pid {
@@ -492,6 +504,8 @@ func TestAppGoesOnSendingForTheOlder(t *testing.T) {
 			t.Fatalf("%s: the new one knows of %+v", bin, l.Sends)
 		} else if l.Sends[0].Ended != 0 && i == 0 {
 			t.Fatal("it was sent before the new one came, so this tried nothing")
+		} else if i == 0 {
+			api(again(isRunning(t, state)), "POST", "/api/app/sends/"+v.ID, map[string]string{"action": "resume"}, &v)
 		}
 		appWithin(t, "all of it is there", func() bool {
 			if r, ok := runningApp(state); ok {
