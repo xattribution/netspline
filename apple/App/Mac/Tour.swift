@@ -465,6 +465,7 @@
                 // with the real pointer, where it may be moved
                 if Hands.may {
                     let stood = w.frame, menu = NSScreen.screens[0].visibleFrame
+                    print("  the screen:", menu)
                     w.setFrameOrigin(NSPoint(x: menu.minX, y: menu.maxY - stood.height))
                     w.level = .floating
                     NSApp.setActivationPolicy(.regular)

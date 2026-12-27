@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
-      - run: sw_vers; ls -d /Applications/Xcode*; xcodebuild -version; system_profiler SPDisplaysDataType | grep -i resol
+      - run: sw_vers; ls -d /Applications/Xcode*; xcodebuild -version; system_profiler SPDisplaysDataType || true
       - run: apple/build-go.sh mac node
       - name: With the real pointer
         run: |
