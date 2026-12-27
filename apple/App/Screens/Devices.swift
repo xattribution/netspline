@@ -32,6 +32,8 @@ struct DevicePage: View {
     @State private var naming = false
     @State private var named = ""
     @State private var ending = false
+    @State private var finding = false
+    @State private var found = ""
 
     var body: some View {
         Details {
@@ -42,6 +44,16 @@ struct DevicePage: View {
                     if let f = d.free, let t = d.total { LabeledContent("Space", value: "\(f.bytes) free of \(t.bytes)") }
                     LabeledContent("Can Add Devices", value: d.manager ? "Yes" : "No")
                     if d.this { Button("Rename") { (named, naming) = (d.name, true) } }
+                }
+                if !d.this, d.online, d.kind.hasFiles {
+                    Section {
+                        HStack {
+                            Button("Find a Faster Connection") { find(d) }.disabled(finding)
+                            Spacer()
+                            if finding { ProgressView().controlSize(.small) }
+                        }
+                    } footer: { Text(finding ? "Trying every way to \(d.name)" : found) }
+                    .onChange(of: d.link) { if !finding { found = "" } }
                 }
                 if d.kind.hasFiles { Section("Folders") { DeviceFolders(device: d) } }
                 if !d.this { Section { Grave("Remove from Account") { ending = true } } }
@@ -61,6 +73,21 @@ struct DevicePage: View {
                     await model.refresh()
                 }
             }
+        }
+    }
+}
+
+extension DevicePage {
+    private func find(_ d: Device) {
+        (finding, found) = (true, "")
+        Task {
+            var said = ""
+            do {
+                said = try await model.calls.findWay(to: d.id).text
+                await model.refresh()
+            } catch { said = error.localizedDescription }
+            (finding, found) = (false, said)
+            AccessibilityNotification.Announcement(said).post()
         }
     }
 }

@@ -859,6 +859,7 @@ func (a *App) pageRoutes(m *http.ServeMux) {
 		w.Header().Set("X-Accel-Buffering", "no") // nginx would hold them back
 		s.events(w, r)
 	})
+	on("POST /api/app/devices/{id}/way", (*appServer).findWay)
 	m.HandleFunc("GET /app/{file...}", (&appServer{a: a}).asset)
 	on("PATCH /api/app/device", func(s *appServer, w http.ResponseWriter, r *http.Request) {
 		if !userOf(r).Admin { // one name, on everyone's account

@@ -75,6 +75,10 @@ type peer struct {
 	looking  bool
 	again    bool // look once more soon after
 	peeked   time.Time
+	stirred  time.Time // when something last changed that may have opened a better way
+	homed    time.Time // when the home network was last tried
+	homing   bool
+	checking *wayCheck // someone asked for it and waits
 	measures map[string]*measure
 	trial    *peerRoute // route is only being tried, and this is the one before
 	tried    time.Time

@@ -115,9 +115,10 @@ func (s *appServer) routes() http.Handler {
 		"DELETE /api/app/devices/{id}": func(w http.ResponseWriter, r *http.Request) {
 			s.reply(w, s.c.removeDevice(r.Context(), r.PathValue("id")))
 		},
-		"POST /api/app/recovery":       s.recovery,
-		"POST /api/app/recovery/saved": s.recoverySaved,
-		"POST /api/app/check":          s.check,
+		"POST /api/app/devices/{id}/way": s.findWay,
+		"POST /api/app/recovery":         s.recovery,
+		"POST /api/app/recovery/saved":   s.recoverySaved,
+		"POST /api/app/check":            s.check,
 		"DELETE /api/app/notice": func(w http.ResponseWriter, r *http.Request) { // read; only the one about links can be put away
 			s.c.mu.Lock()
 			s.c.s.LinksNotice = ""
@@ -528,6 +529,7 @@ func (s *appServer) events(w http.ResponseWriter, r *http.Request) {
 	s.c.mu.Lock()
 	s.c.subs[ch] = true
 	s.c.mu.Unlock()
+	defer s.c.screen()()
 	defer func() {
 		s.c.mu.Lock()
 		delete(s.c.subs, ch)

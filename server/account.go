@@ -191,6 +191,8 @@ type acct struct {
 	forks     map[string]bool // devices whose list contradicts this one's
 	cancel    context.CancelFunc
 	subs      map[chan struct{}]bool
+	screens   int           // that are open and show how the devices are connected
+	look      chan struct{} // see watchWays
 	peers     map[string]*peer
 	poke      chan struct{} // publish presence now
 	relisten  chan struct{} // look for the server now, see hurry
@@ -242,7 +244,7 @@ func loadAcct(c *acct) (*acct, error) {
 // blank is c before anything is read into it.
 func (c *acct) blank() {
 	c.port, c.phase, c.poke = c.a.acctPort(), phaseWelcome, make(chan struct{}, 1)
-	c.relisten, c.retunnel = make(chan struct{}, 1), make(chan struct{}, 1)
+	c.relisten, c.retunnel, c.look = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	c.devices, c.approvals, c.subs = map[string]*acctDevice{}, map[string]*approving{}, map[chan struct{}]bool{}
 	c.peers, c.forks = map[string]*peer{}, map[string]bool{}
 	if c.life == nil {
@@ -2142,6 +2144,7 @@ func (c *acct) start() {
 	go c.eventLoop(ctx)
 	c.watchNetwork(ctx)
 	if working { // else only hear what happens to the list
+		go c.watchWays(ctx)
 		if hasFiles(c.kind) {
 			go c.tunnelLoop(ctx)
 		}
@@ -2261,12 +2264,22 @@ func (c *acct) loadDevices(ctx context.Context) {
 			names[id] = d.P.Name
 		}
 	}
+	var stirred []*peer // reached elsewhere now, or only now
+	for id, d := range got {
+		if old, p := c.devices[id], c.peers[id]; p != nil && (old == nil || d.Online && !old.Online || !slices.Equal(old.P.LAN, d.P.LAN) || !slices.Equal(old.P.Pins, d.P.Pins)) {
+			stirred = append(stirred, p)
+		}
+	}
 	c.devices = got
 	if !maps.Equal(names, c.s.Names) {
 		c.s.Names = names
 		_ = c.save()
 	}
 	c.mu.Unlock()
+	for _, p := range stirred {
+		p.news()
+	}
+	poke(c.look)
 	if _, _, ok := c.ready(); !ok || c.uid != 0 { // hosting names no relays, so there is no direct path to allow
 		return
 	}

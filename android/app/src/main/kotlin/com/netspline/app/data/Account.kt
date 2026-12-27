@@ -11,6 +11,7 @@ import com.netspline.app.core.AccountDisabledException
 import com.netspline.app.core.AccountStore
 import com.netspline.app.core.ServerApi
 import com.netspline.app.core.DeviceReach
+import com.netspline.app.core.FoundWay
 import com.netspline.app.core.UnreachableException
 import com.netspline.app.core.Way
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +91,9 @@ class DeviceConnection(account: AccountClient, id: String, scope: CoroutineScope
         reach.peek()
         seen()?.let { _status.value = it }
     }
+
+    /** Tries every way now and takes the best. */
+    suspend fun check(): FoundWay = reach.check().also { _status.value = seen() ?: Link.Unknown }
 
     override suspend fun <T> use(block: suspend (ServerApi) -> T): T = try {
         reach.use(block).also { seen()?.let { l -> _status.value = l } }

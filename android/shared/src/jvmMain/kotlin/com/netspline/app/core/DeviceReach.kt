@@ -1,6 +1,8 @@
 package com.netspline.app.core
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -47,6 +50,9 @@ class DeviceReach(
     private val using = AtomicInteger()
     private val guarding = AtomicBoolean(false)
     @Volatile private var knocked = 0L
+    @Volatile private var looked = 0L // when the ways were last compared
+    @Volatile private var moved = 0L // when the phone last came to another network
+    private val checking = Mutex()
     @Volatile private var enrolled = 0L
     private val looking = AtomicBoolean(false)
     private val _path = MutableStateFlow<Way?>(null)
@@ -66,7 +72,10 @@ class DeviceReach(
 
     private val routes = object : Routes {
         override suspend fun prepare() {
-            if (near == null && nearby() && System.currentTimeMillis() - knocked > (if (asleep()) 5_000 else 60_000)) knock()
+            if (near == null && nearby() && System.currentTimeMillis() - knocked > (if (asleep()) 5_000 else 60_000)) {
+                knock()
+                looked = knocked
+            }
         }
 
         override fun candidates() = listOfNotNull(near?.address, relay.takeUnless { asleep() }).let { if (far || trial) it.reversed() else it }
@@ -81,6 +90,7 @@ class DeviceReach(
             if (base == near?.address) {
                 near = null
                 knocked = 0
+                looked = 0
             }
         }
     }
@@ -100,6 +110,7 @@ class DeviceReach(
         measures.clear()
         tried = 0
         peeked = 0
+        moved = System.currentTimeMillis()
         // else what is under way there would wait for minutes
         if (was != null && transport.busyThere) scope.launch { if (!answers(was.address) && !answers(was.address)) transport.cut() }
     }
@@ -110,13 +121,78 @@ class DeviceReach(
         trial = false
         compared = false
         knocked = 0
+        looked = 0
         channel?.forgetRoute()
     }
 
-    /** Finds out how the device is connected when nothing was opened on it yet, for a screen that shows it. */
+    private fun homeEvery() = (if (System.currentTimeMillis() - moved < 60_000) Ways.HOME_SOON else Ways.HOME_EVERY).inWholeMilliseconds
+
+    /** Takes the home network if the device answers there. */
+    private suspend fun tryHome() {
+        knocked = System.currentTimeMillis()
+        val p = device()?.presence ?: return
+        val a = DeviceTransport.knock(p.lan.orEmpty().take(8).filterNot { Ways.inTailnet(Ways.hostOf(it)) }, p.pins.orEmpty().toSet()) ?: return
+        if (a.way != Way.HOME) return
+        kinds[a.address] = a.way
+        near = a
+        far = false
+        trial = false
+        channel?.useRoute(a.address)
+        _path.value = Way.HOME
+    }
+
+    /** Tries every way now, because someone asked for a faster one, and takes the best. */
+    suspend fun check(): FoundWay = checking.withLock {
+        val was = _path.value
+        fun found(only: Boolean = false) = _path.value.let { FoundWay(it, it != was, only && it == was) }
+        val loaded = transport.busyAnywhere
+        if (!loaded) measures.clear() // it says how things were
+        val before = near
+        if (nearby()) knock() else near = null
+        val n = near
+        if (n?.way == Way.HOME) {
+            far = false
+            trial = false
+            channel?.useRoute(n.address)
+            _path.value = Way.HOME
+            return found()
+        }
+        if (before != null && before != n) channel?.forgetRoute()
+        withTimeoutOrNull(6_000) {
+            try {
+                use { it.me() } // connecting is not enough: something has to come through
+            } catch (e: UnreachableException) {
+                null
+            } catch (e: AccountException) {
+                null
+            }
+        } ?: return FoundWay(null, was != null).also { _path.value = null }
+        val ch = channel ?: return found()
+        val ask = "/api/device/roster?after=${account.membership()?.first?.entries?.size ?: return found()}"
+        val (there, server) = coroutineScope {
+            val a = async { n?.let { ch.ping(it.address, ask) } }
+            val b = async { if (asleep()) null else ch.ping(relay, ask) }
+            a.await() to b.await()
+        }
+        if (there == null && server == null) return found()
+        looked = System.currentTimeMillis()
+        compared = true
+        trial = false
+        far = n != null && (there == null || server != null && Ways.beats(measure(Way.RELAY).apply { pinged(server) }, measure(n.way).apply { pinged(there) }, if (was == Way.RELAY) 1.2 else 1.5, loaded))
+        if (n == null || far) {
+            ch.useRoute(relay)
+            _path.value = Way.RELAY
+        } else {
+            ch.useRoute(n.address)
+            _path.value = n.way
+        }
+        found(only = there == null || server == null)
+    }
+
+    /** Finds out how the device is connected when nothing was opened on it yet, for a screen that shows it and asks every few seconds. */
     suspend fun peek() {
         val now = System.currentTimeMillis()
-        if (using.get() > 0 || transport.busyAnywhere || now - peeked < 60_000 || device() == null) return
+        if (using.get() > 0 || transport.busyAnywhere || now - peeked < homeEvery() || checking.isLocked || device() == null) return
         peeked = now
         if (nearby()) knock() else near = null
         _path.value = near?.way?.takeUnless { far } ?: if (account.state.value.online && !asleep()) Way.RELAY else null
@@ -228,9 +304,16 @@ class DeviceReach(
     private fun look() {
         val p = _path.value ?: return
         val wait = if (p == Way.RELAY || compared) Ways.LOOK_EVERY else Ways.FIRST_LOOK
-        if (p == Way.HOME || trial || !nearby() || System.currentTimeMillis() - knocked < wait.inWholeMilliseconds || !looking.compareAndSet(false, true)) return
+        val now = System.currentTimeMillis()
+        val all = !trial && now - looked >= wait.inWholeMilliseconds
+        if (p == Way.HOME || !nearby() || !all && now - knocked < homeEvery() || !looking.compareAndSet(false, true)) return
         scope.launch {
             try {
+                if (!all) {
+                    tryHome()
+                    return@launch
+                }
+                looked = now
                 val was = near
                 knock()
                 val ch = channel ?: return@launch

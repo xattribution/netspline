@@ -541,27 +541,44 @@ func (p *peer) find(ctx context.Context) (*peerRoute, error) {
 
 // better is a way that is clearly better than rt, nil if there is none.
 func (p *peer) better(ctx context.Context, rt *peerRoute) *peerRoute {
+	to, _ := p.weigh(ctx, rt)
+	return to
+}
+
+// weigh also says when rt is the only one that works.
+func (p *peer) weigh(ctx context.Context, rt *peerRoute) (to *peerRoute, only bool) {
 	found := p.straight(ctx)
 	if found != nil && found.kind == linkHome {
-		return found
+		return found, false
+	}
+	p.mu.Lock()
+	fresh := p.sess == nil
+	p.mu.Unlock()
+	if fresh && (found != nil || rt.kind != linkRelay) { // nobody opened anything on it yet, and what is compared are requests
+		if at, _, err := p.session(ctx); err != nil || at != rt {
+			return nil, false
+		}
 	}
 	_, big := rt.load()
 	if rt.kind == linkRelay {
 		// connecting is not enough: something has to come through as well
-		if found == nil || !p.ping(ctx, found) || big == 0 && p.ping(ctx, rt) && p.quicker(rt, found, 1.2, false) || big > 0 && p.quicker(rt, found, 1.2, true) {
-			return nil
+		if found == nil || !p.ping(ctx, found) {
+			return nil, true
 		}
-		return found
+		if big == 0 && p.ping(ctx, rt) && p.quicker(rt, found, 1.2, false) || big > 0 && p.quicker(rt, found, 1.2, true) {
+			return nil, false
+		}
+		return found, false
 	}
 	// a VPN can lead through a server of its own that is slower
 	far, err := p.relayed()
 	if err != nil || big == 0 && !p.ping(ctx, far) {
-		return nil
+		return nil, true
 	}
 	if big == 0 && !p.ping(ctx, rt) || p.quicker(far, rt, 1.5, big > 0) {
-		return far
+		return far, false
 	}
-	return nil
+	return nil, false
 }
 
 func (p *peer) quicker(a, b *peerRoute, times float64, loaded bool) bool {
@@ -633,19 +650,22 @@ func looked(to *peerRoute) time.Time {
 func (p *peer) peek() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.looking || p.dead || p.trial != nil || time.Since(p.peeked) < upgradeEvery {
+	rt, every := p.route, upgradeEvery
+	if rt == nil {
+		every = findAgain
+	}
+	if p.looking || p.dead || p.trial != nil || time.Since(p.peeked) < every {
 		return
 	}
 	p.peeked = time.Now()
-	rt := p.route
-	if rt != nil && rt.inUse() { // whoever uses it notices
+	if rt != nil && rt.active() { // guard watches it
 		return
 	}
 	p.looking = true
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if rt != nil && rt.kind != linkRelay && !p.answers(ctx, rt) {
+		if rt != nil && rt.kind != linkRelay && (!p.lists(rt) || !p.answers(ctx, rt)) {
 			p.cut(rt)
 			rt = nil
 		}
@@ -659,7 +679,7 @@ func (p *peer) peek() {
 			}
 		}
 		p.mu.Lock()
-		p.looking = false
+		p.looking, p.since = false, time.Now()
 		p.mu.Unlock()
 	}()
 }
@@ -683,6 +703,7 @@ func (c *acct) glance() {
 	for _, id := range ids {
 		if p, err := c.peer(id); err == nil {
 			p.peek()
+			p.tryHome()
 		}
 	}
 }
@@ -787,6 +808,7 @@ func (p *peer) guard(rt *peerRoute) {
 		p.settleTrial(rt, false)
 		p.maybeTry(rt, big)
 		p.maybeUpgrade(rt)
+		p.tryHome()
 	}
 }
 
@@ -848,7 +870,7 @@ func (p *peer) settleTrial(rt *peerRoute, over bool) {
 func (p *peer) roamed() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.measures, p.tried, p.peeked = nil, time.Time{}, time.Time{}
+	p.measures, p.tried, p.peeked, p.homed, p.stirred = nil, time.Time{}, time.Time{}, time.Time{}, time.Now()
 	rt := p.route
 	if rt == nil || p.dead {
 		return
@@ -1066,6 +1088,7 @@ func (c *acct) roamed() {
 	for _, p := range ps {
 		p.roamed()
 	}
+	poke(c.look)
 }
 
 // ---------- a file that comes over more than one way ----------
