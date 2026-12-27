@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"netspline/internal/account"
+	"netspline/internal/product"
 )
 
 // A link to another device has "@<device>/" before its path. No folder here is called that,
@@ -56,7 +57,7 @@ var (
 	visitStall = 2 * time.Minute  // a visitor who takes nothing for this long is let go
 	visitCheck = 5 * time.Second  // how often a link is looked at while something is on its way
 
-	errOldDevice = errors.New("that device has an older version. Update it first")
+	errOldDevice = errors.New("that device runs an older " + product.Name)
 	errNoCarry   = errors.New("links to other devices need a server of your own")
 	errWrongKind = errors.New("use zip for folders")
 	errNotShared = errors.New("it isn't in a folder that device shares, or can't be shared by you")
@@ -220,6 +221,9 @@ func (a *App) newFar(r *http.Request, u *User, in *ShareInput) error {
 	ctx, cancel := context.WithTimeout(r.Context(), visitAsk)
 	defer cancel()
 	pg, err := c.askLink(ctx, in.Device, in.Path, "")
+	if errors.Is(err, errOldDevice) {
+		return fmt.Errorf("%s. Update it to make links there", c.runs(in.Device))
+	}
 	if err != nil {
 		return err
 	}

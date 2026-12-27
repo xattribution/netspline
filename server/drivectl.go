@@ -141,6 +141,11 @@ func removeDrive(state string) error {
 	if _, ok := runningApp(state); ok {
 		return errors.New("quit " + product.Name + " first")
 	}
+	_, over, unlock, err := onlyOne(state) // one that is ending still has it
+	if err != nil || over {
+		return errors.New("quit " + product.Name + " first")
+	}
+	defer unlock()
 	m := drive.NewMounter()
 	if m.Available() != nil {
 		return nil

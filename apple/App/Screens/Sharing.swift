@@ -361,7 +361,7 @@ struct LinkSections: View {
     private var reach: String? {
         let on = model.name(device)
         if share.reach == "offline" { return "\(on) isn’t connected to the server right now, so the link doesn’t work yet." }
-        if share.reach == "old" { return "\(on) has an older version that can’t receive files. Update it first." }
+        if share.reach == "old" { return "The server \(on) connects through runs an older Netspline. Update the server to receive files there." }
         guard let h = URL(string: share.url)?.host() else { return nil }
         if h == "localhost" || h == "::1" || h.hasPrefix("127.") { return "This link only opens on \(on) itself. It has no address other people can reach right now." }
         if h.hasPrefix("10.") || h.hasPrefix("192.168.") || h.contains(/^172\.(1[6-9]|2\d|3[01])\./) || h.contains(/^f[cde]/) && h.contains(":") { return "This link only opens on your own network." }

@@ -28,12 +28,24 @@ enum class Way { HOME, TAILSCALE, VPN, DIRECT, RELAY }
 /** One of a device's addresses that answered with its certificate, and what the connection runs over. */
 data class Answer(val address: String, val way: Way)
 
+/** What came of looking for a faster way: [way] is null when the device doesn't answer, [only] when no other one works, [unsure] when they could not be compared. */
+data class FoundWay(val way: Way?, val changed: Boolean, val only: Boolean = false, val unsure: Boolean = false)
+
 object Ways {
     /** How much later the home network may answer and still be taken. */
     val HEAD_START = 400.milliseconds
 
     /** While not at home and in use, how often to look for something better. */
     val LOOK_EVERY = 1.minutes
+
+    /**
+     * How often the home network alone is tried while another way is in use or on a screen. It
+     * can begin to work with nothing to tell of it, as when the other device's firewall opens.
+     */
+    val HOME_EVERY = 20.seconds
+
+    /** The same in the first minute after the phone came to another network. */
+    val HOME_SOON = 5.seconds
 
     /** The first look after a VPN was taken: it may be a slow one. */
     val FIRST_LOOK = 5.seconds

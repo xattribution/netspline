@@ -13,8 +13,11 @@ import com.netspline.app.core.AccountPhase
 import com.netspline.app.core.AccountState
 import com.netspline.app.data.Link
 import com.netspline.app.data.Place
+import com.netspline.app.core.FoundWay
 import com.netspline.app.core.OkHttpConnect
+import com.netspline.app.core.Way
 import com.netspline.app.testing.ConnectWorld
+import com.netspline.app.ui.net.foundWords
 
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -171,6 +174,13 @@ class AccountUiTest {
         waitFor("Home network")
         waitFor("Through Netspline Connect")
         shots("devices")
+        press("Study PC")
+        press("Find a faster connection")
+        waitFor("Already connected over your home network.")
+        shots("faster")
+        val studio = app.graph.account.state.value.devices.first { it.name == "Study PC" }
+        assertEquals("Not every connection could be tried just now. Try again in a moment.", foundWords(studio, FoundWay(Way.TAILSCALE, changed = false, unsure = true), app))
+        s.back()
         press("Add device")
         waitFor("Sign in as ann@example.test")
         assertTrue("a code is made only when asked", app.graph.account.membership()!!.first.invites.isEmpty())

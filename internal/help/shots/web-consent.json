@@ -8,7 +8,7 @@
  ],
  "do": [
   {
-   "wait": "role=button[name=\"Sign in this device\"]"
+   "wait": "role=button[name=\"Add this device\"]"
   }
  ],
  "crop": "main",
@@ -20,7 +20,7 @@
  ],
  "marks": [
   {
-   "target": "role=button[name=\"Sign in this device\"]",
+   "target": "role=button[name=\"Add this device\"]",
    "n": 4
   }
  ]

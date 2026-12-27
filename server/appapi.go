@@ -75,6 +75,7 @@ type appServer struct {
 	saves  saves
 	sends  sends
 	quit   atomic.Bool // the app is ending
+	end    func()      // ends it
 }
 
 func (s *appServer) routes() http.Handler {
@@ -83,6 +84,7 @@ func (s *appServer) routes() http.Handler {
 	m.HandleFunc("GET /open", s.handleOpen)
 	m.HandleFunc("GET /healthz", s.handleAlive)
 	m.HandleFunc("POST /ticket", s.handleTicket)
+	m.HandleFunc("POST /quit", s.handleQuit)
 	m.HandleFunc("GET /{$}", s.page)
 	m.HandleFunc("/mcp", a.handleMCP) // for AI apps on this computer; it takes a key, not the session
 	m.HandleFunc("GET /app/{file...}", s.asset)
@@ -113,9 +115,10 @@ func (s *appServer) routes() http.Handler {
 		"DELETE /api/app/devices/{id}": func(w http.ResponseWriter, r *http.Request) {
 			s.reply(w, s.c.removeDevice(r.Context(), r.PathValue("id")))
 		},
-		"POST /api/app/recovery":       s.recovery,
-		"POST /api/app/recovery/saved": s.recoverySaved,
-		"POST /api/app/check":          s.check,
+		"POST /api/app/devices/{id}/way": s.findWay,
+		"POST /api/app/recovery":         s.recovery,
+		"POST /api/app/recovery/saved":   s.recoverySaved,
+		"POST /api/app/check":            s.check,
 		"DELETE /api/app/notice": func(w http.ResponseWriter, r *http.Request) { // read; only the one about links can be put away
 			s.c.mu.Lock()
 			s.c.s.LinksNotice = ""
@@ -277,18 +280,18 @@ func aNonce(n string) bool {
 	return len(n) >= 20 && len(n) < 100 && strings.Trim(n, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
-// handleAlive shows another start of Netspline that this one is real.
+// handleAlive shows another start of Netspline that this one is real. One that is ending is
+// no help to it any more.
 func (s *appServer) handleAlive(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, kept.Alive)
-	if n := r.URL.Query().Get("n"); aNonce(n) {
+	if n := r.URL.Query().Get("n"); aNonce(n) && !s.quit.Load() {
 		_, _ = io.WriteString(w, " "+proof(s.secret, "alive", n))
 	}
 }
 
 // handleTicket gives another start of Netspline a ticket. It checked who we are first.
 func (s *appServer) handleTicket(w http.ResponseWriter, r *http.Request) {
-	n := r.Header.Get(kept.Header + "-Nonce")
-	if !aNonce(n) || !hmacEqual(r.Header.Get(kept.Header+"-Proof"), proof(s.secret, "ticket", n)) {
+	if !s.proven(r, "ticket") {
 		http.NotFound(w, r)
 		return
 	}
@@ -421,6 +424,7 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 			d := map[string]any{"id": id, "kind": m.Kind, "manager": m.Manager, "this": id == me.ID(), "online": false, "link": "offline", "name": "", "last_seen": 0, "folders": 0}
 			if x := c.devices[id]; x != nil {
 				d["name"], d["online"], d["last_seen"], d["folders"] = x.P.Name, x.Online, x.LastSeen, x.P.Folders
+				d["version"] = x.P.Version
 				if x.P.Total > 0 {
 					d["free"], d["total"] = x.P.Free, x.P.Total
 				}
@@ -432,7 +436,7 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if id == me.ID() {
-				d["name"], d["online"], d["link"], d["last_seen"] = c.s.Name, true, "this", now()
+				d["name"], d["online"], d["link"], d["last_seen"], d["version"] = c.s.Name, true, "this", now(), version
 			} else if p := c.peers[id]; p != nil {
 				if l := p.link(); l == linkRelay && d["online"] == true || l != "" && l != linkRelay {
 					d["online"], d["link"] = true, l
@@ -525,6 +529,7 @@ func (s *appServer) events(w http.ResponseWriter, r *http.Request) {
 	s.c.mu.Lock()
 	s.c.subs[ch] = true
 	s.c.mu.Unlock()
+	defer s.c.screen()()
 	defer func() {
 		s.c.mu.Lock()
 		delete(s.c.subs, ch)

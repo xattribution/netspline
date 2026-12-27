@@ -322,6 +322,12 @@ func (d *Drive) unsent(it *item) {
 	}()
 }
 
+func (d *Drive) baseOf(it *item) *Version {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return it.Base
+}
+
 // moveItem gives an edit another path. It is held by the caller.
 func (d *Drive) moveItem(it *item, to string, base *Version) {
 	d.mu.Lock()

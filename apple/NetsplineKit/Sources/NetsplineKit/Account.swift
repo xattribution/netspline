@@ -207,6 +207,11 @@ public struct Invitation: Codable, Sendable {
     @Or public var qr: String
 }
 
+public struct FoundWay: Codable, Sendable, Equatable {
+    public var link: String
+    public var text: String
+}
+
 public enum ApprovalAnswer: String, Codable, Sendable { case yes, no, again }
 
 extension Netspline {
@@ -241,6 +246,8 @@ extension Netspline {
     public func invite(hours: Int = 1) async throws -> Invitation { try await call("POST", "/api/app/invites", body: ["hours": hours]) }
     public func rename(to name: String) async throws { try await act("PATCH", "/api/app/device", body: ["name": name]) }
     public func removeDevice(_ id: String) async throws { try await act("DELETE", "/api/app/devices/\(Request.escaped(id))") }
+    /// Has every way to a device tried now, and says in a sentence what came of it.
+    public func findWay(to id: String) async throws -> FoundWay { try await call("POST", "/api/app/devices/\(Request.escaped(id))/way") }
     public func newRecoveryCode() async throws -> String { try await call("POST", "/api/app/recovery", as: [String: String].self)["code"] ?? "" }
     public func recoveryCodeSaved() async throws { try await act("POST", "/api/app/recovery/saved") }
     public func dismissNotice() async throws { try await act("DELETE", "/api/app/notice") }

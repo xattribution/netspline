@@ -93,7 +93,7 @@ You may see these in your AI app.
 | you can only read on … | The same for this device |
 | you can't change that folder on …. list_devices shows the ones you can | **Change** isn't ticked for this folder |
 | … doesn't let AIs change files. The person can allow it on that device, on its page about AIs | Turn on **AIs added on your other devices may change files here** there |
-| … has an older version that doesn't let AIs change files. The person can update it | Update {app} on that device |
+| … runs {app} …. The person has to update it before AIs can change files there | Update {app} on that device |
 | AIs may not change files on this device. The person can allow it on the device itself | The same switch is off |
 | …. Look whether it was done before you try again | The other device didn't answer in time |
 | this key can't read a device called "Attic"; list_devices shows the ones it can | The name is wrong, or you didn't pick a folder there |

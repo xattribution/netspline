@@ -82,7 +82,7 @@ struct Main: View {
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .background(Anchor(show: desk.show))
-            .sheet(item: $desk.sheet) { SheetView(sheet: $0) }
+            .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
             .focusedSceneValue(\.desk, desk)
             .onChange(of: wide) {
                 // what only the sidebar has is reached another way in a narrow window

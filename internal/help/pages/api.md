@@ -87,6 +87,7 @@ A file of up to 1 MB can also go in one request: `PUT /api/uploads` with `dir`, 
 | `POST /api/app/check` | After a recovery: these devices are mine |
 | `POST /api/app/invites` | Make a join code |
 | `PATCH /api/app/device`, `DELETE /api/app/devices/{id}` | Rename this device, remove one |
+| `POST /api/app/devices/{id}/way` | Try every way to a device now and take the best |
 | `POST /api/app/recovery`, `POST /api/app/recovery/saved` | Make a recovery code, say it's saved |
 | `GET /api/app/browse` | Folders on this computer, for choosing one |
 | `POST /api/app/folders`, `DELETE /api/app/folders/{name}` | Share a folder, stop sharing it |

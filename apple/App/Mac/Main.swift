@@ -33,7 +33,7 @@
                     desk.query = ""
                     desk.trail.visit(desk.tab, s)
                 })
-                .sheet(item: $desk.sheet) { SheetView(sheet: $0) }
+                .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
                 .focusedSceneValue(\.desk, desk)
                 .onChange(of: desk.trail.here) { (desk.picked, desk.query) = (Picked(), "") }
             }
@@ -112,7 +112,7 @@
         private func folder(_ s: Spot, _ e: Entry, fav: Bool) -> some View {
             Label { Text(e.name) } icon: { Image(systemName: "folder.fill").foregroundStyle(Color(.folder)) }
                 .tag(fav ? Trail.Side.favorite(s) : .folder(s))
-                .dropDestination(for: Brought.self) { all, _ in model.put(all, into: s, undo: undo) }
+                .modifier(Into(on: true, radius: 5) { model.put($0, into: s, undo: undo) })
                 .contextMenu {
                     Button("Open in New Window", systemImage: "macwindow.badge.plus") { window(id: "main", value: s) }
                     if fav { Button("Remove from Favorites", systemImage: "star.slash") { model.setFavorite(s.device, e, false) } } else { Button("Receive Files Here…", systemImage: "tray.and.arrow.down") { desk.sheet = .receive(s) } }

@@ -34,8 +34,6 @@
         // In three parts: the compiler gives up on one as long as this.
         var body: some View {
             keyed
-                .onCopyCommand { picked.map(provider) }
-                .onPasteCommand(of: [.fileURL]) { paste($0) }
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { if case .success(let u) = $0 { Task { await model.send(u, to: spot) } } }
                 .confirmationDialog(question, isPresented: Binding { ending != nil } set: { if !$0 { ending = nil } }, presenting: ending) { es in
                     Button("Delete", role: .destructive) { delete(es) }
@@ -53,15 +51,6 @@
         private var above: String {
             let folders = spot.path.split(separator: "/").dropLast().map(String.init)
             return ([model.name(spot.device)] + folders).joined(separator: " / ")
-        }
-
-        private func paste(_ ps: [NSItemProvider]) {
-            guard writable else { return }
-            Task {
-                var us: [URL] = []
-                for p in ps { if let u = await p.url() { us.append(u) } }
-                await model.send(us, to: spot)
-            }
         }
 
         private var keyed: some View {
@@ -93,11 +82,7 @@
                     } else if sorted.known, entries.isEmpty { ContentUnavailableView("Empty", systemImage: "folder").allowsHitTesting(false) }
                 }
                 .overlay { if over { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 3).padding(4).allowsHitTesting(false) } }
-                .dropDestination(for: Brought.self) { all, _ in
-                    guard writable else { return false }
-                    model.put(all, into: spot, undo: undo)
-                    return true
-                } isTargeted: { over = $0 && writable }
+                .taking(writable, over: $over, row: grid ? nil : { n in entries.indices.contains(n) && entries[n].dir ? { put($0, entries[n]) } : nil }) { model.put($0, into: spot, undo: undo) }
                 .navigationTitle(spot.name)
                 .navigationSubtitle(above)
                 .toolbar { tools }
@@ -110,7 +95,9 @@
                     focus = true
                 }
                 .onChange(of: chosen, initial: true) { tell() }
+                .onDisappear { if desk.clip?.spot == spot { desk.clip = nil } }
                 .onChange(of: entries) { tell() }
+                .onChange(of: writable) { tell() }
         }
 
         private var actions: FolderActions {
@@ -136,17 +123,16 @@
             Table(of: Entry.self, selection: $chosen, sortOrder: $order) {
                 TableColumn("Name", value: \.name, comparator: .localizedStandard) { e in
                     NameCell(device: spot.device, entry: e, renaming: $renaming) { rename(e, $0) }
+                        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                        .contentShape(.rect)
                 }
                 .width(min: 180, ideal: 380)
                 TableColumn("Date Modified", value: \.mtime) { Text($0.mtime.plain.capped).foregroundStyle(.secondary) }.width(min: 90, ideal: 170)
                 TableColumn("Size", value: \.size) { Text($0.dir ? "--" : $0.size.bytes).foregroundStyle(.secondary).monospacedDigit() }.width(min: 60, ideal: 80).alignment(.numeric)
                 TableColumn("Kind", value: \.ext) { Text($0.word).foregroundStyle(.secondary) }.width(min: 70, ideal: 120)
             } rows: {
-                ForEach(entries) { e in
-                    if e.dir, writable {
-                        TableRow(e).draggable(Carried(device: spot.device, entry: e)).dropDestination(for: Brought.self) { model.put($0, into: Spot(device: spot.device, path: e.path), undo: undo) }
-                    } else { TableRow(e).draggable(Carried(device: spot.device, entry: e)) }
-                }
+                // a row that takes something itself makes the table refuse it everywhere else, so taking() finds the row
+                ForEach(entries) { e in TableRow(e).draggable(carried(e)) }
             }
             .contextMenu(forSelectionType: String.self) { menu($0) } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { open(e) } }
         }
@@ -173,7 +159,7 @@
                         ForEach(entries) { e in
                             IconCell(device: spot.device, entry: e, chosen: chosen.contains(e.id), renaming: $renaming) { rename(e, $0) }
                                 .draggable(containerItemID: e.id)
-                                .modifier(Into(on: e.dir && writable) { model.put($0, into: Spot(device: spot.device, path: e.path), undo: undo) })
+                                .modifier(Into(on: e.dir && writable) { put($0, e) })
                                 .onTapGesture(count: 2) { open(e) }
                                 .simultaneousGesture(TapGesture().onEnded { click(e) })
                                 .contextMenu { menu(chosen.contains(e.id) ? chosen : [e.id]) }
@@ -184,7 +170,7 @@
                     .background { Color.clear.contentShape(.rect).onTapGesture { (chosen, renaming, focus) = ([], nil, true) }.contextMenu { menu([]) } }
                 }
                 .contentMargins(20, for: .scrollContent)
-                .dragContainer(for: Carried.self) { ids in entries.filter { ids.contains($0.id) }.map { Carried(device: spot.device, entry: $0) } }
+                .dragContainer(for: Carried.self) { ids in entries.filter { ids.contains($0.id) }.map(carried) }
                 .dragContainerSelection(Array(chosen))
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
                 .onChange(of: typed.text) { if let last, !typed.text.isEmpty { scroll.scrollTo(last) } }
@@ -263,6 +249,8 @@
             chosen.formIntersection(entries.map(\.id))
             desk.picked = Picked(device: spot.device, entries: picked, folder: spot)
             desk.look.follow(model, spot.device, picked)
+            let es = picked, s = spot
+            desk.clip = .init(spot: s, copy: es.isEmpty ? nil : { Clipboard.copy(model, s.device, es) }, paste: writable ? { model.paste($0, into: s) } : nil)
         }
 
         private func read() async {
@@ -338,22 +326,20 @@
             }
         }
 
-        private func provider(_ e: Entry) -> NSItemProvider {
-            let p = NSItemProvider()
-            p.register(Carried(device: spot.device, entry: e))
-            return p
-        }
+        private func put(_ all: [Brought], _ folder: Entry) { model.put(all, into: Spot(device: spot.device, path: folder.path), undo: undo) }
+        private func carried(_ e: Entry) -> Carried { Carried(device: spot.device, entry: e, here: model.own(spot.device, e.path)) }
     }
 
     /// Takes what is let go over it, if it can.
-    private struct Into: ViewModifier {
+    struct Into: ViewModifier {
         let on: Bool
+        var radius = 12.0
         let put: ([Brought]) -> Void
         @State private var over = false
         func body(content: Content) -> some View {
             if on {
-                content.background { if over { RoundedRectangle(cornerRadius: 12).fill(.tint.opacity(0.25)).padding(-6) } }
-                    .dropDestination(for: Brought.self) { all, _ in (put(all), true).1 } isTargeted: { over = $0 }
+                content.background { if over { RoundedRectangle(cornerRadius: radius).fill(.tint.opacity(0.25)).padding(radius > 6 ? -6 : 0) } }
+                    .taking(over: $over, put)
             } else { content }
         }
     }

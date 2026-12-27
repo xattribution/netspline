@@ -134,6 +134,27 @@ await test('dragging a file onto a folder moves it', async () => {
   await until(() => fs.existsSync(at('data/Photos/Lake/Best of/Plan.txt')), 'moved');
   await p.btn('Undo').click(); await until(() => fs.existsSync(at('data/Photos/Lake/Plan.txt')), 'and back');
 });
+// Whether a file lands on the desktop is up to Chrome or Edge on Windows and the Mac, which
+// download the address given here. On Linux they don't know this way.
+await test('a file dragged out of the window is that file, for who is signed in', async () => {
+  await p.at(`/#/files/${atlas}/Photos/Lake`);
+  const taken = async (names, from) => {
+    const row = n => p.locator('.file', { hasText: n });
+    if (names.length > 1) for (const n of names) await row(n).click({ modifiers: ['Control'] });
+    await p.evaluate(() => addEventListener('dragstart', e => { window.took = [e.dataTransfer.getData('DownloadURL'), e.dataTransfer.getData('text/uri-list')]; }, { once: true }));
+    await row(from || names[0]).hover(); await p.mouse.down(); await p.mouse.move(5, 5, { steps: 4 }); await p.mouse.up();
+    return p.evaluate(() => window.took);
+  };
+  const [is, link] = await taken(['Red boat.png']), [, type, name, url] = /^([^:]+):([^:]+):(.*)$/.exec(is);
+  assert.deepEqual([type, name, link], ['application/octet-stream', 'Red boat.png', '']);
+  const got = await p.context().request.get(url);
+  assert.equal(sum(await got.body()), sum(fs.readFileSync(at('data/Photos/Lake/Red boat.png'))));
+  assert.match(got.headers()['content-disposition'], /^attachment/);
+  const stranger = await person();
+  assert.equal((await stranger.context().request.get(url)).status(), 401, 'the address alone opens nothing'); await stranger.context().close();
+  assert.deepEqual(await taken(['Best of']), ['', ''], 'a folder');
+  assert.deepEqual(await taken(['Red boat.png', 'Plan.txt']), ['', ''], 'two at once'); await p.keyboard.press('Escape');
+});
 const big = noise(19 << 20, 4);
 await test('uploading a file and a whole folder', async () => {
   write(at('from/Trip/day 1/a.bin'), noise(200000, 1)); write(at('from/Trip/day 2/b.bin'), noise(300, 2)); write(at('from/Trip/empty.txt'), '');

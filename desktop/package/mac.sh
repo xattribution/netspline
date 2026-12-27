@@ -15,11 +15,12 @@ APP="$D/$APP_NAME.app"
 rm -rf "$APP" "$D/dmg" "$D/$APP_NAME.dmg"
 mkdir -p "$D/dmg" "$HERE/../../apple/build"
 cp "$D/$N-node" "$HERE/../../apple/build/$N-node"
+# COPY_PHASE_STRIP: the program is stripped by Go already, and Xcode's strip refuses it
 # Xcode doesn't open the package without this, though only the iPhone app has it inside
 [ -f "$HERE/../../apple/NetsplineKit/Go/NetsplineGo.xcframework/Info.plist" ] || sh "$HERE/../../apple/build-go.sh" mac
 DD=$(cd "$D" && pwd)/xcode
 xcodebuild -quiet -project "$HERE/../../apple/$APP_NAME.xcodeproj" -scheme "$APP_NAME Mac" -configuration Release -destination 'generic/platform=macOS' \
-  -derivedDataPath "$DD" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$V" CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath "$DD" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$V" CODE_SIGNING_ALLOWED=NO COPY_PHASE_STRIP=NO build
 cp -R "$DD/Build/Products/Release/$APP_NAME.app" "$APP"
 [ ! -f "$D/$N-tether" ] || cp "$D/$N-tether" "$APP/Contents/MacOS/"
 [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "$APP_ID" ] || { echo "the app has another ID than desktop/main.go" >&2; exit 1; }

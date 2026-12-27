@@ -106,7 +106,7 @@ func changeOn(ctx context.Context, c *acct, d aiDevice, name string, args map[st
 	var es *errStatus
 	switch {
 	case errors.As(err, &es) && es.Status == 404 && es.Msg != "not found":
-		return nil, fmt.Errorf("%s has an older version that doesn't let AIs change files. The person can update it", d.name)
+		return nil, fmt.Errorf("%s. The person has to update it before AIs can change files there", c.runs(d.id))
 	case errors.As(err, &es) && es.Status == 403 && es.Msg == errAIChange.Error():
 		return nil, fmt.Errorf("%s doesn't let AIs change files. The person can allow it on that device, on its page about AIs", d.name)
 	case errors.As(err, &es) && es.Msg != "":

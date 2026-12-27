@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -149,6 +150,65 @@ func lockState(dir string) (func(), error) {
 		return nil, err
 	}
 	return func() { _ = windows.CloseHandle(h) }, nil
+}
+
+// interruptWait is shorter than elsewhere: a process can have been started with Ctrl+C
+// switched off, and nothing tells.
+const interruptWait = 20 * time.Second
+
+// interrupt tells a process to end cleanly. Windows has no signals; what comes nearest is
+// Ctrl+C, and only a process in the same console can press it. So another start of this
+// program leaves its own console for that one's. This one has to keep its console, or every
+// program it starts later would open a window.
+func interrupt(p *os.Process) bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	c := exec.Command(exe, "app", "--interrupt="+strconv.Itoa(p.Pid))
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	var ended *exec.ExitError
+	err = c.Run()
+	return err == nil || errors.As(err, &ended) && ended.ExitCode() != 1 // the key can end the helper too
+}
+
+var (
+	freeConsole   = windows.NewLazySystemDLL("kernel32.dll").NewProc("FreeConsole")
+	attachConsole = windows.NewLazySystemDLL("kernel32.dll").NewProc("AttachConsole")
+)
+
+func interruptConsole(pid string) error {
+	n, err := strconv.ParseUint(pid, 10, 32)
+	if err != nil || n == 0 {
+		return errors.New("no such process")
+	}
+	_, _, _ = freeConsole.Call()
+	if ok, _, err := attachConsole.Call(uintptr(n)); ok == 0 {
+		return err
+	}
+	return windows.GenerateConsoleCtrlEvent(windows.CTRL_C_EVENT, 0) // to all in that console
+}
+
+func exited(p *os.Process) bool {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(p.Pid)) // p holds it, so the number is still its own
+	if err != nil {
+		return true
+	}
+	defer windows.CloseHandle(h)
+	s, err := windows.WaitForSingleObject(h, 0)
+	return err == nil && s == windows.WAIT_OBJECT_0
+}
+
+// untilGone waits until the process that started this one is gone.
+func untilGone(parent int) {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(parent))
+	if err != nil {
+		select {} // it can't be watched
+	}
+	defer windows.CloseHandle(h)
+	if s, err := windows.WaitForSingleObject(h, windows.INFINITE); err != nil || s != windows.WAIT_OBJECT_0 {
+		select {}
+	}
 }
 
 // watchTree watches a folder with all below it: one handle and one buffer, however many

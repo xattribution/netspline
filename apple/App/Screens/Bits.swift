@@ -273,8 +273,21 @@ struct Grave: View {
     }
 }
 
+extension EnvironmentValues { @Entry var close = Close() }
+
+/// Ends the sheet one is in. On the Mac `dismiss` does nothing in the toolbar of a sheet with a
+/// NavigationStack in it, so whoever shows the sheet says how it is taken away.
+struct Close {
+    var way: (() -> Void)?
+}
+
+extension View {
+    func closed(_ f: @escaping () -> Void) -> some View { environment(\.close, Close(way: f)) }
+}
+
 struct Closing: ToolbarContent {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.close) private var close
     var done = false
 
     /// With a cross on a phone, where it has no room for the word.
@@ -286,13 +299,15 @@ struct Closing: ToolbarContent {
         #endif
     }
 
+    private func end() { if let f = close.way { f() } else { dismiss() } }
+
     var body: some ToolbarContent {
         ToolbarItem(placement: done ? .confirmationAction : .cancellationAction) {
-            if !done { Self.cancel { dismiss() } } else {
+            if !done { Self.cancel(end) } else {
                 #if os(iOS)
-                    Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() }.tint(Color(.main))
+                    Button("Done", systemImage: "checkmark", role: .confirm, action: end).tint(Color(.main))
                 #else
-                    Button("Done", role: .confirm) { dismiss() }
+                    Button("Done", role: .confirm, action: end)
                 #endif
             }
         }

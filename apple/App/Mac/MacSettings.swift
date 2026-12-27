@@ -86,7 +86,7 @@
                     login = Login.on
                     Task { notes = await allowed() }
                 }
-                .sheet(isPresented: $waiting) { DriveChanges() }
+                .sheet(isPresented: $waiting) { DriveChanges().closed { waiting = false } }
             }
         }
 
@@ -184,7 +184,7 @@
                     }
                 }
                 .formStyle(.grouped)
-                .sheet(isPresented: $code) { RecoverySheet() }
+                .sheet(isPresented: $code) { RecoverySheet().closed { code = false } }
             }
         }
     }

@@ -41,6 +41,9 @@ struct Wanted: Equatable { var tab: Tabs; var stop: Stop?; var sheet: Desk.Sheet
         var query = ""
         var finding = false
         let id = UUID()
+        /// What Copy and Paste of the Edit menu do in the folder on screen, where they can.
+        struct Clip { var spot: Spot; var copy: (() -> Void)?; var paste: (([Brought]) -> Void)? }
+        @ObservationIgnored var clip: Clip?
         var tab: Tabs {
             get { trail.here.tab }
             set { trail.visit(newValue) }

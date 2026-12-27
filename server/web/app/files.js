@@ -203,7 +203,7 @@ function folder(head, body, d, path, first) {
     select: () => tools(), warm: e => live() && warm(dev, e.path), up: () => go(path ? (path.includes('/') ? fileHref(dev, parent(path)) : fileHref(dev)) : href('files')),
     del: es => data.canWrite && live() && kill(es), rename: e => data.canWrite && live() && rename(dev, e), drop: data.canWrite,
     drag: (ev, es) => drag(ev, { dev, may: x => x.dir && (x.dev === dev ? data.canWrite && !top && x.dir !== path && !es.some(e => x.dir === e.path || x.dir.startsWith(e.path + '/')) : !!host()), drop: x => (x.dev === dev ? moveInto(dev, es, x.dir).then(() => list.clear()) : copyInto(dev, es, x.dev, x.dir)) },
-      es.length === 1 && !es[0].dir && `application/octet-stream:${es[0].name.replaceAll(':', '_')}:${new URL(peerURL(dev, 'raw', { path: es[0].path, dl: 1 }), location.href)}`),
+      es.length === 1 && !es[0].dir && live() && es[0]),
   });
   const cols = h('div', { class: 'cols' });
   const bar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Folder actions', onkeydown: e => { if (e.key === 'Escape' && (list.sel.size || list.picking)) { e.preventDefault(); list.clear(); } } });

@@ -6,6 +6,7 @@ import com.netspline.app.core.AccountDevice
 import com.netspline.app.core.Arrival
 import com.netspline.app.core.ServerApi
 import com.netspline.app.core.FileChange
+import com.netspline.app.core.FoundWay
 import com.netspline.app.core.Entry
 import com.netspline.app.core.Inbound
 import com.netspline.app.core.Listing
@@ -151,6 +152,26 @@ fun linkWords(d: AccountDevice, l: Link, ctx: Context): String = when {
     d.online -> "On"
     d.lastSeen > 0 -> "Offline since ${whenAt(ctx, d.lastSeen)}"
     else -> "Offline"
+}
+
+/** What someone who asked for a faster connection to [d] is told. */
+fun foundWords(d: AccountDevice, f: FoundWay, ctx: Context): String {
+    val server = if (d.cloudflare) "Cloudflare" else ctx.graph.account.let { a -> a.state.value.server.let { if (it.isEmpty() || it == a.defaultServer) "Netspline Connect" else serverName(it) } }
+    val (over, way) = when (f.way) {
+        null -> return "${d.name} isn’t answering right now."
+        Way.HOME -> "over your home network" to "Your home network"
+        Way.TAILSCALE -> "over Tailscale" to "Tailscale"
+        Way.VPN -> "over your VPN" to "Your VPN"
+        Way.DIRECT -> "directly over the internet" to "A direct connection over the internet"
+        Way.RELAY -> "through $server" to "The connection through $server"
+    }
+    return when {
+        f.unsure -> "Not every connection could be tried just now. Try again in a moment."
+        f.changed -> "Now connected $over."
+        f.way == Way.HOME -> "Already connected $over."
+        f.only -> "$way is the only connection that works right now."
+        else -> "$way is the fastest connection right now."
+    }
 }
 
 /** All links of a device: those that take files with a code are kept in a list of their own there. */

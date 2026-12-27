@@ -106,6 +106,39 @@ func TestSendToACode(t *testing.T) {
 	eventually(t, "it is gone", func() bool { r, _ := post("/send/"+h1+"/x", ""); return r.status == 404 })
 }
 
+// A device can answer before it has read what comes, and then the server reads the rest while
+// the way to the device may still be reading as well. With -race this fails when they collide.
+func TestSendAnsweredEarly(t *testing.T) {
+	s := brokertest.NewTest(t, func(c *broker.Config) { c.Limits.MonthlyRelay = 1 << 40 })
+	d, _ := first(t, s, "ann@example.test")
+	h := strings.Repeat("a1", 16)
+	sess, _ := d.dialTunnel()
+	serve(sess, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "no need") }), nil)
+	d.call("PUT", "/v1/receives", map[string]any{"handles": []string{h}}).want(t, 200, "")
+	for _, action := range []string{"hello", "x"} {
+		for range 40 {
+			body, in := io.Pipe()
+			go func() {
+				for range 60 {
+					if _, err := in.Write(make([]byte, 50)); err != nil {
+						return
+					}
+				}
+				_ = in.Close()
+			}()
+			res, err := http.Post(s.URL+"/send/"+h+"/"+action, "", body)
+			if err != nil {
+				t.Fatal(action, err)
+			}
+			b, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if string(b) != "no need" {
+				t.Fatal(action, res.StatusCode, string(b))
+			}
+		}
+	}
+}
+
 // A code leads to the device that named it first, also while that one is off: others who
 // have the code can work out its handle.
 func TestCodeKeepsItsDevice(t *testing.T) {

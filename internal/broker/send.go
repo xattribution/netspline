@@ -1,7 +1,6 @@
 package broker
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/hex"
@@ -11,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"sync"
 	"time"
 
 	"netspline/internal/edge"
@@ -196,7 +196,7 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 		if r.ContentLength > receive.HelloMax {
 			return errBad
 		}
-		body = http.MaxBytesReader(w, body, receive.HelloMax)
+		body = &shared{ReadCloser: http.MaxBytesReader(w, body, receive.HelloMax)}
 	} else {
 		var head [sessionHead]byte
 		n, err := io.ReadFull(body, head[:])
@@ -205,10 +205,7 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 		} else if err != io.EOF && err != io.ErrUnexpectedEOF {
 			return errBad
 		}
-		body = struct {
-			io.Reader
-			io.Closer
-		}{io.MultiReader(bytes.NewReader(head[:n]), body), body}
+		body = &shared{ReadCloser: body, head: head[:n]}
 	}
 	_ = rc.SetReadDeadline(time.Time{})
 	release, ok := s.takeStream(t, &t.links, s.cfg.Limits.LinkStreams)
@@ -256,4 +253,24 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 	p.ServeHTTP(&idleWriter{ResponseWriter: w, rc: rc}, in)
 	edge.Linger(w, body)
 	return nil
+}
+
+// shared is a body that two may read from: after a request the transport can still be at it
+// while Linger is. The bodies of net/http allow that, but not what is put around them. head
+// was read from it already.
+type shared struct {
+	io.ReadCloser
+	mu   sync.Mutex
+	head []byte
+}
+
+func (b *shared) Read(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.head) > 0 {
+		n := copy(p, b.head)
+		b.head = b.head[n:]
+		return n, nil
+	}
+	return b.ReadCloser.Read(p)
 }

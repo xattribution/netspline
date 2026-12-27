@@ -42,7 +42,7 @@ On a phone the first four are at the bottom and the rest is under **More**.
 
 The people you send it to need no account. Such a link is a file drop: they see nothing of yours, and not what others sent. They drop files or whole folders on the page, or use [the sending program](transfers) for very large ones.
 
-**You can change the folder later** and the link stays the same: open the link and choose another folder. The page says **New files go to …**. What is halfway goes on there. You can bring along what has arrived, too. A link stays on the device it was made on. For another device, choose **Make another like this**. If that device says **… has an older version that can't change the folder. Update it first.**, bring it up to date.
+**You can change the folder later** and the link stays the same: open the link and choose another folder. The page says **New files go to …**. What is halfway goes on there. You can bring along what has arrived, too. A link stays on the device it was made on. For another device, choose **Make another like this**. If that device says **… runs {app} …. Update it to change the folder.**, bring it up to date.
 
 ## A shared folder for several things
 

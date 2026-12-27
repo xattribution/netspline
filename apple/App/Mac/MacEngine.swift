@@ -64,8 +64,18 @@
         }
     }
 
-    final class Delegate: NSObject, NSApplicationDelegate {
+    class Delegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         var model: Model?
+        private var sheets: (any NSObjectProtocol)?
+
+        /// A sheet doesn't keep the app from ending.
+        func applicationWillFinishLaunching(_: Notification) {
+            FirstStep.watch()
+            sheets = NotificationCenter.default.addObserver(forName: NSWindow.willBeginSheetNotification, object: nil, queue: .main) { n in
+                let w = n.object as? NSWindow
+                DispatchQueue.main.async { w?.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false } }
+            }
+        }
 
         /// Started with the Mac: only the menu bar item, until someone wants a window.
         func applicationDidFinishLaunching(_: Notification) {
@@ -83,6 +93,17 @@
         }
         func applicationDidBecomeActive(_: Notification) { model?.engine.notices.seen() }
         func applicationWillTerminate(_: Notification) { model?.engine.stop() }
+
+        // What isn't meant for a field that is being typed in comes here.
+        @objc(copy:) func copyFiles(_: Any?) { Clipboard.now?.copy?() }
+        @objc(paste:) func pasteFiles(_: Any?) { Clipboard.now?.paste?(Clipboard.read(Clipboard.board)) }
+        func validateMenuItem(_ i: NSMenuItem) -> Bool {
+            switch i.action {
+            case #selector(copyFiles): Clipboard.now?.copy != nil
+            case #selector(pasteFiles): Clipboard.now?.paste != nil && Clipboard.has()
+            default: true
+            }
+        }
 
         // the system looks along the responders for whoever fills the Quick Look panel
         nonisolated override func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { Look.now != nil } }

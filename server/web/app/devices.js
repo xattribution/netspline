@@ -12,6 +12,7 @@ export function devicesScreen(main) {
   main.append(head, body);
   const sp = split(body, { view: 'devices' });
   let sel, seen = '', drawn = '', phones = [];
+  const finders = new Map(); // by device: they stay while the rest is drawn anew
   // phones with the app from before there were accounts
   const readPhones = () => S.state.host && api('/api/devices').then(v => { phones = v; draw(); }, () => {});
   addEventListener('phones-changed', readPhones);
@@ -46,7 +47,27 @@ export function devicesScreen(main) {
     const key = JSON.stringify([d, wayTo(d), manager()]);
     if (key === seen && sp.has()) return;
     seen = key;
+    const f = finder(d), at = f.contains(document.activeElement);
+    f.was(d.link);
     sp.detail(detail(d), 'Devices');
+    if (at) f.focus({ preventScroll: true });
+  }
+  // finder has every way to the device tried right now, and says what came of it
+  function finder(d) {
+    if (finders.has(d.id)) return finders.get(d.id);
+    const note = h('span', { class: 'note' });
+    let link = null; // what it said holds for as long as this is the way
+    const show = text => { note.textContent = text; note.hidden = !text; };
+    const b = h('button', { type: 'button', class: 'row', onclick: () => busy(b, async () => {
+      link = null; show(`Trying every way to ${d.name}`); say(note.textContent);
+      let text;
+      try { const v = await post(`/api/app/devices/${encodeURIComponent(d.id)}/way`); text = v.text; await refresh(); link = v.link; } catch (x) { text = x.message; }
+      show(text); say(text);
+    }) }, icon('retry', 'lead'), h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, 'Find a faster connection'), note));
+    b.was = l => { if (link !== null && l !== link) { link = null; show(''); } };
+    show('');
+    finders.set(d.id, b);
+    return b;
   }
   function detail(d) {
     const k = kindOf(d.kind), on = reachable(d);
@@ -64,6 +85,7 @@ export function devicesScreen(main) {
         !alone && fact('Can add devices', d.manager ? 'Yes' : 'No')),
       d.folders > 0 && on ? [h('h2', {}, 'Folders'), list] : null,
       h('div', { class: 'section todo' },
+        !d.this && d.online && !['android', 'ios', 'web'].includes(d.kind) && finder(d),
         offers(d) && !(d.folders > 0 && on) && h('a', { class: 'row', href: fileHref(d.id) }, icon('files', 'lead'), h('span', { class: 'row-text' }, 'Show its files'), icon('chevron', 'go')),
         on && !['android', 'ios', 'web'].includes(d.kind) && h('a', { class: 'row', href: href('trash', [d.id]) }, icon('trash', 'lead'), h('span', { class: 'row-text' }, 'Recently deleted'), icon('chevron', 'go')),
         d.this && (!S.state.host || S.state.host.admin) && h('button', { type: 'button', class: 'row', onclick: renameThis }, icon('edit', 'lead'), h('span', { class: 'row-text' }, 'Rename')),

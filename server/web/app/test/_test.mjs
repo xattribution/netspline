@@ -591,6 +591,35 @@ await test('devices: each says in words how it is connected', { hash: '#/devices
   await p.locator('.twig').first().waitFor();
   assert.deepEqual((await p.locator('.twig .row-text > .note').allInnerTexts()).map(x => x.split(' since')[0]), ['This device', 'Home network', 'Direct', 'Through Netspline Connect', 'Offline']);
 });
+await test('devices: a faster connection is looked for when asked', { hash: '#/devices/d-nas' }, async ({ p, w, go, poke }) => {
+  const d = w.ds.find(d => d.id === 'd-nas'), find = p.getByRole('button', { name: 'Find a faster connection' }), note = find.locator('.note'), fact = p.locator('.device .row', { hasText: 'Connection' }).locator('.value');
+  Object.assign(d, { link: 'tailscale' }); poke();
+  await fact.filter({ hasText: 'Tailscale' }).waitFor();
+  let release, asked = 0;
+  w.finding = () => { asked++; return new Promise(r => { release = r; }); };
+  w.found = x => { x.link = 'home'; return { link: 'home', changed: true, text: 'Now connected over your home network.' }; };
+  await find.click();
+  await note.filter({ hasText: `Trying every way to ${d.name}` }).waitFor();
+  await find.dispatchEvent('click'); // once is enough
+  d.free = 5e11; poke(); // drawn anew meanwhile
+  await p.waitForTimeout(400);
+  assert.equal(asked, 1);
+  assert.match(await note.innerText(), /^Trying/);
+  release();
+  await note.filter({ hasText: 'Now connected over your home network.' }).waitFor();
+  assert.equal(await fact.innerText(), 'Home network');
+  assert.ok(await find.evaluate(b => b === document.activeElement), 'the keyboard stays where it was');
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  d.link = 'tailscale'; poke(); // what it said is over
+  await fact.filter({ hasText: 'Tailscale' }).waitFor();
+  assert.equal(await note.isVisible(), false);
+  w.finding = null; w.found = null;
+  await find.click();
+  await note.filter({ hasText: 'That was tried many times' }).waitFor();
+  await go('#/devices/d-desk');
+  await p.getByRole('heading', { name: 'Studio PC', level: 2 }).waitFor();
+  assert.equal(await find.count(), 0, 'nothing to find on this one');
+});
 const signs = p => p.locator('.stem .way').evaluateAll(all => all.map(x => [x.firstChild.textContent, x.lastChild.textContent]));
 await test('the sidebar says how each device is connected', { size: [1440, 900], hash: '#/files' }, async ({ p, w, poke }) => {
   await p.locator('.stem .way').first().waitFor();
@@ -1006,7 +1035,7 @@ await test('server: signing in with a password, wrong first, and Google beside i
   await p.getByRole('heading', { name: 'Files', level: 1 }).waitFor();
   assert.ok(await p.locator('.strip .tile').count() > 3, 'what is new is there');
 });
-await test('server: a link that receives files goes to the folder chosen for it, and later to another', { scene: 'nas', size: [1440, 900], hash: '#/files/d-nas/Family' }, async ({ p, w, btn }) => {
+await test('server: a link that receives files goes to the folder chosen for it, and later to another', { scene: 'nas', size: [1440, 900], hash: '#/files/d-nas/Family' }, async ({ p, w, btn, poke }) => {
   await btn('Receive files').first().click();
   await p.getByLabel('Name', { exact: true }).fill('Photos from Greta');
   await p.locator('.folder-field', { hasText: 'Family' }).click();
@@ -1022,6 +1051,11 @@ await test('server: a link that receives files goes to the folder chosen for it,
   await p.locator('.folder-field').click(); await p.locator('.pick-list').getByText('House').waitFor({ state: 'detached' });
   await p.getByLabel('Search folders').fill('offers'); await p.locator('.pick-list').getByText('Offers').click(); await btn('Save in Offers').click();
   await until(() => s.path === 'House/Offers', 'the same link, another folder');
+  for (const [v, says] of [['0.1.1', 'Atlas runs Netspline 0.1.1. Update it to change the folder.'], ['main', 'Atlas runs an older Netspline. Update it to change the folder.']]) {
+    Object.assign(w.ds[0], { stays: true, version: v }); poke(); await p.waitForResponse(/app\/state/);
+    await p.locator('.folder-field').click(); await p.getByLabel('Search folders').fill('greta'); await p.locator('.pick-list').getByText('Greta').click(); await btn('Save in Greta').click();
+    await p.getByText(says).waitFor();
+  }
 });
 await test('server: the code after Google, an invitation, and the first set-up', { scene: 'nas', before: w => { w.out = true; w.halted = { code_for: 'mara' }; } }, async ({ p, w, btn }) => {
   await p.getByLabel('Code from your authenticator app').fill('000000'); await btn('Continue').click(); await p.getByText('That code is wrong').waitFor();
