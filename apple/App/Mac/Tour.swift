@@ -462,21 +462,48 @@
                     try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
                 }
 
-                await go(at, grid)
-                let mouse = NSEvent.mouseLocation, on = Hands.spot(1, grid, w), stood = w.frame
-                w.level = .screenSaver
-                w.setFrameOrigin(NSPoint(x: mouse.x - on.x, y: mouse.y - on.y))
-                w.orderFrontRegardless()
-                await wait(1)
-                if NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) == w.windowNumber {
+                // with the real pointer, where it may be moved
+                if Hands.may {
+                    let stood = w.frame, menu = NSScreen.screens[0].visibleFrame
+                    w.setFrameOrigin(NSPoint(x: menu.minX, y: menu.maxY - stood.height))
+                    w.level = .floating
+                    NSApp.setActivationPolicy(.regular)
+                    NSApp.activate()
+                    w.makeKeyAndOrderFront(nil)
+                    await go(at, grid)
                     Hands.real = true
-                    Hands.click(w, Hands.spot(2, grid, w), drag: NSSize(width: 60, height: -60))
-                    await until("\(as_): a real drag within Netspline moves the photo") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
-                    Hands.real = false
+                    func on(_ p: NSPoint) -> NSPoint { w.convertPoint(toScreen: p) }
+                    await Hands.carry(on(Hands.spot(2, grid, w)), on(Hands.spot(1, grid, w)))
+                    await until("\(as_): the pointer carries a photo into a folder") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
                     try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
-                } else { print("not tried: a real drag, because something else is under the pointer") }
-                w.level = .normal
-                w.setFrame(stood, display: true)
+                    await go(at, grid)
+                    await Hands.tap(on(Hands.spot(2, grid, w)))
+                    await wait(1)
+                    check(desk.picked.entries.map(\.name) == ["c.jpg"], "\(as_): after that a click still chooses: \(desk.picked.entries.map(\.name))")
+                    if let d = ProcessInfo.processInfo.environment["TOUR_DESKTOP"].map({ URL(filePath: $0) }) { // the real one, only on a Mac that is nobody's
+                        let free = NSPoint(x: w.frame.maxX + 150, y: menu.midY)
+                        for (i, name, inside) in [(2, "c.jpg", ""), (0, "A folder", "in.txt")] {
+                            await go(at, grid)
+                            await Hands.carry(on(Hands.spot(i, grid, w)), free)
+                            let u = d.appending(path: name), f = inside.isEmpty ? u : u.appending(path: inside)
+                            await until("\(as_): the pointer carries \(name) to the Desktop") { ((try? Data(contentsOf: f).count) ?? 0) == (inside.isEmpty ? Int(want) : 18) }
+                            try? FileManager.default.removeItem(at: u)
+                        }
+                        let name = "carried in, \(as_).txt", u = d.appending(path: name)
+                        try Data(name.utf8).write(to: u)
+                        await wait(3)
+                        if let p = Hands.onDesktop(name) {
+                            await go(at, grid)
+                            await Hands.carry(p, on(NSPoint(x: 500, y: 120)))
+                            await until("\(as_): the pointer carries a file from the Desktop onto the empty area") { await names(home).contains(name) }
+                        } else { check(false, "\(as_): Finder says where the file is") }
+                        _ = try? await n.delete(nas, [home + "/" + name])
+                        try? FileManager.default.removeItem(at: u)
+                    }
+                    Hands.real = false
+                    w.level = .normal
+                    w.setFrame(stood, display: true)
+                } else { print("not tried: the real pointer, because this Mac doesn't let a program move it") }
 
                 // in
                 for (what, s, p, f) in [("the empty area", at, NSPoint(x: 500, y: 120), home), ("a folder", at, Hands.spot(0, grid, w), home + "/A folder"), ("an empty folder", at.into("B empty"), NSPoint(x: 500, y: 300), home + "/B empty")] {

@@ -1,0 +1,27 @@
+name: mac-pointer
+on:
+  push:
+    branches: ['gen/**']
+permissions: { contents: read }
+concurrency: { group: mac-pointer, cancel-in-progress: true }
+jobs:
+  pointer:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - run: sw_vers; ls -d /Applications/Xcode*; xcodebuild -version; system_profiler SPDisplaysDataType | grep -i resol
+      - run: apple/build-go.sh mac node
+      - name: With the real pointer
+        run: |
+          mkdir -p "$RUNNER_TEMP/seen"
+          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 3; done) & P=$!
+          TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
+          kill $P; exit $code
+      - if: always()
+        run: tail -60 apple/build/mac-tour/log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pointer, path: "${{ runner.temp }}/seen", retention-days: 2 }

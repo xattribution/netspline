@@ -7,7 +7,7 @@
     import UniformTypeIdentifiers
 
     /// What a hand does with files in the real windows. Real drags need a permission that a Mac
-    /// reached over SSH doesn't have, so the views are told of them the way AppKit does it, with
+    /// reached over SSH doesn't have, so where it is missing the views are told of them the way AppKit does it, with
     /// a pasteboard of the test's own. What another app would do with it isn't tried.
     @MainActor enum Hands {
         /// A drag as a view hears of it.
@@ -94,7 +94,7 @@
         /// What a view would begin to drag, kept instead of dragged: the system would let go of
         /// it wherever the real pointer is.
         static var begun: [NSDraggingItem] = []
-        /// Lets the system do it. No button is held down, so it lets go where the pointer is.
+        /// Lets the system do it, for the real pointer.
         nonisolated(unsafe) static var real = false
         static func keepDrags() -> Bool {
             let s = Selector(("_beginDraggingSessionWithItems:fromWindow:windowLocation:clipRect:source:isDirectTouch:isResume:resumeLocation:modifierFlags:dragType:"))
@@ -107,6 +107,41 @@
             }
             method_setImplementation(m, imp_implementationWithBlock(f))
             return true
+        }
+
+        // MARK: the real pointer
+
+        /// Needs the permission for Accessibility, which GitHub's Macs give and others don't.
+        static var may: Bool { CGPreflightPostEventAccess() }
+
+        private static func post(_ all: [(CGEventType, NSPoint, Double)]) async {
+            let h = NSScreen.screens[0].frame.height
+            await withCheckedContinuation { c in
+                Thread.detachNewThread { // the main thread is busy while something is dragged
+                    for (t, p, pause) in all {
+                        CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: t, mouseCursorPosition: CGPoint(x: p.x, y: h - p.y), mouseButton: .left)?.post(tap: .cghidEventTap)
+                        Thread.sleep(forTimeInterval: pause)
+                    }
+                    c.resume()
+                }
+            }
+        }
+
+        static func tap(_ p: NSPoint) async { await post([(.mouseMoved, p, 0.3), (.leftMouseDown, p, 0.1), (.leftMouseUp, p, 0.3)]) }
+
+        static func carry(_ a: NSPoint, _ b: NSPoint) async {
+            let way = (1...30).map { (CGEventType.leftMouseDragged, NSPoint(x: a.x + (b.x - a.x) * Double($0) / 30, y: a.y + (b.y - a.y) * Double($0) / 30), 0.03) }
+            await post([(.mouseMoved, a, 0.5), (.leftMouseDown, a, 0.4)] + way + [(.leftMouseDragged, b, 0.8), (.leftMouseUp, b, 1)])
+        }
+
+        static func onDesktop(_ name: String) -> NSPoint? {
+            let p = Process(), out = Pipe()
+            (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/osascript"), ["-e", "tell application \"Finder\" to get desktop position of item \"\(name)\" of desktop"], out)
+            guard (try? p.run()) != nil else { return nil }
+            let s = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            print("  Finder:", s.trimmingCharacters(in: .newlines))
+            let n = s.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            return n.count == 2 ? NSPoint(x: n[0], y: NSScreen.screens[0].frame.height - n[1]) : nil
         }
 
         /// Ends the test when the main thread stands still.
