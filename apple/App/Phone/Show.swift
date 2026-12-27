@@ -31,7 +31,7 @@
             (c.dataSource, c.delegate) = (self, self)
             c.currentPreviewItemIndex = files.firstIndex(of: first) ?? 0
             watch = c.observe(\.currentPreviewItemIndex, options: [.initial, .new]) { [weak self] c, _ in
-                MainActor.assumeIsolated { self?.around(c) }
+                Task { @MainActor in self?.around(c) }
             }
             // by itself it opens a picture without its bars, and nobody sees how to leave
             let n = UINavigationController(rootViewController: c)
@@ -76,7 +76,8 @@
             (watch, coming, early) = (nil, [:], [])
         }
 
-        private final class Item: NSObject, QLPreviewItem {
+        /// Not the main thread's: Quick Look reads the address on another one.
+        nonisolated private final class Item: NSObject, QLPreviewItem, Sendable {
             let previewItemURL: URL?
             let previewItemTitle: String?
             init(_ u: URL, _ t: String) { (previewItemURL, previewItemTitle) = (u, t) }

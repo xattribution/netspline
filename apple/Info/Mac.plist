@@ -8,9 +8,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.netspline.entry</string>
 			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.data</string>
-			</array>
+			<array/>
 		</dict>
 	</array>
 	<key>LSApplicationCategoryType</key>

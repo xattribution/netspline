@@ -258,7 +258,7 @@ struct FolderView: View {
 }
 
 /// A photo or video as the file it is, with its own name.
-struct Taken: Transferable {
+nonisolated struct Taken: Transferable {
     let url: URL
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .item) { got in
