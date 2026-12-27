@@ -78,6 +78,13 @@
             var row: ((Int) -> (([Brought]) -> Void)?)?
             var take: ([Brought]) -> Void = { _ in }
             private weak var lit: NSTableRowView?
+            /// The row's own way of showing it makes its text hard to read.
+            private let glow: NSView = {
+                let v = NSView()
+                v.wantsLayer = true
+                (v.layer?.cornerRadius, v.autoresizingMask) = (5, [.width, .height])
+                return v
+            }()
             override func hitTest(_: NSPoint) -> NSView? { nil } // clicks are for what is before it
 
             /// The line under the pointer that takes something itself, in all of its width.
@@ -95,9 +102,12 @@
 
             private func light(_ v: NSTableRowView?) {
                 guard v !== lit else { return }
-                lit?.isTargetForDropOperation = false
-                v?.isTargetForDropOperation = true
+                glow.removeFromSuperview()
                 lit = v
+                guard let v else { return }
+                effectiveAppearance.performAsCurrentDrawingAppearance { glow.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.25).cgColor }
+                glow.frame = v.bounds.insetBy(dx: 10, dy: 0)
+                v.addSubview(glow, positioned: .below, relativeTo: nil)
             }
 
             override func draggingEntered(_ d: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(d) }
