@@ -6,17 +6,21 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -416,4 +420,104 @@ func TestAppReplacesOneThatJustEnded(t *testing.T) {
 	} else if unlock != nil {
 		unlock()
 	}
+}
+
+// What an older program was sending goes on in the newer one, and arrives whole.
+func TestAppGoesOnSendingForTheOlder(t *testing.T) {
+	srv := brokertest.NewTest(t)
+	a := newDevice(t, srv, "Desk", "mac", true)
+	a.signIn(srv, "ann@example.test")
+	a.ready()
+	a.do("POST", "/api/app/folders", map[string]string{"path": filepath.Dir(a.write("In/x", "x"))}, 200, nil)
+	appWithin(t, "a tunnel", a.n.a.acct.isTunneled)
+	olds := []string{self(t)}
+	for _, b := range strings.Split(os.Getenv("NETSPLINE_TEST_OLD_APPS"), ",") {
+		if b != "" && !strings.HasSuffix(b, "0.1.1") { // that one couldn't send yet
+			olds = append(olds, b)
+		}
+	}
+	for i, bin := range olds {
+		in := "In " + strconv.Itoa(i)
+		a.do("POST", "/api/app/folders", map[string]string{"path": filepath.Dir(a.write(in+"/x", "x"))}, 200, nil)
+		var sh Share
+		a.do("POST", "/api/peer/this/api/shares", map[string]any{"mode": "receive", "path": in}, 200, &sh)
+		src, state := things(t, 300, 400<<20), t.TempDir()
+		api := func(open, method, at string, body, out any) {
+			t.Helper()
+			jar, _ := cookiejar.New(nil)
+			c := &http.Client{Jar: jar, Timeout: 20 * time.Second}
+			resp, err := c.Get(open)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			u, _ := url.Parse(open)
+			b, _ := json.Marshal(body)
+			req, _ := http.NewRequest(method, "http://"+u.Host+at, bytes.NewReader(b))
+			req.Header.Set(kept.Header, "1") // which every version knows
+			req.Header.Set("Origin", "http://"+u.Host)
+			if resp, err = c.Do(req); err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if b, _ := io.ReadAll(resp.Body); resp.StatusCode != 200 || json.Unmarshal(b, out) != nil {
+				t.Fatal(bin, at, resp.Status, string(b))
+			}
+		}
+		opens := func(p *started) string {
+			t.Helper()
+			var v struct{ URL string }
+			select {
+			case l := <-p.out:
+				_ = json.Unmarshal([]byte(l), &v)
+			case <-time.After(20 * time.Second):
+			}
+			if v.URL == "" {
+				t.Fatal("no address")
+			}
+			return v.URL
+		}
+		o := startApp(t, state, bin, []string{"app", "--shell"}, "TEST_VERSION=0.1.6")
+		var v sendView
+		api(opens(o), "POST", "/api/app/sends", map[string]any{"code": sh.URL, "paths": []string{src}}, &v)
+		to := filepath.Join(a.dir, in)
+		appWithin(t, "some of it is there", func() bool { return treeSize(to) > 20<<20 })
+		n := startApp(t, state, theApp(t), []string{"app", "--shell"}, "TEST_VERSION=0.1.7")
+		open := opens(n)
+		if o.running() && isRunning(t, state).PID != n.Process.Pid {
+			t.Fatal("the old one goes on")
+		}
+		var l struct{ Sends []sendView }
+		if api(open, "GET", "/api/app/sends", nil, &l); len(l.Sends) != 1 || l.Sends[0].ID != v.ID {
+			t.Fatalf("%s: the new one knows of %+v", bin, l.Sends)
+		} else if l.Sends[0].Ended != 0 && i == 0 {
+			t.Fatal("it was sent before the new one came, so this tried nothing")
+		}
+		appWithin(t, "all of it is there", func() bool {
+			if r, ok := runningApp(state); ok {
+				u, err := r.ask("")
+				if err != nil {
+					return false
+				}
+				api(u, "GET", "/api/app/sends", nil, &l)
+			}
+			return len(l.Sends) == 1 && l.Sends[0].Ended != 0
+		})
+		if x := l.Sends[0]; x.Error != "" || x.FailedCount != 0 {
+			t.Fatalf("%+v", x)
+		}
+		sameTree(t, src, filepath.Join(to, "Trip"))
+	}
+}
+
+func treeSize(dir string) (n int64) {
+	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if i, err := d.Info(); err == nil {
+				n += i.Size()
+			}
+		}
+		return nil
+	})
+	return n
 }
