@@ -53,6 +53,11 @@ class UpdateTest {
                 db.execSQL("UPDATE transfer SET local_uri = ? || substr(local_uri, instr(local_uri, '/outbox/'))", arrayOf("file://$filesDir"))
                 db.rawQuery("SELECT l_mtime FROM base WHERE path = 'one.txt'", null).use { it.moveToFirst(); File(trips, "one.txt").setLastModified(it.getLong(0)) }
             }
+            // The phone gets the update a moment after all this was planned, whenever the test runs. Work
+            // that was for a day later would otherwise be due and have run before the test looks.
+            SQLiteDatabase.openDatabase(File(noBackupFilesDir, "androidx.work.workdb").path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.execSQL("UPDATE WorkSpec SET last_enqueue_time = last_enqueue_time + ? - (SELECT max(last_enqueue_time) FROM WorkSpec) WHERE last_enqueue_time > 0", arrayOf(System.currentTimeMillis()))
+            }
         }
 
         /** Opens only with the name it was sealed under, as the Android Keystore does. */
