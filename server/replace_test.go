@@ -48,7 +48,12 @@ func TestMain(m *testing.M) {
 			if err := c.Start(); err != nil {
 				os.Exit(1)
 			}
-			time.Sleep(time.Second)
+			for range 600 { // the test says when, by a file
+				if _, err := os.Stat(filepath.Join(os.Getenv("NETSPLINE_STATE"), "crash")); err == nil {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
 			os.Exit(0)
 		}
 	}
@@ -299,6 +304,9 @@ func TestAppEndsWithItsShell(t *testing.T) {
 	s := startApp(t, state, self(t), []string{"crash", theApp(t)})
 	s.opens(t)
 	r := isRunning(t, state)
+	if err := os.WriteFile(filepath.Join(state, "crash"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	appWithin(t, "the shell is gone", func() bool { return !s.running() })
 	appWithin(t, "the program ends too", func() bool { return !r.alive() })
 	appWithin(t, "and lets go of its folder", func() bool {
