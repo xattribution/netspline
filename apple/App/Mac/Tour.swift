@@ -491,6 +491,21 @@
                     }
                     defer { if let mon { NSEvent.removeMonitor(mon) } }
                     func on(_ p: NSPoint) -> NSPoint { w.convertPoint(toScreen: p) }
+                    if env["TOUR_TRACE"] != nil, let d = env["TOUR_DESKTOP"].map({ URL(filePath: $0) }) {
+                        let a = Hands.spot(0, grid, w), free = NSPoint(x: w.frame.maxX + 70, y: menu.midY)
+                        for (what, first) in [("4 down", NSPoint(x: a.x, y: a.y - 4)), ("4 right", NSPoint(x: a.x + 4, y: a.y)), ("20 down", NSPoint(x: a.x, y: a.y - 20)), ("20 right", NSPoint(x: a.x + 20, y: a.y)), ("60 down", NSPoint(x: a.x + 5, y: a.y - 60))] {
+                            await go(at, grid)
+                            print("  aims", what)
+                            await Hands.carry(on(a), free, first: on(first))
+                            await wait(2)
+                            let there = ((try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []).filter { !$0.hasPrefix(".") }
+                            print("  on the Desktop:", there)
+                            for f in there { try? FileManager.default.removeItem(at: d.appending(path: f)) }
+                        }
+                        if grid { return }
+                        w.level = .normal
+                        continue
+                    }
                     let from = Hands.spot(2, grid, w), into = Hands.spot(1, grid, w)
                     for (what, by, to) in [("straight", nil, into), ("around", NSPoint(x: from.x + 120, y: from.y - 80), into)] + (grid ? [] : [("onto another column", nil, NSPoint(x: into.x + 560, y: into.y))]) as [(String, NSPoint?, NSPoint)] {
                         await go(at, grid)

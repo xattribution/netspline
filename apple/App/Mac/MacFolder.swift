@@ -327,7 +327,10 @@
         }
 
         private func put(_ all: [Brought], _ folder: Entry) { model.put(all, into: Spot(device: spot.device, path: folder.path), undo: undo) }
-        private func carried(_ e: Entry) -> Carried { Carried(device: spot.device, entry: e, here: model.own(spot.device, e.path)) }
+        private func carried(_ e: Entry) -> Carried {
+            if ProcessInfo.processInfo.environment["TOUR_TRACE"] != nil, NSApp.currentEvent?.type == .leftMouseDragged || NSApp.currentEvent?.type == .leftMouseDown { print("  carried", e.name, NSApp.currentEvent?.locationInWindow ?? .zero, "\n" + Thread.callStackSymbols.prefix(45).map { "  trace " + $0 }.joined(separator: "\n")) }
+            return Carried(device: spot.device, entry: e, here: model.own(spot.device, e.path))
+        }
     }
 
     /// Takes what is let go over it, if it can.

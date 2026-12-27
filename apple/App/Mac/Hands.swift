@@ -129,9 +129,9 @@
 
         static func tap(_ p: NSPoint) async { await post([(.mouseMoved, p, 0.3), (.leftMouseDown, p, 0.1), (.leftMouseUp, p, 0.3)]) }
 
-        static func carry(_ a: NSPoint, _ b: NSPoint, by c: NSPoint? = nil) async {
+        static func carry(_ a: NSPoint, _ b: NSPoint, by c: NSPoint? = nil, first: NSPoint? = nil) async {
             func way(_ a: NSPoint, _ b: NSPoint) -> [(CGEventType, NSPoint, Double)] { (1...30).map { (.leftMouseDragged, NSPoint(x: a.x + (b.x - a.x) * Double($0) / 30, y: a.y + (b.y - a.y) * Double($0) / 30), 0.03) } }
-            await post([(.mouseMoved, a, 0.5), (.leftMouseDown, a, 0.4)] + (c.map { way(a, $0) + way($0, b) } ?? way(a, b)) + [(.leftMouseDragged, b, 0.8), (.leftMouseUp, b, 1)])
+            await post([(.mouseMoved, a, 0.5), (.leftMouseDown, a, 0.4)] + (first.map { [(.leftMouseDragged, $0, 0.05)] } ?? []) + (c.map { way(a, $0) + way($0, b) } ?? way(a, b)) + [(.leftMouseDragged, b, 0.8), (.leftMouseUp, b, 1)])
         }
 
         static func onDesktop(_ name: String) -> NSPoint? {
