@@ -11,10 +11,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -361,5 +363,57 @@ func TestAppVersionsReplace(t *testing.T) {
 				t.Errorf("%q and %q replace each other without end", a, b)
 			}
 		}
+	}
+}
+
+// The Mac app tells its program to end a second time after eight seconds, and a Mac that shuts
+// down tells everyone. The drive can take longer than that to send what waits.
+func TestAppEndsCleanlyWhenToldTwice(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("there are no signals")
+	}
+	state := t.TempDir()
+	a := startApp(t, state, self(t), []string{"app", "--shell"}, "TEST_VERSION=0.1.6")
+	r := isRunning(t, state)
+	c, err := net.Dial("tcp", r.Addr) // a request that isn't over keeps it for a while
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_, _ = io.WriteString(c, "POST /ticket HTTP/1.1\r\nHost: "+r.Addr+"\r\n")
+	time.Sleep(200 * time.Millisecond)
+	_ = a.in.Close()
+	time.Sleep(time.Second)
+	if !a.running() {
+		t.Fatal("it was too quick for this test")
+	}
+	if err := a.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	<-a.end
+	if a.ProcessState.ExitCode() != 0 {
+		t.Fatal("it was cut off: ", a.ProcessState)
+	}
+	if _, err := os.Stat(filepath.Join(state, "app.json")); err == nil {
+		t.Fatal("it left app.json")
+	}
+}
+
+// It can end by itself between the last look and being told to.
+func TestAppReplacesOneThatJustEnded(t *testing.T) {
+	gone := startApp(t, t.TempDir(), self(t), []string{"old-app"})
+	pid := gone.Process.Pid
+	_ = gone.Process.Kill()
+	<-gone.end
+	const secret = "a secret"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, kept.Alive+" "+proof(secret, "alive", r.URL.Query().Get("n")))
+	}))
+	defer srv.Close()
+	r := appRun{Addr: strings.TrimPrefix(srv.URL, "http://"), Secret: secret, PID: pid}
+	if unlock, err := r.replace(t.TempDir()); err != nil {
+		t.Fatal(err)
+	} else if unlock != nil {
+		unlock()
 	}
 }

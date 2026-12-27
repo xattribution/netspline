@@ -108,6 +108,9 @@ func (r appRun) replace(state string) (func(), error) {
 		if kill {
 			log.Printf("process %d didn't end by itself", r.PID)
 			if p.Kill() != nil {
+				if exited(p) {
+					return nil, nil
+				}
 				return nil, failed
 			}
 			wait = 5 * time.Second

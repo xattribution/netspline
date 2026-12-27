@@ -298,7 +298,9 @@ func appMain(args []string) error {
 	case <-ctx.Done():
 	case err = <-errc:
 	}
-	stop() // from here on a signal ends it at once
+	stop()
+	// told once more, it still ends cleanly: endMost is what limits it
+	signal.Notify(make(chan os.Signal, 1), os.Interrupt, syscall.SIGTERM)
 	last := time.AfterFunc(endMost, func() { log.Fatal("took too long to end") })
 	defer last.Stop()
 	s.stopSends()
