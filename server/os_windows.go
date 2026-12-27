@@ -153,7 +153,7 @@ func lockState(dir string) (func(), error) {
 }
 
 // interrupt tells a process to end cleanly. Windows has no signals; what comes nearest is
-// Ctrl+Break, and only a process in the same console can press it. So another start of this
+// Ctrl+C, and only a process in the same console can press it. So another start of this
 // program leaves its own console for that one's. This one has to keep its console, or every
 // program it starts later would open a window.
 func interrupt(p *os.Process) bool {
@@ -182,7 +182,7 @@ func interruptConsole(pid string) error {
 	if ok, _, err := attachConsole.Call(uintptr(n)); ok == 0 {
 		return err
 	}
-	return windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, 0) // to all in that console
+	return windows.GenerateConsoleCtrlEvent(windows.CTRL_C_EVENT, 0) // to all in that console
 }
 
 func exited(p *os.Process) bool {
