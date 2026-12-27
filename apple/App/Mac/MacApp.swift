@@ -15,6 +15,15 @@
                         exit(0)
                     }
                 }
+                if CommandLine.arguments.contains("--edit") {
+                    setlinebuf(stdout)
+                    Task {
+                        try? await Task.sleep(for: .seconds(3))
+                        await Tour.edit(Model.only!)
+                        Model.only!.engine.stop()
+                        exit(0)
+                    }
+                }
             #endif
             NetsplineApp.main()
         }

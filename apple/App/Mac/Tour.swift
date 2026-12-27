@@ -1,6 +1,7 @@
 #if os(macOS) && DEBUG
     import AppKit
     import NetsplineKit
+    import Quartz
     import SwiftUI
 
     /// Walks through the screens and takes a picture of each, also over SSH, where nobody is
@@ -19,6 +20,38 @@
             if let m = NSApp.mainMenu { say(m, 0) }
         }
 
+        /// Copy and Paste in the menus of the real app: Netspline --edit, signed in by the tour.
+        static func edit(_ m: Model) async {
+            let n = m.calls
+            if Desk.front == nil { m.engine.open?(id: "main") } // over SSH none comes by itself
+            for _ in 0..<60 where m.state?.phase != .ready || m.devices.first(where: { $0.name == "Atlas" })?.online != true || Desk.front == nil { await wait(0.5) }
+            guard let nas = m.devices.first(where: { $0.name == "Atlas" })?.id, let desk = Desk.front, let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { $0.items.contains { $0.action == Selector(("paste:")) } }) else {
+                return check(false, "the app has a window and an Edit menu")
+            }
+            func item(_ s: String) -> Bool { // whether it can be chosen, and chooses it
+                menu.update()
+                guard let i = menu.items.firstIndex(where: { $0.action == Selector((s)) }), menu.items[i].isEnabled else { return false }
+                menu.performActionForItem(at: i)
+                return true
+            }
+            let name = "from the menu.txt", from = URL.temporaryDirectory.appending(path: name), clip = NSPasteboard.withUniqueName()
+            try? Data(name.utf8).write(to: from)
+            Clipboard.board = clip
+            clip.writeObjects([from as NSURL])
+            desk.trail.visit(.files, .folder(Spot(device: nas, path: "Family")))
+            await wait(3)
+            check(!item("copy:"), "Copy can't be chosen while nothing is")
+            check(item("paste:"), "Paste can be chosen in the menu")
+            var there = false
+            for _ in 0..<16 where !there {
+                await wait(0.5)
+                there = ((try? await n.list(nas, "Family"))?.entries ?? []).contains { $0.name == name }
+            }
+            check(there, "and pastes")
+            _ = try? await n.delete(nas, ["Family/" + name])
+            print("ENDED")
+        }
+
         /// Nothing limits its size, and it acts as the one in front.
         private final class Plain: NSWindow {
             override func constrainFrameRect(_ r: NSRect, to _: NSScreen?) -> NSRect { r }
@@ -35,9 +68,16 @@
             let app = NSApplication.shared, m = Model(engine: Engine())
             Carried.calls = m.engine.calls
             m.follow()
+            let d = Ending() // it is what lets Quick Look in
+            d.model = m
+            app.delegate = d
+            d.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
             Task {
-                do { try await walk(m) } catch { print("TOUR FAILED", error) }
+                do {
+                    try await CommandLine.arguments.contains("hands") ? hands(m, d) : walk(m, d)
+                } catch { print("TOUR FAILED", error) }
                 m.engine.stop()
+                print("ENDED")
                 exit(0)
             }
             app.run()
@@ -48,6 +88,7 @@
             (c.sizingOptions, c.sceneBridgingOptions) = ([], .all)
             let x = Plain(contentRect: NSRect(x: 0, y: 0, width: w, height: h), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             x.isReleasedWhenClosed = false
+            x.identifier = .init("main tour")
             x.contentViewController = c
             x.setFrame(NSRect(x: 0, y: 0, width: w, height: h), display: true)
             x.makeKeyAndOrderFront(nil)
@@ -109,7 +150,7 @@
 
         // MARK: the way
 
-        private static func walk(_ m: Model) async throws {
+        private static func walk(_ m: Model, _ end: Ending) async throws {
             let env = ProcessInfo.processInfo.environment, n = m.calls
             var desk = Desk(), w = window(Root(desk: desk).environment(\.model, m))
             for _ in 0..<40 where m.state == nil { await wait(0.25) }
@@ -262,6 +303,7 @@
             try await both("33-first-code", c)
             c.close()
             try await act(m, nas, mac)
+            try await hands(m, end)
             w.setFrame(NSRect(x: 0, y: 0, width: 1180, height: 760), display: true)
             desk.trail.visit(.transfers)
             await wait(3)
@@ -323,6 +365,243 @@
             await m.run { try await $0.setDrive(false) }
             let here = await m.real(mac, note)
             check(here?.path.hasSuffix("Documents/note.txt") == true, "this Mac's own file is opened where it is: \(here?.path ?? "nothing")")
+        }
+
+        // MARK: with the mouse and the keys
+
+        private static func hands(_ m: Model, _ end: Ending) async throws {
+            Hands.watch()
+            guard Hands.keepDrags() else { return check(false, "drags can be kept from beginning") }
+            for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
+            await m.refresh()
+            for _ in 0..<40 where m.devices.first(where: { $0.name == "Atlas" })?.online != true { await wait(0.5) }
+            guard let nas = m.devices.first(where: { $0.name == "Atlas" })?.id, let mac = m.state?.device.id else { return check(false, "there is Atlas") }
+            let n = m.calls, tmp = URL.temporaryDirectory.appending(path: UUID().uuidString), home = "Documents/Hands", at = Spot(device: nas, path: home)
+            func dir(_ s: String) throws -> URL {
+                let u = tmp.appending(path: s + " " + UUID().uuidString.prefix(4))
+                try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+                return u
+            }
+            func file(_ name: String) throws -> URL {
+                let u = try dir("from").appending(path: name)
+                try Data(name.utf8).write(to: u)
+                return u
+            }
+            func names(_ p: String) async -> [String] { ((try? await n.list(nas, p))?.entries ?? []).map(\.name).sorted() }
+            func until(_ what: String, _ f: () async -> Bool) async {
+                for _ in 0..<16 { if await f() { return check(true, what) }; await wait(0.5) }
+                check(false, what)
+            }
+            _ = try? await n.delete(nas, [home])
+            try await n.makeFolder(nas, home)
+            for f in ["A folder", "B empty"] { try await n.makeFolder(nas, home + "/" + f) }
+            try await n.copy(from: nas, "Documents/Budget 2027.txt", to: nas, home + "/A folder/in.txt")
+            let pics = try await n.list(nas, "Photos/Canada 2026").entries.filter { $0.ext == "jpg" }
+            for (p, to) in zip(pics, ["c.jpg", "d.jpg"]) { try await n.copy(from: nas, p.path, to: nas, home + "/" + to) }
+            await until("the folder for this is ready") { await names(home) == ["A folder", "B empty", "c.jpg", "d.jpg"] }
+            UserDefaults.standard.set(false, forKey: "beside") // it fetches what is chosen
+            let desk = Desk(), w = window(Root(desk: desk).environment(\.model, m))
+            func go(_ s: Spot, _ grid: Bool) async {
+                UserDefaults.standard.set(grid, forKey: "grid")
+                desk.trail.visit(.files)
+                await wait(0.5)
+                desk.trail.visit(.files, .folder(s))
+                await wait(2.5)
+            }
+            func size(_ s: String) async -> Int64 { ((try? await n.list(nas, home))?.entries.first { $0.name == s })?.size ?? -1 }
+            func edit(_ s: String) -> Bool { // as the menu does it: along the responders, and the delegate last
+                let s = Selector((s))
+                if w.firstResponder?.tryToPerform(s, with: nil) == true { return true }
+                guard let d = NSApp.delegate as? NSObject, d.responds(to: s) else { return false }
+                d.perform(s, with: nil)
+                return true
+            }
+
+            for grid in [false, true] {
+                let as_ = grid ? "icons" : "the list"
+                // out
+                await go(at, grid)
+                Hands.begun = []
+                Hands.click(w, Hands.spot(2, grid, w), drag: NSSize(width: 60, height: -60))
+                await wait(1.5)
+                check(Hands.begun.count == 1, "\(as_): a photo can be dragged: \(Hands.begun.count)")
+                let photo = Hands.begun, want = await size("c.jpg")
+                if let i = photo.first {
+                    let u = await Hands.finder(i, into: try dir("Desktop")), b = u.flatMap { try? Data(contentsOf: $0) } ?? Data()
+                    check(u?.lastPathComponent == "c.jpg" && Int64(b.count) == want && NSImage(data: b) != nil, "\(as_): Finder gets the photo: \(u?.lastPathComponent ?? "nothing"), \(b.count) of \(want) bytes")
+                }
+                await go(at, grid) // the clicks are over
+                Hands.begun = []
+                Hands.click(w, Hands.spot(0, grid, w), drag: NSSize(width: 60, height: -60))
+                await wait(1.5)
+                if let i = Hands.begun.first {
+                    let u = await Hands.finder(i, into: try dir("Desktop"))
+                    check(u?.lastPathComponent == "A folder" && u.map { FileManager.default.fileExists(atPath: $0.appending(path: "in.txt").path) } == true, "\(as_): Finder gets a folder as a folder")
+                } else { check(false, "\(as_): a folder can be dragged") }
+                await go(at, grid)
+                key(w, "\u{F701}", 125, .function)
+                await wait(0.4)
+                if grid { key(w, "a", 0, .command) } else { _ = edit("selectAll:") }
+                await wait(0.8)
+                Hands.begun = []
+                Hands.click(w, Hands.spot(3, grid, w), drag: NSSize(width: 60, height: -60))
+                await wait(1.5)
+                let to = try dir("Desktop")
+                for i in Hands.begun { _ = await Hands.finder(i, into: to) }
+                let came = ((try? FileManager.default.contentsOfDirectory(atPath: to.path)) ?? []).sorted()
+                let full = (try? Data(contentsOf: to.appending(path: "c.jpg")).count).map(Int64.init) == want
+                check(came == ["A folder", "B empty", "c.jpg", "d.jpg"] && full, "\(as_): Finder gets all that is chosen: \(came) of \(desk.picked.entries.count), \(Hands.begun.count) dragged")
+
+                // within Netspline
+                if let i = photo.first?.item as? any NSPasteboardWriting {
+                    await go(at, grid)
+                    Opened.clear()
+                    let ok = await Hands.drop(Hands.board([i]), at: Hands.spot(1, grid, w), in: w)
+                    await until("\(as_): a photo let go on a folder here is moved into it: \(ok)") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
+                    check(Opened.size() == 0, "\(as_): nothing was fetched for that")
+                    try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                }
+
+                await go(at, grid)
+                let mouse = NSEvent.mouseLocation, on = Hands.spot(1, grid, w), stood = w.frame
+                w.level = .screenSaver
+                w.setFrameOrigin(NSPoint(x: mouse.x - on.x, y: mouse.y - on.y))
+                w.orderFrontRegardless()
+                await wait(1)
+                if NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) == w.windowNumber {
+                    Hands.real = true
+                    Hands.click(w, Hands.spot(2, grid, w), drag: NSSize(width: 60, height: -60))
+                    await until("\(as_): a real drag within Netspline moves the photo") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
+                    Hands.real = false
+                    try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                } else { print("not tried: a real drag, because something else is under the pointer") }
+                w.level = .normal
+                w.setFrame(stood, display: true)
+
+                // in
+                for (what, s, p, f) in [("the empty area", at, NSPoint(x: 500, y: 120), home), ("a folder", at, Hands.spot(0, grid, w), home + "/A folder"), ("an empty folder", at.into("B empty"), NSPoint(x: 500, y: 300), home + "/B empty")] {
+                    await go(s, grid)
+                    let name = "from Finder on \(what), \(as_).txt", ok = await Hands.drop(Hands.board([try file(name) as NSURL, try file("2 " + name) as NSURL]), at: p, in: w)
+                    await until("\(as_): two files from Finder arrive on \(what): \(ok)") { let l = await names(f); return l.contains(name) && l.contains("2 " + name) }
+                    check(m.copies.contains { $0.name == name }, "\(as_): Transfers has them")
+                    _ = try? await n.delete(nas, [f + "/" + name, f + "/2 " + name])
+                }
+
+                // copy and paste
+                let clip = NSPasteboard.withUniqueName()
+                Clipboard.board = clip
+                await go(at, grid)
+                let name = "pasted, \(as_).txt"
+                clip.clearContents()
+                clip.writeObjects([try file(name) as NSURL])
+                check(edit("paste:"), "\(as_): Paste is there")
+                await until("\(as_): a file copied in Finder is pasted") { await names(home).contains(name) }
+                _ = try? await n.delete(nas, [home + "/" + name])
+                await go(at, grid)
+                Hands.click(w, Hands.spot(2, grid, w))
+                await wait(1)
+                check(desk.picked.entries.map(\.name) == ["c.jpg"] && edit("copy:"), "\(as_): Copy is there: \(desk.picked.entries.map(\.name))")
+                await until("\(as_): Finder can paste it") { clip.string(forType: .fileURL).flatMap { URL(string: $0) }.flatMap { try? Data(contentsOf: $0) }.map { Int64($0.count) } == want }
+                await go(at.into("A folder"), grid)
+                _ = edit("paste:")
+                await until("\(as_): what was copied here is pasted in another folder") { await names(home + "/A folder") == ["c.jpg", "in.txt"] }
+                await go(at.into("A folder"), grid)
+                _ = edit("paste:")
+                await until("\(as_): and once more with a number") { await names(home + "/A folder") == ["c 2.jpg", "c.jpg", "in.txt"] }
+                _ = try? await n.delete(nas, [home + "/A folder/c.jpg", home + "/A folder/c 2.jpg"])
+                clip.releaseGlobally()
+            }
+
+            // Quick Look
+            func shown() async -> URL? {
+                guard QLPreviewPanel.sharedPreviewPanelExists(), let i = QLPreviewPanel.shared().currentPreviewItem else { return nil }
+                nonisolated(unsafe) let x = i
+                return await Task.detached { x.previewItemURL }.value // as Quick Look does
+            }
+            func card(_ u: URL?) -> Bool { u?.lastPathComponent.hasPrefix("Card") == true && u.flatMap { NSImage(contentsOf: $0) } != nil }
+            desk.look.show(m, mac, [Entry(path: "Documents/Taxes", dir: true, mtime: .now)])
+            await wait(3)
+            check(await shown()?.lastPathComponent == "Taxes", "Quick Look opens a folder of this Mac")
+            QLPreviewPanel.shared().orderOut(nil)
+            await wait(1)
+            desk.look.show(m, nas, [try await n.list(nas, "Photos").entries.first { $0.dir }!])
+            let first = await shown()
+            if let first { try? FileManager.default.copyItem(at: first, to: out.appending(path: "41-look-folder.png")) }
+            check(card(first), "of another device's folder it says at once what is known")
+            await until("and then what is in it") { let u = await shown(); return card(u) && u != first }
+            QLPreviewPanel.shared().orderOut(nil)
+            await wait(1)
+            let two = try await n.list(nas, home).entries.filter { $0.ext == "jpg" }
+            Opened.clear()
+            desk.look.show(m, nas, two)
+            QLPreviewPanel.shared().currentPreviewItemIndex = 1
+            await until("of several it stays with the one that is looked at") { await shown()?.lastPathComponent == two[1].name && QLPreviewPanel.shared().currentPreviewItemIndex == 1 }
+            QLPreviewPanel.shared().orderOut(nil)
+            await wait(1)
+            desk.look.show(m, nas, [Entry(path: "Photos/not there.jpg", size: 5, mtime: .now, kind: "image")])
+            await until("of a file that can't be fetched it says so") { card(await shown()) }
+            QLPreviewPanel.shared().orderOut(nil)
+            await wait(1)
+            Opened.clear()
+            for grid in [false, true] {
+                await go(at, grid)
+                Hands.click(w, Hands.spot(2, grid, w), count: 2)
+                await until("a double click opens another device's photo, \(grid ? "icons" : "the list")") { let u = await shown(); return u?.lastPathComponent == "c.jpg" && u.flatMap { NSImage(contentsOf: $0) } != nil }
+                QLPreviewPanel.shared().orderOut(nil)
+                await wait(1)
+            }
+
+            // a sheet can always be closed, and doesn't keep the app
+            let gone = Entry(path: home + "/not there.txt", mtime: .now), make = NSPoint(x: 407, y: 32), cancel = NSPoint(x: 314, y: 32)
+            func closes(_ what: String, _ f: (NSWindow) async -> Void) async {
+                await until("\(what): the sheet opens") { w.attachedSheet != nil }
+                await wait(1.5)
+                guard let s = w.attachedSheet else { return }
+                await f(s)
+                for _ in 0..<10 where w.attachedSheet != nil { await wait(0.3) }
+                check(desk.sheet == nil && w.attachedSheet !== s, "\(what): the sheet closes")
+                (desk.sheet, m.trouble) = (nil, nil)
+                for _ in 0..<10 where w.attachedSheet != nil { await wait(0.3) }
+            }
+            for (what, tries, pause) in [("Cancel", false, 0.0), ("Cancel after an error", true, 2.5), ("Cancel while the link is made", true, 0.0)] {
+                desk.sheet = .share(nas, gone)
+                await closes(what) { s in
+                    if tries { Hands.press(s, make) }
+                    if pause > 0 { await wait(pause) }
+                    if pause > 0 { look = "error"; try? await shot("23-share", w) }
+                    Hands.press(s, cancel)
+                }
+            }
+            desk.sheet = .share(nas, gone)
+            await closes("Cancel with a message waiting") { s in
+                m.trouble = "Something else went wrong."
+                await wait(1)
+                Hands.press(s, cancel)
+            }
+            desk.sheet = .share(nas, gone)
+            await closes("Escape") { key($0, "\u{1B}", 53) }
+            for (what, s) in [("Copy To", Desk.Sheet.copy(nas, [gone])), ("Move", .move(nas, [gone])), ("Receive Files", .receive(nil))] {
+                desk.sheet = s
+                await closes(what) {
+                    key($0, "\u{1B}", 53) // where one can search, the first only ends that
+                    await wait(1)
+                    if w.attachedSheet === $0 { key($0, "\u{1B}", 53) }
+                }
+            }
+            for (what, s) in [("Info", Desk.Sheet.info(nas, gone)), ("Add Device", .addDevice)] {
+                desk.sheet = s
+                await closes(what) { key($0, "\r", 36) }
+            }
+            desk.sheet = .share(nas, gone)
+            await wait(2)
+            let before = end.asked
+            NSApp.terminate(nil)
+            await wait(1)
+            check(end.asked == before + 1, "the app can be ended with a sheet open")
+            desk.sheet = nil
+            await wait(1)
+            _ = try? await n.delete(nas, [home])
+            try? FileManager.default.removeItem(at: tmp)
         }
     }
 #endif
