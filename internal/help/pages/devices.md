@@ -42,6 +42,7 @@ You can have every way tried right now instead of waiting for the next look.
 | Tailscale is the fastest connection right now. | Another way works too, and it's slower |
 | Tailscale is the only connection that works right now. | No other way got through. If both devices are at home, [see what can block it](trouble-reach#its-slow) |
 | Attic NAS isn't answering right now. | [Go through this list](trouble-reach) |
+| Not every connection could be tried just now. Try again in a moment. | There was no time to compare them all, for example because {app} was already looking. The connection stays as it was |
 | That was tried many times just now. Try again in a minute. | It can be done ten times a minute |
 
 The button is there for computers and NAS devices that are on. In a browser that shows your server, it's the server that looks for a better way to the device. The way from the browser to the server stays the same.

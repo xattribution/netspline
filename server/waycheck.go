@@ -125,7 +125,8 @@ type wayFound struct {
 	Link       string `json:"link"` // "": it doesn't answer
 	Cloudflare bool   `json:"cloudflare,omitempty"`
 	Changed    bool   `json:"changed"`
-	Only       bool   `json:"only,omitempty"` // no other way works
+	Only       bool   `json:"only,omitempty"`   // no other way works
+	Unsure     bool   `json:"unsure,omitempty"` // there was no time to try them all
 	Text       string `json:"text"`
 }
 
@@ -177,7 +178,7 @@ func (p *peer) check(ctx context.Context) wayFound {
 		}
 		p.mu.Unlock()
 		if !sleep(ctx, 50*time.Millisecond) {
-			return wayFound{Link: was}
+			return wayFound{Link: was, Unsure: true}
 		}
 	}
 	rt := p.route
@@ -187,7 +188,7 @@ func (p *peer) check(ctx context.Context) wayFound {
 		p.looking, p.since = false, time.Now()
 		p.mu.Unlock()
 	}()
-	if rt != nil && (!p.lists(rt) || !p.answers(ctx, rt)) {
+	if rt != nil && (!p.lists(rt) || !p.holds(ctx, rt)) {
 		p.cut(rt)
 		rt = nil
 	}
@@ -204,7 +205,9 @@ func (p *peer) check(ctx context.Context) wayFound {
 		}
 	}
 	out := wayFound{Link: p.link()}
-	out.Changed, out.Only = out.Link != was, only && out.Link == was
+	out.Changed = out.Link != was
+	out.Unsure = ctx.Err() != nil && !out.Changed && out.Link != linkHome
+	out.Only = only && !out.Changed && !out.Unsure
 	if out.Link == linkRelay {
 		p.c.mu.Lock()
 		d := p.c.devices[p.id]
@@ -212,6 +215,19 @@ func (p *peer) check(ctx context.Context) wayFound {
 		p.c.mu.Unlock()
 	}
 	return out
+}
+
+// holds: rt still answers, or carries something. What is under way on it breaks off when it
+// is given up, so one refused connection isn't enough for that.
+func (p *peer) holds(ctx context.Context, rt *peerRoute) bool {
+	was := rt.moved.Load()
+	if p.answers(ctx, rt) {
+		return true
+	}
+	if !rt.active() {
+		return false
+	}
+	return sleep(ctx, time.Second) && rt.moved.Load() != was || p.answers(ctx, rt)
 }
 
 // active: requests are under way on it.
@@ -223,6 +239,8 @@ func (f wayFound) words(name, from, server string) string {
 	via := map[string]string{linkHome: "over your home network", linkTailscale: "over Tailscale", linkVPN: "over your VPN", linkDirect: "directly over the internet", linkRelay: "through " + server}[f.Link]
 	way := map[string]string{linkHome: "Your home network", linkTailscale: "Tailscale", linkVPN: "Your VPN", linkDirect: "A direct connection over the internet", linkRelay: "The connection through " + server}[f.Link]
 	switch {
+	case f.Unsure:
+		return "Not every connection could be tried just now. Try again in a moment."
 	case f.Link == "":
 		return name + " isn\u2019t answering right now."
 	case from != "" && f.Changed:
