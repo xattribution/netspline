@@ -78,13 +78,13 @@ fun linkOf(d: AccountDevice): String {
     val places by ctx.graph.places.list.collectAsState()
     val conn = (places.firstOrNull { it.id == Place.DEVICE + d.id } as? Place.Device)?.conn
     val l by remember(conn) { conn?.status ?: MutableStateFlow<Link>(Link.Unknown) }.collectAsState()
-    // while it is on screen, about each minute
+    // while it is on screen; peek says itself how often that needs anything
     val owner = LocalLifecycleOwner.current
     if (conn != null && d.online) LaunchedEffect(conn, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 runCatching { conn.peek() }.onFailure { if (it is CancellationException) throw it }
-                delay(60_000)
+                delay(5_000)
             }
         }
     }
@@ -150,6 +150,8 @@ class DevicePane(val id: String, name: String) : Pane(name) {
         val run = rememberRun()
         var naming by remember { mutableStateOf(false) }
         var removing by remember { mutableStateOf(false) }
+        val find = rememberRun()
+        var found by remember { mutableStateOf<Pair<String, String>?>(null) } // what it said, and the connection it said it of
         val d = s.devices.firstOrNull { it.id == id }
         if (d == null) { Empty("That device isn’t on your account any more"); return }
         val place = Place.DEVICE + d.id
@@ -177,6 +179,19 @@ class DevicePane(val id: String, name: String) : Pane(name) {
                 }
             }
             Column(Modifier.outsetLines().padding(top = 20.dp)) {
+                val now = linkOf(d)
+                if (on && !d.isThis) Line(
+                    "Find a faster connection", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    note = if (find.busy) "Trying every way to ${d.name}" else find.error ?: found?.takeIf { it.second == now }?.first,
+                    lead = { LeadIcon(Ic.retry) }, min = 52.dp,
+                ) {
+                    find.go(d.name) {
+                        found = null
+                        val c = (g.places.get(place) as? Place.Device)?.conn ?: return@go
+                        val f = c.check()
+                        found = foundWords(d, f, ctx) to linkWords(d, c.status.value, ctx)
+                    }
+                }
                 if (on) Line("Recently deleted", lead = { LeadIcon(Ic.trash) }, go = true, min = 52.dp) { shell.go(Dest.TRASH) }
                 if (d.isThis) Line("Rename", lead = { LeadIcon(Ic.edit) }, min = 52.dp) { naming = true }
                 if (d.isThis) Line("Settings", lead = { LeadIcon(Ic.gear) }, go = true, min = 52.dp) { shell.go(Dest.SETTINGS) }

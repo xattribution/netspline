@@ -142,12 +142,14 @@ class AccountE2ETest {
         private val ln = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
         val port = ln.localPort
         @Volatile var silent = false
+        @Volatile var closed = false // a firewall that lets nobody in
         val passed = java.util.concurrent.atomic.AtomicLong()
 
         init {
             kotlin.concurrent.thread(isDaemon = true) {
                 while (true) {
                     val a = try { ln.accept() } catch (e: java.io.IOException) { return@thread }
+                    if (closed) { a.close(); continue }
                     val b = java.net.Socket("127.0.0.1", to)
                     for ((x, y) in listOf(a to b, b to a)) kotlin.concurrent.thread(isDaemon = true) {
                         runCatching {
@@ -199,6 +201,52 @@ class AccountE2ETest {
                     println("left home in the middle: 80 MB in $took")
                     assertContentEquals(big, File(pc.files, "Photos/big.bin").readBytes())
                     assertEquals(Way.RELAY, reach.path.value)
+                }
+            }
+        }
+    }
+
+    /** The PC's firewall opens, and nothing tells the phone of it. */
+    @Test
+    fun theHomeNetworkBeginsToWork() {
+        val pc = world.node("Study PC")
+        pc.file("Photos/a.txt", "a")
+        HomeLine(pc.lanPort).use { line ->
+            pc.homeAt("https://127.0.0.1:${line.port}")
+            pc.first("ann@example.test", "Photos")
+            phone { p ->
+                p.signIn("ann@example.test")
+                pc.until("a request") { pc.joins().size == 1 }
+                pc.api("POST", "/api/app/joins/${pc.joins()[0]}/open")
+                pc.api("POST", "/api/app/joins/${pc.joins()[0]}/approve", """{"code":"${p.until("digits") { it.digits != null }.digits!!}"}""")
+                p.until("asked") { it.confirm }
+                runBlocking { p.client.confirmApproval() }
+                val id = p.until("the PC") { s -> s.devices.any { it.hasFiles && it.online } }.devices.single { it.hasFiles }.id
+                line.closed = true
+                runBlocking {
+                    // a screen that shows it
+                    val shown = p.reach(id)
+                    shown.peek()
+                    assertEquals(Way.RELAY, shown.path.value)
+                    line.closed = false
+                    var waited = 0
+                    while (shown.path.value != Way.HOME && waited < 30) { kotlinx.coroutines.delay(1000); waited++; shown.peek() }
+                    assertEquals(Way.HOME, shown.path.value, "after $waited s")
+                    println("the port opened: shown after $waited s")
+
+                    // someone asks
+                    line.closed = true
+                    val asked = p.reach(id)
+                    assertEquals(FoundWay(Way.RELAY, true), asked.check())
+                    assertEquals(FoundWay(Way.RELAY, false, only = true), asked.check())
+                    line.closed = false
+                    assertEquals(FoundWay(Way.HOME, true), asked.check())
+                    assertEquals(FoundWay(Way.HOME, false), asked.check())
+                    assertEquals("a", asked.use { it.raw("Photos/a.txt") }.text())
+                    assertEquals(Way.HOME, asked.path.value)
+                    pc.stop()
+                    p.until("the PC is off") { s -> s.devices.none { it.id == id && it.online } }
+                    assertEquals(FoundWay(null, true), asked.check())
                 }
             }
         }
