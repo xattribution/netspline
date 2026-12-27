@@ -223,6 +223,15 @@ func TestHostedOlderDatabase(t *testing.T) {
 	h.start()
 	b.want(200, "DELETE", netURL+"/api/app/devices/"+gid, nil)
 	late := b.addByCode(netURL, h.pc("Late PC", false)) // the older one doesn't know it
+	// the PC signs itself in with the code, and the NAS hears of that a moment later
+	if err := soon(func() error {
+		if r, _, ok := h.acct(ben).ready(); !ok || !r.Has(late) {
+			return errors.New("the NAS doesn't know the late PC")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	check := func(what string) {
 		t.Helper()
@@ -231,7 +240,7 @@ func TestHostedOlderDatabase(t *testing.T) {
 		}
 		r, _, ok := h.acct(ben).ready()
 		if !ok || r.Has(gid) || !r.Has(late) {
-			t.Fatal(what, "not the newer list")
+			t.Fatalf("%s not the newer list: ready %v, with the removed one %v, with the late one %v", what, ok, ok && r.Has(gid), ok && r.Has(late))
 		}
 		if got, err := lists(gone.n.a.acct, nas); err == nil {
 			t.Fatal(what, "the removed PC sees", got)
