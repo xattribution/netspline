@@ -252,7 +252,7 @@ enum Used {
 }
 
 /// Files that were opened, for as long as the system keeps the folder.
-enum Opened {
+nonisolated enum Opened {
     static let folder = URL.cachesDirectory.appending(path: "Opened", directoryHint: .isDirectory)
 
     /// A folder comes as a zip.

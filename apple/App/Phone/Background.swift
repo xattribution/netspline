@@ -43,7 +43,7 @@
                     model.engine.release()
                     task.setTaskCompleted(success: !Task.isCancelled)
                 }
-                task.expirationHandler = { work.cancel() }
+                task.expirationHandler = { @Sendable in work.cancel() } // the system calls it on any thread
             }
         }
 
@@ -63,7 +63,7 @@
                         model.engine.release()
                         task.setTaskCompleted(success: !Task.isCancelled)
                     }
-                    task.expirationHandler = { work.cancel() }
+                    task.expirationHandler = { @Sendable in work.cancel() } // the system calls it on any thread
                 }
             }
             guard ok else { return }

@@ -2,16 +2,21 @@
     import NetsplineKit
     import Quartz
     import SwiftUI
+    import Synchronization
 
     /// The Quick Look panel over what is chosen, as Finder has it: Space opens and closes it,
     /// and the arrow keys move in the list behind it.
-    @MainActor final class Look: NSObject, @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
+    @MainActor final class Look: NSObject, QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
         static private(set) var now: Look?
         private var model: Model?
         private var device = ""
         private var files: [Entry] = []
         private weak var window: NSWindow?
         private var coming: [String: Task<Void, Never>] = [:]
+        /// What stands in for something that can't be shown itself.
+        private var cards: [String: URL] = [:]
+        /// What the panel gets. It asks on threads of its own.
+        private let items = Mutex<[Item]>([])
 
         var on: Bool { Self.now === self && QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
 
@@ -22,8 +27,11 @@
         func show(_ model: Model, _ device: String, _ es: [Entry]) {
             guard !es.isEmpty else { return }
             if !on { window = NSApp.mainWindow }
+            if (self.device, files) != (device, es) { drop() }
             (self.model, self.device, files) = (model, device, es)
             Self.now = self
+            for e in es where e.dir && model.own(device, e.path) == nil { card(e, about(e, nil)) }
+            fill()
             let p = QLPreviewPanel.shared()!
             if p.isVisible {
                 (p.dataSource, p.delegate) = (self, self)
@@ -36,31 +44,80 @@
         }
 
         /// What is chosen changed while the panel is open.
-        func follow(_ model: Model, _ device: String, _ es: [Entry]) { if on, !es.isEmpty { show(model, device, es) } }
+        func follow(_ model: Model, _ device: String, _ es: [Entry]) { if on, !es.isEmpty, (self.device, files) != (device, es) { show(model, device, es) } }
 
         func stop() {
             coming.values.forEach { $0.cancel() }
             coming = [:]
+            drop()
             if Self.now === self { Self.now = nil }
+        }
+
+        private func drop() {
+            cards.values.forEach { try? FileManager.default.removeItem(at: $0) }
+            cards = [:]
         }
 
         private func fetch(_ i: Int) {
             guard let model, files.indices.contains(i) else { return }
-            let e = files[i], d = device
-            guard !e.dir, model.own(d, e.path) == nil, Opened.here(d, e) == nil, coming[e.path] == nil else { return }
-            coming[e.path] = Task { [weak self] in
-                _ = try? await Opened.fetch(model.calls, d, e)
-                guard let self else { return }
-                coming[e.path] = nil
-                if on, let p = QLPreviewPanel.shared(), files.indices.contains(p.currentPreviewItemIndex), files[p.currentPreviewItemIndex] == e { p.refreshCurrentPreviewItem() }
+            let e = files[i], d = device, id = d + "/" + e.path
+            guard model.own(d, e.path) == nil, e.dir || Opened.here(d, e) == nil, coming[id] == nil else { return }
+            // one that failed stays, or it would be tried without end
+            coming[id] = Task { [weak self] in
+                if e.dir {
+                    let h = try? await model.calls.holds(d, e.path)
+                    guard !Task.isCancelled, let self, let h else { return } // the card says already what is known
+                    card(e, about(e, h))
+                    return again(e)
+                }
+                let slow = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled, let self else { return }
+                    card(e, "\(e.size.bytes)\nIt’s still coming from \(model.name(d)).")
+                    again(e)
+                }
+                var why = ""
+                do { _ = try await Opened.fetch(model.calls, d, e) } catch { why = error.localizedDescription }
+                slow.cancel()
+                guard !Task.isCancelled, let self else { return }
+                if why.isEmpty { (coming[id], cards[e.path]) = (nil, nil) } else { card(e, "It couldn’t be fetched from \(model.name(d)).\n\(why)") }
+                again(e)
             }
         }
 
-        func numberOfPreviewItems(in _: QLPreviewPanel!) -> Int { files.count }
-        func previewPanel(_: QLPreviewPanel!, previewItemAt i: Int) -> (any QLPreviewItem)! {
-            fetch(i)
-            let e = files[i]
-            return Item(model?.own(device, e.path) ?? (e.dir ? nil : Opened.file(device, e)), e.name)
+        /// Shows e anew, if it is the one on screen.
+        private func again(_ e: Entry) {
+            fill()
+            guard on, let p = QLPreviewPanel.shared(), files.indices.contains(p.currentPreviewItemIndex), files[p.currentPreviewItemIndex] == e else { return }
+            let i = p.currentPreviewItemIndex
+            p.reloadData()
+            if p.currentPreviewItemIndex != i { p.currentPreviewItemIndex = i }
+        }
+
+        private func fill() {
+            let all = files.map { e in Item(model?.own(device, e.path) ?? (e.dir ? nil : Opened.here(device, e)) ?? cards[e.path], e.name) }
+            items.withLock { $0 = all }
+        }
+
+        private func about(_ e: Entry, _ h: (items: Int64, bytes: Int64)?) -> String {
+            [h.map { "\(count(Int($0.items), "item")), \($0.bytes.bytes)" }, e.mtime > .distantPast ? "Changed \(e.mtime.plain)" : nil, model.map { "On \($0.name(device))" }].compactMap(\.self).joined(separator: "\n")
+        }
+
+        /// A picture with the symbol, the name and what is to say.
+        private func card(_ e: Entry, _ words: String) {
+            let r = ImageRenderer(content: Card(entry: e, words: words).environment(\.colorScheme, NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
+            r.scale = 2
+            guard let i = r.nsImage, let t = i.tiffRepresentation, let png = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) else { return }
+            let u = Opened.folder.appending(path: "Card " + UUID().uuidString + ".png") // the panel keeps what it had for an address
+            try? FileManager.default.createDirectory(at: Opened.folder, withIntermediateDirectories: true)
+            guard (try? png.write(to: u)) != nil else { return }
+            if let old = cards.updateValue(u, forKey: e.path) { try? FileManager.default.removeItem(at: old) }
+        }
+
+        nonisolated func numberOfPreviewItems(in _: QLPreviewPanel!) -> Int { items.withLock { $0.count } }
+        nonisolated func previewPanel(_: QLPreviewPanel!, previewItemAt i: Int) -> (any QLPreviewItem)! {
+            Task { @MainActor in fetch(i) }
+            return items.withLock { $0.indices.contains(i) ? $0[i] : Item(nil, "") }
         }
         func previewPanel(_: QLPreviewPanel!, handle e: NSEvent!) -> Bool {
             guard e.type == .keyDown, files.count == 1, [123, 124, 125, 126].contains(e.keyCode), let w = window else { return false }
@@ -68,10 +125,27 @@
             return true
         }
 
-        private final class Item: NSObject, QLPreviewItem {
+        /// Not the main thread's: Quick Look reads the address on another one.
+        nonisolated final class Item: NSObject, QLPreviewItem, Sendable {
             let previewItemURL: URL?
             let previewItemTitle: String?
             init(_ u: URL?, _ t: String) { (previewItemURL, previewItemTitle) = (u, t) }
+        }
+
+        private struct Card: View {
+            let entry: Entry
+            let words: String
+            var body: some View {
+                VStack(spacing: 10) {
+                    Image(systemName: entry.symbol).font(.system(size: 96)).foregroundStyle(entry.dir ? AnyShapeStyle(Color(.folder)) : AnyShapeStyle(.secondary))
+                    Text(entry.name).font(.title2.weight(.semibold)).lineLimit(2).truncationMode(.middle)
+                    Text(words).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(width: 520, height: 340)
+                .background(Color(nsColor: .windowBackgroundColor))
+            }
         }
     }
 
