@@ -377,7 +377,7 @@ func (d *Drive) remove(ctx context.Context, p string, wantDir bool) error {
 		return d.removeDir(ctx, p)
 	}
 	it := d.hold(p)
-	if it != nil && it.Base == nil {
+	if it != nil && d.baseOf(it) == nil {
 		d.discard(it) // never left this computer
 		dir, _ := split(p)
 		d.changed(dir)
@@ -505,12 +505,14 @@ func (d *Drive) rename(ctx context.Context, from, to string, keep bool) error {
 			base = &v
 		}
 	}
-	if over != nil && over.Base != nil {
+	overNew := over != nil && over.Base == nil
+	if over != nil && !overNew {
 		base = over.Base
 	}
+	fresh := it != nil && it.Base == nil
 	d.mu.Unlock()
 
-	if it != nil && it.Base == nil {
+	if fresh {
 		// A new file that wasn't sent yet, moved over the old one: the way most
 		// programs save. The owner gets one replacement, not three changes.
 		if over != nil {
@@ -526,7 +528,7 @@ func (d *Drive) rename(ctx context.Context, from, to string, keep bool) error {
 			if err := d.removeDir(ctx, to); err != nil {
 				return err
 			}
-		} else if over == nil || over.Base != nil {
+		} else if !overNew {
 			if err := d.removeRemote(ctx, to); err != nil && !errors.Is(err, ErrNotExist) {
 				return err
 			}
@@ -559,21 +561,25 @@ func (d *Drive) rename(ctx context.Context, from, to string, keep bool) error {
 			f.path = to + f.path[len(from):]
 		}
 	}
-	var inside []*item
+	inside := map[string]*item{}
 	for q, o := range d.items {
 		if o != it && under(q, from) {
-			inside = append(inside, o)
+			inside[q] = o
 		}
 	}
 	d.mu.Unlock()
 	if it != nil {
-		d.moveItem(it, to, it.Base)
+		d.moveItem(it, to, d.baseOf(it))
 	}
-	for _, o := range inside { // edits waiting in the folder that moved
-		if o = d.hold(o.Path); o != nil {
-			d.moveItem(o, to+o.Path[len(from):], o.Base)
-			d.release(o)
+	for q, was := range inside { // edits waiting in the folder that moved
+		o := d.hold(q)
+		if o == nil { // sent by now, or moved on by someone else
+			continue
 		}
+		if o == was {
+			d.moveItem(o, to+q[len(from):], d.baseOf(o))
+		}
+		d.release(o)
 	}
 	d.changed(fromDir)
 	d.changed(toDir)
