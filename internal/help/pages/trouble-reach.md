@@ -32,9 +32,10 @@ The words are "On, but out of reach from here", and in the folder "can't be reac
 
 ## It's slow
 
-Look under [Devices](devices) at the connection.
+Look under [Devices](devices) at the connection, and choose [**Find a faster connection**](devices#find-a-faster-connection) there.
 
 - **Through {connect}** and **Cloudflare** are slower than the others. If both are at home, put them in the same network. For a NAS, [give it its home address](add-nas#make-it-faster-at-home). A VPN such as Tailscale on both devices is a direct way when you're out.
+- If both are at home and it still doesn't say **Home network**, something keeps them apart. On a Mac, open **System Settings**, **Privacy & Security**, **Local Network** and turn on {app}. On a Windows computer, let {app} through the firewall for private networks. {app} changes over within half a minute.
 - Away from home, the upload speed of the place where the file is sets the pace. Many home connections send much slower than they receive.
 - If it says **Used up** in Settings, this month's [data limit](plan#what-counts-toward-the-limit) is reached.
 

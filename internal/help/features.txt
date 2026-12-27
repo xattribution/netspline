@@ -487,6 +487,7 @@ phone-app#back-up-this-phone | Every day at
 phone-app | Favorites
 phone-app | Files
 phone-app | Files on this phone
+devices#find-a-faster-connection | Find a faster connection
 phone-app | Folders
 never: a filled-in value or an everyday word | From …
 phone-app | Help
@@ -722,6 +723,7 @@ trouble-signin | That request to join has expired or was withdrawn.
 trouble-signin | That sign-in has expired or was already used. Start again.
 password#if-something-goes-wrong | That username is taken. Choose another one.
 password#if-something-goes-wrong | That username or password isn't right.
+devices#find-a-faster-connection | That was tried many times just now. Try again in a minute.
 open-files | That's gone
 server-connect | The NAS is still setting up this account. Try again in a minute.
 never: programs tell each other this, people see something else | The account key was replaced. Get the device list and try again.
@@ -1588,6 +1590,7 @@ api | POST /api/app/autostart
 api | POST /api/app/check
 api | POST /api/app/copy
 api | POST /api/app/copy/{id}
+api | POST /api/app/devices/{id}/way
 api | POST /api/app/drive
 api | POST /api/app/drive/outbox/{id}
 api | POST /api/app/folders

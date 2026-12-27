@@ -23,9 +23,28 @@ Open **Devices**. Your own device is at the top, the others are below it with a 
 | **On, but out of reach from here** | It's connected to the server, but no connection from here got through |
 | **Offline since** a time | The device is off, asleep, or has no internet |
 
-{app} picks the best way by itself, in the order of the table. There is nothing to set. It looks again when a network comes or goes, and about each minute while you use a device that isn't on the home network. A file that is under way goes on over the new way. A VPN that turns out slower than the server isn't used, because some VPNs lead through a slow server of their own. While you use the device it is tried again after a while.
+{app} picks the best way by itself, in the order of the table. It looks again when a network comes or goes. While the app is open it also tries the home network every few seconds, and the other ways about each minute. A file that is under way goes on over the new way. A VPN that turns out slower than the server isn't used, because some VPNs lead through a slow server of their own. While you use the device it is tried again after a while.
 
 The list of folders on the left has the same in a word: **Home**, **Tailscale**, **VPN**, **Direct**, **Via server**, **Cloudflare**.
+
+## Find a faster connection
+
+You can have every way tried right now instead of waiting for the next look.
+
+1. Open **Devices** and choose the device.
+2. Choose **Find a faster connection**. It says **Trying every way to** and the name of the device, for up to eight seconds.
+3. Read the answer below it. {app} already uses the way it names.
+
+| What it says | What it means |
+|---|---|
+| Now connected over your home network. | It found a better way and changed to it |
+| Already connected over your home network. | There is no faster way than this |
+| Tailscale is the fastest connection right now. | Another way works too, and it's slower |
+| Tailscale is the only connection that works right now. | No other way got through. If both devices are at home, [see what can block it](trouble-reach#its-slow) |
+| Attic NAS isn't answering right now. | [Go through this list](trouble-reach) |
+| That was tried many times just now. Try again in a minute. | It can be done ten times a minute |
+
+The button is there for computers and NAS devices that are on. In a browser that shows your server, it's the server that looks for a better way to the device. The way from the browser to the server stays the same.
 
 ## In the browser
 
