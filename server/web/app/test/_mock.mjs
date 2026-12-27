@@ -138,6 +138,8 @@ export function serve(w, port = 0) {
     if (p.startsWith('/app/')) return file(path.join(APP, path.normalize(p.slice(4))));
     if (w.host && answer(w, { app: p.startsWith('/api/app/') ? p.slice(9) : '', p, m, body, u, send, err, poke, shareOut, ok: q.headers['x-netspline-ok'] }) !== false) return;
     if (p === '/api/app/state') return send(200, state());
+    const way = q.method === 'POST' && p.match(/^\/api\/app\/devices\/([^/]+)\/way$/);
+    if (way) { await w.finding?.(); return w.found ? send(200, w.found(w.ds.find(d => d.id === way[1]))) : send(429, { error: 'That was tried many times just now. Try again in a minute.' }); }
     if (p === '/api/app/events') { r.writeHead(200, { 'Content-Type': 'text/event-stream' }); r.write('event: state\ndata: {}\n\n'); w.subs.add(r); q.on('close', () => w.subs.delete(r)); return; }
     const app = p.startsWith('/api/app/') ? p.slice(9) : '';
     if (app === 'signin' && m === 'POST') { w.phase = 'signin'; w.signin = { url: 'https://connect.example/signin?device=x', user_code: '', error: '' }; send(200, { url: w.signin.url }); return poke(); }
