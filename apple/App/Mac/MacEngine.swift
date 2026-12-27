@@ -64,8 +64,17 @@
         }
     }
 
-    final class Delegate: NSObject, NSApplicationDelegate {
+    class Delegate: NSObject, NSApplicationDelegate {
         var model: Model?
+        private var sheets: (any NSObjectProtocol)?
+
+        /// A sheet doesn't keep the app from ending.
+        func applicationWillFinishLaunching(_: Notification) {
+            sheets = NotificationCenter.default.addObserver(forName: NSWindow.willBeginSheetNotification, object: nil, queue: .main) { n in
+                let w = n.object as? NSWindow
+                DispatchQueue.main.async { w?.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false } }
+            }
+        }
 
         /// Started with the Mac: only the menu bar item, until someone wants a window.
         func applicationDidFinishLaunching(_: Notification) {

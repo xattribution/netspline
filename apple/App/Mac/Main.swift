@@ -33,7 +33,7 @@
                     desk.query = ""
                     desk.trail.visit(desk.tab, s)
                 })
-                .sheet(item: $desk.sheet) { SheetView(sheet: $0) }
+                .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
                 .focusedSceneValue(\.desk, desk)
                 .onChange(of: desk.trail.here) { (desk.picked, desk.query) = (Picked(), "") }
             }
