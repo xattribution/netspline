@@ -82,7 +82,8 @@
             private let glow: NSView = {
                 let v = NSView()
                 v.wantsLayer = true
-                (v.layer?.cornerRadius, v.autoresizingMask) = (5, [.width, .height])
+                v.layer?.cornerRadius = 5
+                v.autoresizingMask = [.width, .height]
                 return v
             }()
             override func hitTest(_: NSPoint) -> NSView? { nil } // clicks are for what is before it
