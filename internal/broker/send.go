@@ -1,7 +1,6 @@
 package broker
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/hex"
@@ -11,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"sync"
 	"time"
 
 	"netspline/internal/edge"
@@ -205,10 +205,7 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 		} else if err != io.EOF && err != io.ErrUnexpectedEOF {
 			return errBad
 		}
-		body = struct {
-			io.Reader
-			io.Closer
-		}{io.MultiReader(bytes.NewReader(head[:n]), body), body}
+		body = &putBack{ReadCloser: body, head: head[:n]}
 	}
 	_ = rc.SetReadDeadline(time.Time{})
 	release, ok := s.takeStream(t, &t.links, s.cfg.Limits.LinkStreams)
@@ -256,4 +253,23 @@ func (s *Server) sendTo(w http.ResponseWriter, r *http.Request) error {
 	p.ServeHTTP(&idleWriter{ResponseWriter: w, rc: rc}, in)
 	edge.Linger(w, body)
 	return nil
+}
+
+// putBack is a body of which head was read already. After a request the transport may still
+// read from it while Linger does, which the bodies of net/http allow as well.
+type putBack struct {
+	io.ReadCloser
+	mu   sync.Mutex
+	head []byte
+}
+
+func (b *putBack) Read(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.head) > 0 {
+		n := copy(p, b.head)
+		b.head = b.head[n:]
+		return n, nil
+	}
+	return b.ReadCloser.Read(p)
 }
