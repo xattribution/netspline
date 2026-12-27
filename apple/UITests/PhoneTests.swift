@@ -42,6 +42,14 @@ import XCTest
         taps += 1
     }
 
+    /// Typing by a test takes the keyboard off the screen for a second or two. What is centered above
+    /// it moves when it comes back, and a tap in between lands beside the button.
+    private func settle() {
+        let k = app.keyboards.firstMatch
+        for _ in 0..<40 where !k.exists || k.frame.maxY > app.frame.maxY + 1 { usleep(200_000) }
+        sleep(1)
+    }
+
     func test1SignIn() {
         app.launch()
         picture("1 sign in")
@@ -53,6 +61,7 @@ import XCTest
         XCTAssertFalse(app.alerts.firstMatch.exists)
         picture("1 no server")
         f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 11) + "localhost:48824")
+        settle()
         tap(app.buttons["Use This Server"])
         _ = see(app.buttons["Continue with Google"])
         picture("1 ways in")
