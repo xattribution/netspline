@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
           (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
-          TOUR_TRACE=1 TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
+          TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
           kill $P; exit $code
       - if: always()
         run: tail -60 apple/build/mac-tour/log || true

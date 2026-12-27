@@ -70,6 +70,7 @@
 
         /// A sheet doesn't keep the app from ending.
         func applicationWillFinishLaunching(_: Notification) {
+            FirstStep.watch()
             sheets = NotificationCenter.default.addObserver(forName: NSWindow.willBeginSheetNotification, object: nil, queue: .main) { n in
                 let w = n.object as? NSWindow
                 DispatchQueue.main.async { w?.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false } }

@@ -125,6 +125,42 @@
         }
     }
 
+    /// On macOS 27 a list drags the row that is under the pointer when it notices the drag, and
+    /// not the one that was pressed: with a quick hand that is another file. So the first step
+    /// away from where the button went down is told as a small one that stays in its row.
+    @MainActor enum FirstStep {
+        private static var pressed: NSPoint?
+
+        static func watch() {
+            NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { e in
+                MainActor.assumeIsolated { hear(e) }
+                return e
+            }
+        }
+
+        private static func hear(_ e: NSEvent) {
+            let at = e.locationInWindow
+            switch e.type {
+            case .leftMouseDown: pressed = onRow(e.window, at) ? at : nil
+            case .leftMouseDragged:
+                guard let p = pressed, hypot(at.x - p.x, at.y - p.y) >= 3 else { return }
+                pressed = nil
+                guard abs(at.y - p.y) >= 1, let small = NSEvent.mouseEvent(with: .leftMouseDragged, location: NSPoint(x: p.x + (at.x < p.x ? -4 : 4), y: p.y), modifierFlags: e.modifierFlags, timestamp: e.timestamp, windowNumber: e.windowNumber, context: nil, eventNumber: e.eventNumber, clickCount: e.clickCount, pressure: e.pressure) else { return }
+                NSApp.sendEvent(small)
+            default: pressed = nil
+            }
+        }
+
+        private static func onRow(_ w: NSWindow?, _ p: NSPoint) -> Bool {
+            var v = w?.contentView?.superview?.hitTest(p)
+            while let x = v {
+                if let t = x as? NSTableView { return t.row(at: t.convert(p, from: nil)) >= 0 }
+                v = x.superview
+            }
+            return false
+        }
+    }
+
     // MARK: copy and paste
 
     /// What a window has for the Edit menu. The menu asks along the responders, where a field

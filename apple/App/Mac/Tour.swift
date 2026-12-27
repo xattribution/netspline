@@ -485,27 +485,7 @@
                     w.makeKeyAndOrderFront(nil)
                     await go(at, grid)
                     Hands.real = true
-                    let mon = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { e in
-                        if let t = Hands.table(w) { print("  down at", e.locationInWindow, "row", t.row(at: t.convert(e.locationInWindow, from: nil)), "of", t.numberOfRows, "window", e.window === w, w.frame) } else { print("  down at", e.locationInWindow, "no table") }
-                        return e
-                    }
-                    defer { if let mon { NSEvent.removeMonitor(mon) } }
                     func on(_ p: NSPoint) -> NSPoint { w.convertPoint(toScreen: p) }
-                    if env["TOUR_TRACE"] != nil, let d = env["TOUR_DESKTOP"].map({ URL(filePath: $0) }) {
-                        let a = Hands.spot(0, grid, w), free = NSPoint(x: w.frame.maxX + 70, y: menu.midY)
-                        for (what, first) in [("4 down", NSPoint(x: a.x, y: a.y - 4)), ("4 right", NSPoint(x: a.x + 4, y: a.y)), ("20 down", NSPoint(x: a.x, y: a.y - 20)), ("20 right", NSPoint(x: a.x + 20, y: a.y)), ("60 down", NSPoint(x: a.x + 5, y: a.y - 60))] {
-                            await go(at, grid)
-                            print("  aims", what)
-                            await Hands.carry(on(a), free, first: on(first))
-                            await wait(2)
-                            let there = ((try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []).filter { !$0.hasPrefix(".") }
-                            print("  on the Desktop:", there)
-                            for f in there { try? FileManager.default.removeItem(at: d.appending(path: f)) }
-                        }
-                        if grid { return }
-                        w.level = .normal
-                        continue
-                    }
                     let from = Hands.spot(2, grid, w), into = Hands.spot(1, grid, w)
                     for (what, by, to) in [("straight", nil, into), ("around", NSPoint(x: from.x + 120, y: from.y - 80), into)] + (grid ? [] : [("onto another column", nil, NSPoint(x: into.x + 560, y: into.y))]) as [(String, NSPoint?, NSPoint)] {
                         await go(at, grid)
@@ -519,13 +499,14 @@
                     check(desk.picked.entries.map(\.name) == ["c.jpg"], "\(as_): after that a click still chooses: \(desk.picked.entries.map(\.name))")
                     if let d = env["TOUR_DESKTOP"].map({ URL(filePath: $0) }) { // the real one, only on a Mac that is nobody's
                         let free = NSPoint(x: w.frame.maxX + 70, y: menu.midY)
-                        for (i, name, inside) in [(2, "c.jpg", ""), (0, "A folder", "in.txt")] + (env["TOUR_AGAIN"] == nil ? [] : (0..<12).flatMap { _ in [(0, "A folder", "in.txt"), (2, "c.jpg", ""), (3, "d.jpg", "")] }) {
+                        for (i, name, step) in [(2, "c.jpg", nil), (0, "A folder", nil), (0, "A folder", NSPoint(x: 0, y: -20)), (0, "A folder", NSPoint(x: 5, y: -60)), (3, "d.jpg", NSPoint(x: -3, y: 40))] as [(Int, String, NSPoint?)] {
                             await go(at, grid)
-                            let whole = await size(name), bytes = inside.isEmpty ? Int(whole) : 18
-                            print("  aims at", Hands.spot(i, grid, w), "for", name, "rows", Hands.table(w)?.numberOfRows ?? -1)
-                            await Hands.carry(on(Hands.spot(i, grid, w)), free)
-                            let u = d.appending(path: name), f = inside.isEmpty ? u : u.appending(path: inside)
-                            await until("\(as_): the pointer carries \(name) to the Desktop") { ((try? Data(contentsOf: f).count) ?? 0) == bytes }
+                            let whole = await size(name), from = Hands.spot(i, grid, w), to = d.appending(path: name)
+                            await Hands.carry(on(from), free, first: step.map { on(NSPoint(x: from.x + $0.x, y: from.y + $0.y)) })
+                            await until("\(as_): the pointer carries \(name) to the Desktop\(step == nil ? "" : ", with a first step of \(Int(step!.y))")") {
+                                let there = ((try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []).filter { !$0.hasPrefix(".") }
+                                return there == [name] && ((try? Data(contentsOf: name == "A folder" ? to.appending(path: "in.txt") : to))?.count ?? 0) == (name == "A folder" ? 18 : Int(whole))
+                            }
                             let there = ((try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []).filter { !$0.hasPrefix(".") }
                             if there != [name] { print("  on the Desktop:", there) }
                             for f in there where ["A folder", "B empty", "c.jpg", "d.jpg"].contains(f) { try? FileManager.default.removeItem(at: d.appending(path: f)) }
