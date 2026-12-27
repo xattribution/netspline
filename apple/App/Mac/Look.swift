@@ -13,7 +13,7 @@
         private var files: [Entry] = []
         private weak var window: NSWindow?
         private var coming: [String: Task<Void, Never>] = [:]
-        /// What stands in for something that can't be shown itself.
+        /// What stands in for something that can't be shown itself, by device and path like what is coming.
         private var cards: [String: URL] = [:]
         /// What the panel gets. It asks on threads of its own.
         private let items = Mutex<[Item]>([])
@@ -27,10 +27,10 @@
         func show(_ model: Model, _ device: String, _ es: [Entry]) {
             guard !es.isEmpty else { return }
             if !on { window = NSApp.mainWindow }
-            if (self.device, files) != (device, es) { drop() }
+            if (self.device, files) != (device, es) { drop(but: Set(es.map { device + "/" + $0.path })) }
             (self.model, self.device, files) = (model, device, es)
             Self.now = self
-            for e in es where e.dir && model.own(device, e.path) == nil { card(e, about(e, nil)) }
+            for e in es where e.dir && model.own(device, e.path) == nil && cards[device + "/" + e.path] == nil { card(e, about(e, nil)) }
             fill()
             let p = QLPreviewPanel.shared()!
             if p.isVisible {
@@ -47,15 +47,21 @@
         func follow(_ model: Model, _ device: String, _ es: [Entry]) { if on, !es.isEmpty, (self.device, files) != (device, es) { show(model, device, es) } }
 
         func stop() {
-            coming.values.forEach { $0.cancel() }
-            coming = [:]
-            drop()
+            drop(but: [])
             if Self.now === self { Self.now = nil }
         }
 
-        private func drop() {
-            cards.values.forEach { try? FileManager.default.removeItem(at: $0) }
-            cards = [:]
+        /// Forgets all others: what is still coming would hold up the one that is looked at now,
+        /// and one that failed is tried again when someone comes back to it.
+        private func drop(but keep: Set<String>) {
+            for (id, t) in coming where !keep.contains(id) {
+                t.cancel()
+                coming[id] = nil
+            }
+            for (id, u) in cards where !keep.contains(id) {
+                try? FileManager.default.removeItem(at: u)
+                cards[id] = nil
+            }
         }
 
         private func fetch(_ i: Int) {
@@ -80,7 +86,7 @@
                 do { _ = try await Opened.fetch(model.calls, d, e) } catch { why = error.localizedDescription }
                 slow.cancel()
                 guard !Task.isCancelled, let self else { return }
-                if why.isEmpty { (coming[id], cards[e.path]) = (nil, nil) } else { card(e, "It couldn’t be fetched from \(model.name(d)).\n\(why)") }
+                if why.isEmpty { (coming[id], cards[id]) = (nil, nil) } else { card(e, "It couldn’t be fetched from \(model.name(d)).\n\(why)") }
                 again(e)
             }
         }
@@ -95,7 +101,7 @@
         }
 
         private func fill() {
-            let all = files.map { e in Item(model?.own(device, e.path) ?? (e.dir ? nil : Opened.here(device, e)) ?? cards[e.path], e.name) }
+            let all = files.map { e in Item(model?.own(device, e.path) ?? (e.dir ? nil : Opened.here(device, e)) ?? cards[device + "/" + e.path], e.name) }
             items.withLock { $0 = all }
         }
 
@@ -111,7 +117,7 @@
             let u = Opened.folder.appending(path: "Card " + UUID().uuidString + ".png") // the panel keeps what it had for an address
             try? FileManager.default.createDirectory(at: Opened.folder, withIntermediateDirectories: true)
             guard (try? png.write(to: u)) != nil else { return }
-            if let old = cards.updateValue(u, forKey: e.path) { try? FileManager.default.removeItem(at: old) }
+            if let old = cards.updateValue(u, forKey: device + "/" + e.path) { try? FileManager.default.removeItem(at: old) }
         }
 
         nonisolated func numberOfPreviewItems(in _: QLPreviewPanel!) -> Int { items.withLock { $0.count } }

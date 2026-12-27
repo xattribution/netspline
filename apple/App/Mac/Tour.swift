@@ -538,8 +538,34 @@
             await until("of several it stays with the one that is looked at") { await shown()?.lastPathComponent == two[1].name && QLPreviewPanel.shared().currentPreviewItemIndex == 1 }
             QLPreviewPanel.shared().orderOut(nil)
             await wait(1)
-            desk.look.show(m, nas, [Entry(path: "Photos/not there.jpg", size: 5, mtime: .now, kind: "image")])
+            let missing = Entry(path: "Photos/not there.jpg", size: 5, mtime: .now, kind: "image")
+            desk.look.show(m, nas, [missing])
             await until("of a file that can't be fetched it says so") { card(await shown()) }
+            desk.look.follow(m, nas, [two[0]])
+            await until("the next one is shown") { await shown()?.lastPathComponent == two[0].name }
+            desk.look.follow(m, nas, [missing])
+            await until("and back at the first it says so again") { card(await shown()) }
+            QLPreviewPanel.shared().orderOut(nil)
+            await wait(1)
+            // as with an arrow key that is held down, and Space again and again
+            Opened.clear()
+            let folder = try await n.list(nas, "Photos").entries.first { $0.dir }!, taxes = Entry(path: "Documents/Taxes", dir: true, mtime: .now)
+            desk.look.show(m, nas, [folder])
+            for i in 0..<60 {
+                let (d, e) = [(nas, folder), (mac, taxes), (nas, two[0]), (nas, missing), (nas, two[1])][i % 5]
+                if i % 7 == 6 { desk.look.toggle(m, d, [e]) }
+                if desk.look.on { desk.look.follow(m, d, [e]) } else { desk.look.show(m, d, [e]) }
+                if i % 3 == 0 { _ = await shown() }
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            for (what, d, e) in [("a folder of another device", nas, folder), ("a file that isn't there", nas, missing)] {
+                desk.look.follow(m, d, [e])
+                await until("after many quick ones \(what) is shown") { card(await shown()) }
+            }
+            for (what, d, e) in [("a folder of this Mac", mac, taxes), ("a photo", nas, two[1])] {
+                desk.look.follow(m, d, [e])
+                await until("after many quick ones \(what) is shown") { await shown()?.lastPathComponent == e.name }
+            }
             QLPreviewPanel.shared().orderOut(nil)
             await wait(1)
             Opened.clear()
