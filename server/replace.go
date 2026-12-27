@@ -101,8 +101,11 @@ func (r appRun) replace(state string) (func(), error) {
 	}
 	log.Printf("%s %s takes the place of %s (process %d)", product.Name, version, orElse(r.Version, "an older version"), r.PID)
 	wait := endWait
-	if !r.askQuit() && !interrupt(p) {
-		wait = 0
+	if !r.askQuit() {
+		wait = min(wait, interruptWait)
+		if !interrupt(p) {
+			wait = 0
+		}
 	}
 	for _, kill := range []bool{false, true} {
 		if kill {

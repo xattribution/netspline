@@ -50,6 +50,8 @@ func lockState(dir string) (func(), error) {
 	return func() { f.Close() }, nil
 }
 
+const interruptWait = time.Hour // as long as any other
+
 // interrupt tells a process to end cleanly.
 func interrupt(p *os.Process) bool { return p.Signal(syscall.SIGTERM) == nil }
 

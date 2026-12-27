@@ -152,6 +152,10 @@ func lockState(dir string) (func(), error) {
 	return func() { _ = windows.CloseHandle(h) }, nil
 }
 
+// interruptWait is shorter than elsewhere: a process can have been started with Ctrl+C
+// switched off, and nothing tells.
+const interruptWait = 20 * time.Second
+
 // interrupt tells a process to end cleanly. Windows has no signals; what comes nearest is
 // Ctrl+C, and only a process in the same console can press it. So another start of this
 // program leaves its own console for that one's. This one has to keep its console, or every
