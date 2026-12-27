@@ -184,6 +184,8 @@ A second tunnel from the same device replaces the first. Streams and bytes are l
 
 ## 7. App API (node, loopback only)
 
+One program runs for one state folder. While it runs, `app.json` there has its address, a secret made for that run, its process number and its version. A start that finds another one asks it for a proof that it knows the secret, and then compares versions (`server/replace.go`). With the same version, or an older one, it hands over to the running program. A newer one asks the running program to end with `POST /quit`, waits until it has let go of the state folder, and takes its place. Programs up to 0.1.5 name no version and don't know `/quit`, so they get SIGTERM, or Ctrl+C on Windows, which they take as the sign to end cleanly. One that hasn't ended after 45 seconds is killed. A program that was started by hand is treated the same way, and one whose version isn't a number, such as `dev`, is left alone by a released version.
+
 Under `/api/app/`, for the signed-in local session. `GET /api/app/state`:
 
 ```json

@@ -160,11 +160,18 @@ setInterval(() => { if (jobs.length || wake) holdScreen(); }, 5000);
 // device, which copies them, or out of the window.
 const DRAG = 'application/x-netspline';
 let dragged = null; // { dev, may(target), drop(target) }
-export function drag(ev, what, url) {
+export function drag(ev, what, file) {
   dragged = what;
   ev.dataTransfer.setData(DRAG, '1');
   ev.dataTransfer.effectAllowed = 'copyMove';
-  if (url) { ev.dataTransfer.setData('DownloadURL', url); ev.dataTransfer.setData('text/uri-list', url.slice(url.indexOf('http'))); }
+  if (file) dragOut(ev, what.dev, file);
+}
+// dragOut: dropped outside, the file is downloaded there. Chrome and Edge know this, for one
+// file at a time. The address alone opens nothing: whoever fetches it has to be signed in
+// here. So it isn't given as a link too, from which other browsers make a useless shortcut.
+function dragOut(ev, dev, e) {
+  const name = e.name.replace(/[:\\/\n\r]/g, '_');
+  ev.dataTransfer.setData('DownloadURL', `application/octet-stream:${name}:${new URL(peerURL(dev, 'raw', { path: e.path, dl: 1 }), location.href)}`);
 }
 
 export function guardDrops() {

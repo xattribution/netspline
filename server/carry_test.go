@@ -765,7 +765,9 @@ func TestOlderDeviceIsNamedInALink(t *testing.T) {
 			t.Errorf("%q: %s", v, g.body)
 		}
 	}
-	var st struct{ Devices []struct{ ID, Version string } }
+	var st struct {
+		Devices []struct{ ID, Version string }
+	}
 	e.b.want(200, "GET", netURL+"/api/app/state", nil).into(t, &st)
 	for _, d := range st.Devices {
 		if d.ID != e.id && d.Version != version {
