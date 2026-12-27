@@ -58,11 +58,11 @@ For the Mac, also over SSH with nobody signed in at its screen:
 
 ```
 apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive
-apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time
+apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time. "fresh hands" signs in anew
 apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```
 
-Both give the app a home folder of its own in `build`; only its settings are kept by macOS elsewhere, and the first deletes its own. The views draw themselves there, so glass is missing in the pictures, text on it is black in the dark, and the line chosen in the sidebar is painted by the tour. Real drags need a permission that a Mac reached over SSH doesn't have. The views are told of a drag the way AppKit does it (`Hands.swift`), and what they offer is written to a folder as Finder would have it written. With the screen unlocked and nothing else under the pointer, one real drag within the window is tried too. `mac-tour.sh` needs Go 1.27, because only its programs trust the certificate of the test server. `Netspline --menus` of a debug build prints the menus with their keys.
+Both give the app a home folder of its own in `build`; only its settings are kept by macOS elsewhere, and the first deletes its own. The views draw themselves there, so glass is missing in the pictures, text on it is black in the dark, and the line chosen in the sidebar is painted by the tour. Real drags need a permission that a Mac reached over SSH doesn't have. The views are told of a drag the way AppKit does it (`Hands.swift`), and what they offer is written to a folder as Finder would have it written. On GitHub's Macs, which have that permission, the job `mac-app` carries files with the real pointer too, within the window, to the Desktop and back. `TOUR_DESKTOP` names the Desktop it may use; leave it out on a Mac someone works on. `mac-tour.sh` needs Go 1.27, because only its programs trust the certificate of the test server. `Netspline --menus` of a debug build prints the menus with their keys.
 
 `desktop/package/mac.sh` makes the disk image from this app, signed and notarized when it is told how.
 
