@@ -59,7 +59,7 @@
             ForEach(fs) { f in
                 EntryRow(device: f.device, entry: f.entry, note: f.entry.path.split(separator: "/").dropLast().joined(separator: " / "))
                     .tag(f.id)
-                    .draggable(Carried(device: f.device, entry: f.entry))
+                    .draggable(Carried(device: f.device, entry: f.entry, here: model.own(f.device, f.entry.path)))
             }
         }
 
