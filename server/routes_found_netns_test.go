@@ -273,7 +273,8 @@ func TestRoutesFound(t *testing.T) {
 			w.home(w.pc, false)
 			screen()
 			w.says("away", "tailscale", soonest)
-			w.pc.nap(65*time.Second, func() { w.home(w.pc, true) })
+			w.pc.nap(65*time.Second, func() { w.pc.ip("link", "set", "home0", "up") })
+			w.home(w.pc, true) // the system says so once it is awake
 			w.says("awake at home", "home", 15*time.Second)
 		}},
 	} {
