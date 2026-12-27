@@ -166,6 +166,7 @@ fun foundWords(d: AccountDevice, f: FoundWay, ctx: Context): String {
         Way.RELAY -> "through $server" to "The connection through $server"
     }
     return when {
+        f.unsure -> "Not every connection could be tried just now. Try again in a moment."
         f.changed -> "Now connected $over."
         f.way == Way.HOME -> "Already connected $over."
         f.only -> "$way is the only connection that works right now."

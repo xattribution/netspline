@@ -28,8 +28,8 @@ enum class Way { HOME, TAILSCALE, VPN, DIRECT, RELAY }
 /** One of a device's addresses that answered with its certificate, and what the connection runs over. */
 data class Answer(val address: String, val way: Way)
 
-/** What came of looking for a faster way: [way] is null when the device doesn't answer, [only] when no other one works. */
-data class FoundWay(val way: Way?, val changed: Boolean, val only: Boolean = false)
+/** What came of looking for a faster way: [way] is null when the device doesn't answer, [only] when no other one works, [unsure] when they could not be compared. */
+data class FoundWay(val way: Way?, val changed: Boolean, val only: Boolean = false, val unsure: Boolean = false)
 
 object Ways {
     /** How much later the home network may answer and still be taken. */

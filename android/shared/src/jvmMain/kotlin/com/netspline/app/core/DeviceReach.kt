@@ -145,6 +145,7 @@ class DeviceReach(
     suspend fun check(): FoundWay = checking.withLock {
         val was = _path.value
         fun found(only: Boolean = false) = _path.value.let { FoundWay(it, it != was, only && it == was) }
+        fun unsure() = found().let { it.copy(unsure = !it.changed) }
         val loaded = transport.busyAnywhere
         if (!loaded) measures.clear() // it says how things were
         val before = near
@@ -167,14 +168,14 @@ class DeviceReach(
                 null
             }
         } ?: return FoundWay(null, was != null).also { _path.value = null }
-        val ch = channel ?: return found()
-        val ask = "/api/device/roster?after=${account.membership()?.first?.entries?.size ?: return found()}"
+        val ch = channel ?: return unsure()
+        val ask = "/api/device/roster?after=${account.membership()?.first?.entries?.size ?: return unsure()}"
         val (there, server) = coroutineScope {
             val a = async { n?.let { ch.ping(it.address, ask) } }
             val b = async { if (asleep()) null else ch.ping(relay, ask) }
             a.await() to b.await()
         }
-        if (there == null && server == null) return found()
+        if (there == null && server == null) return unsure()
         looked = System.currentTimeMillis()
         compared = true
         trial = false
