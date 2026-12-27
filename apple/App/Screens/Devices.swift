@@ -47,14 +47,11 @@ struct DevicePage: View {
                 }
                 if !d.this, d.online, d.kind.hasFiles {
                     Section {
-                        Button { find(d) } label: {
-                            HStack {
-                                Text("Find a Faster Connection")
-                                Spacer()
-                                if finding { ProgressView().controlSize(.small) }
-                            }
+                        HStack {
+                            Button("Find a Faster Connection") { find(d) }.disabled(finding)
+                            Spacer()
+                            if finding { ProgressView().controlSize(.small) }
                         }
-                        .disabled(finding)
                     } footer: { Text(finding ? "Trying every way to \(d.name)" : found) }
                     .onChange(of: d.link) { if !finding { found = "" } }
                 }
