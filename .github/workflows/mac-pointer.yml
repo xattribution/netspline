@@ -21,7 +21,7 @@ jobs:
           import CoreGraphics
           let d = CGMainDisplayID(), all = CGDisplayCopyAllDisplayModes(d, nil) as! [CGDisplayMode]
           print(Set(all.map { "\($0.width)x\($0.height)" }).sorted())
-          if let m = all.filter({ $0.isUsableForDesktopGUI() && $0.width <= 1920 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { print(m.width, m.height, CGDisplaySetDisplayMode(d, m, nil) == .success) }
+          if let m = all.filter({ $0.isUsableForDesktopGUI() && $0.width <= 1920 }).max(by: { $0.width * $0.height < $1.width * $1.height }) { var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, m, nil); print(m.width, m.height, CGCompleteDisplayConfiguration(c, .permanently) == .success) }
           Thread.sleep(forTimeInterval: 1)
           X
           sed -i '' 's/^import CoreGraphics/import CoreGraphics; import Foundation/' "$RUNNER_TEMP/screen.swift"
@@ -29,7 +29,7 @@ jobs:
       - name: With the real pointer
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
-          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 3; done) & P=$!
+          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
           kill $P; exit $code
       - if: always()

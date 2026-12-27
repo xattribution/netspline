@@ -486,9 +486,13 @@
                     await go(at, grid)
                     Hands.real = true
                     func on(_ p: NSPoint) -> NSPoint { w.convertPoint(toScreen: p) }
-                    await Hands.carry(on(Hands.spot(2, grid, w)), on(Hands.spot(1, grid, w)))
-                    await until("\(as_): the pointer carries a photo into a folder") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
-                    try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                    let from = Hands.spot(2, grid, w), into = Hands.spot(1, grid, w)
+                    for (what, by, to) in [("straight", nil, into), ("around", NSPoint(x: from.x + 120, y: from.y - 80), into)] + (grid ? [] : [("onto another column", nil, NSPoint(x: into.x + 560, y: into.y))]) as [(String, NSPoint?, NSPoint)] {
+                        await go(at, grid)
+                        await Hands.carry(on(from), on(to), by: by.map(on))
+                        await until("\(as_): the pointer carries a photo into a folder, \(what)") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
+                        try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                    }
                     await go(at, grid)
                     await Hands.tap(on(Hands.spot(2, grid, w)))
                     await wait(1)

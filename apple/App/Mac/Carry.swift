@@ -53,7 +53,8 @@
 
     extension View {
         /// Takes what is let go over it.
-        func taking(_ on: Bool = true, over: Binding<Bool>, _ f: @escaping ([Brought]) -> Void) -> some View { background(Taking(on: on, over: over, take: f)) }
+        /// With row, a table in it says what its line n does with it, or nil when that line takes nothing.
+        func taking(_ on: Bool = true, over: Binding<Bool>, row: ((Int) -> (([Brought]) -> Void)?)? = nil, _ f: @escaping ([Brought]) -> Void) -> some View { background(Taking(on: on, over: over, row: row, take: f)) }
     }
 
     /// SwiftUI's own dropDestination and onDrop read what is carried as soon as it is over them,
@@ -62,34 +63,63 @@
     private struct Taking: NSViewRepresentable {
         let on: Bool
         @Binding var over: Bool
+        let row: ((Int) -> (([Brought]) -> Void)?)?
         let take: ([Brought]) -> Void
 
         func makeNSView(context _: Context) -> Area { Area() }
         func updateNSView(_ v: Area, context _: Context) {
             on ? v.registerForDraggedTypes([.init(UTType.entry.identifier), .fileURL]) : v.unregisterDraggedTypes()
             v.over = { if over != $0 { over = $0 } }
-            v.take = take
+            (v.row, v.take) = (row, take)
         }
 
         final class Area: NSView {
             var over: (Bool) -> Void = { _ in }
+            var row: ((Int) -> (([Brought]) -> Void)?)?
             var take: ([Brought]) -> Void = { _ in }
+            private weak var lit: NSTableRowView?
             override func hitTest(_: NSPoint) -> NSView? { nil } // clicks are for what is before it
-            override func draggingEntered(_ d: any NSDraggingInfo) -> NSDragOperation {
-                over(true)
-                return draggingUpdated(d)
+
+            /// The line under the pointer that takes something itself, in all of its width.
+            private func line(_ d: any NSDraggingInfo) -> (NSTableRowView?, ([Brought]) -> Void)? {
+                guard let row, let top = window?.contentView else { return nil }
+                func tables(_ v: NSView) -> [NSTableView] { (v as? NSTableView).map { [$0] } ?? v.subviews.flatMap(tables) }
+                for t in tables(top) where !t.isHiddenOrHasHiddenAncestor && t.numberOfColumns > 1 {
+                    let p = t.convert(d.draggingLocation, from: nil)
+                    guard t.visibleRect.contains(p) else { continue }
+                    let n = t.row(at: p)
+                    return n < 0 ? nil : row(n).map { (t.rowView(atRow: n, makeIfNecessary: false), $0) }
+                }
+                return nil
             }
+
+            private func light(_ v: NSTableRowView?) {
+                guard v !== lit else { return }
+                lit?.isTargetForDropOperation = false
+                v?.isTargetForDropOperation = true
+                lit = v
+            }
+
+            override func draggingEntered(_ d: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(d) }
             override func draggingUpdated(_ d: any NSDraggingInfo) -> NSDragOperation {
+                let l = line(d)
+                light(l?.0)
+                over(l == nil)
                 let can = d.draggingSourceOperationMask
                 return [.copy, .move, .generic].first { can.contains($0) } ?? []
             }
-            override func draggingExited(_: (any NSDraggingInfo)?) { over(false) }
-            override func draggingEnded(_: any NSDraggingInfo) { over(false) }
-            override func performDragOperation(_ d: any NSDraggingInfo) -> Bool {
+            private func left() {
+                light(nil)
                 over(false)
+            }
+            override func draggingExited(_: (any NSDraggingInfo)?) { left() }
+            override func draggingEnded(_: any NSDraggingInfo) { left() }
+            override func performDragOperation(_ d: any NSDraggingInfo) -> Bool {
+                let to = line(d)?.1 ?? take
+                left()
                 let all = Clipboard.read(d.draggingPasteboard)
                 guard !all.isEmpty else { return false }
-                take(all)
+                to(all)
                 return true
             }
         }

@@ -82,7 +82,7 @@
                     } else if sorted.known, entries.isEmpty { ContentUnavailableView("Empty", systemImage: "folder").allowsHitTesting(false) }
                 }
                 .overlay { if over { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 3).padding(4).allowsHitTesting(false) } }
-                .taking(writable, over: $over) { model.put($0, into: spot, undo: undo) }
+                .taking(writable, over: $over, row: grid ? nil : { n in entries.indices.contains(n) && entries[n].dir ? { put($0, entries[n]) } : nil }) { model.put($0, into: spot, undo: undo) }
                 .navigationTitle(spot.name)
                 .navigationSubtitle(above)
                 .toolbar { tools }
@@ -125,14 +125,13 @@
                     NameCell(device: spot.device, entry: e, renaming: $renaming) { rename(e, $0) }
                         .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
                         .contentShape(.rect)
-                        .modifier(Into(on: e.dir && writable, radius: 5) { model.put($0, into: Spot(device: spot.device, path: e.path), undo: undo) })
                 }
                 .width(min: 180, ideal: 380)
                 TableColumn("Date Modified", value: \.mtime) { Text($0.mtime.plain.capped).foregroundStyle(.secondary) }.width(min: 90, ideal: 170)
                 TableColumn("Size", value: \.size) { Text($0.dir ? "--" : $0.size.bytes).foregroundStyle(.secondary).monospacedDigit() }.width(min: 60, ideal: 80).alignment(.numeric)
                 TableColumn("Kind", value: \.ext) { Text($0.word).foregroundStyle(.secondary) }.width(min: 70, ideal: 120)
             } rows: {
-                // a row that takes something itself makes the table refuse it everywhere else
+                // a row that takes something itself makes the table refuse it everywhere else, so taking() finds the row
                 ForEach(entries) { e in TableRow(e).draggable(carried(e)) }
             }
             .contextMenu(forSelectionType: String.self) { menu($0) } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { open(e) } }
@@ -160,7 +159,7 @@
                         ForEach(entries) { e in
                             IconCell(device: spot.device, entry: e, chosen: chosen.contains(e.id), renaming: $renaming) { rename(e, $0) }
                                 .draggable(containerItemID: e.id)
-                                .modifier(Into(on: e.dir && writable) { model.put($0, into: Spot(device: spot.device, path: e.path), undo: undo) })
+                                .modifier(Into(on: e.dir && writable) { put($0, e) })
                                 .onTapGesture(count: 2) { open(e) }
                                 .simultaneousGesture(TapGesture().onEnded { click(e) })
                                 .contextMenu { menu(chosen.contains(e.id) ? chosen : [e.id]) }
@@ -327,6 +326,7 @@
             }
         }
 
+        private func put(_ all: [Brought], _ folder: Entry) { model.put(all, into: Spot(device: spot.device, path: folder.path), undo: undo) }
         private func carried(_ e: Entry) -> Carried { Carried(device: spot.device, entry: e, here: model.own(spot.device, e.path)) }
     }
 
