@@ -371,7 +371,16 @@
 
         private static func hands(_ m: Model, _ end: Ending) async throws {
             Hands.watch()
-            guard Hands.keepDrags() else { return check(false, "drags can be kept from beginning") }
+            let kept = Hands.keepDrags(), env = ProcessInfo.processInfo.environment
+            check(kept || Hands.may, "drags can be tried in one way or the other")
+            if !kept { print("not tried: what a drag holds, because this macOS begins one in another way") }
+            for _ in 0..<20 where m.state == nil { await wait(0.5) }
+            if m.state?.phase != .ready, let code = env["TOUR_CODE"], let server = env["NETSPLINE_SERVER"] { // the tour did it already, unless this is all of it
+                try await m.calls.useServer(server)
+                try await m.calls.join(code: code)
+                for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
+                try await m.calls.share(folder: URL(filePath: env["HOME"]! + "/Documents"))
+            }
             for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
             await m.refresh()
             for _ in 0..<40 where m.devices.first(where: { $0.name == "Atlas" })?.online != true { await wait(0.5) }
@@ -418,58 +427,61 @@
             }
 
             for grid in [false, true] {
-                let as_ = grid ? "icons" : "the list"
-                // out
-                await go(at, grid)
-                Hands.begun = []
-                Hands.click(w, Hands.spot(2, grid, w), drag: NSSize(width: 60, height: -60))
-                await wait(1.5)
-                check(Hands.begun.count == 1, "\(as_): a photo can be dragged: \(Hands.begun.count)")
-                let photo = Hands.begun, want = await size("c.jpg")
-                if let i = photo.first {
-                    let u = await Hands.finder(i, into: try dir("Desktop")), b = u.flatMap { try? Data(contentsOf: $0) } ?? Data()
-                    check(u?.lastPathComponent == "c.jpg" && Int64(b.count) == want && NSImage(data: b) != nil, "\(as_): Finder gets the photo: \(u?.lastPathComponent ?? "nothing"), \(b.count) of \(want) bytes")
-                }
-                await go(at, grid) // the clicks are over
-                Hands.begun = []
-                Hands.click(w, Hands.spot(0, grid, w), drag: NSSize(width: 60, height: -60))
-                await wait(1.5)
-                if let i = Hands.begun.first {
-                    let u = await Hands.finder(i, into: try dir("Desktop"))
-                    check(u?.lastPathComponent == "A folder" && u.map { FileManager.default.fileExists(atPath: $0.appending(path: "in.txt").path) } == true, "\(as_): Finder gets a folder as a folder")
-                } else { check(false, "\(as_): a folder can be dragged") }
-                await go(at, grid)
-                key(w, "\u{F701}", 125, .function)
-                await wait(0.4)
-                if grid { key(w, "a", 0, .command) } else { _ = edit("selectAll:") }
-                await wait(0.8)
-                Hands.begun = []
-                Hands.click(w, Hands.spot(3, grid, w), drag: NSSize(width: 60, height: -60))
-                await wait(1.5)
-                let to = try dir("Desktop")
-                for i in Hands.begun { _ = await Hands.finder(i, into: to) }
-                let came = ((try? FileManager.default.contentsOfDirectory(atPath: to.path)) ?? []).sorted()
-                let full = (try? Data(contentsOf: to.appending(path: "c.jpg")).count).map(Int64.init) == want
-                check(came == ["A folder", "B empty", "c.jpg", "d.jpg"] && full, "\(as_): Finder gets all that is chosen: \(came) of \(desk.picked.entries.count), \(Hands.begun.count) dragged")
-
-                // within Netspline
-                if let i = photo.first?.item as? any NSPasteboardWriting {
+                let as_ = grid ? "icons" : "the list", want = await size("c.jpg")
+                if kept {
+                    // out
                     await go(at, grid)
-                    Opened.clear()
-                    let ok = await Hands.drop(Hands.board([i]), at: Hands.spot(1, grid, w), in: w)
-                    await until("\(as_): a photo let go on a folder here is moved into it: \(ok)") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
-                    check(Opened.size() == 0, "\(as_): nothing was fetched for that")
-                    try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                    Hands.begun = []
+                    Hands.click(w, Hands.spot(2, grid, w), drag: NSSize(width: 60, height: -60))
+                    await wait(1.5)
+                    check(Hands.begun.count == 1, "\(as_): a photo can be dragged: \(Hands.begun.count)")
+                    let photo = Hands.begun
+                    if let i = photo.first {
+                        let u = await Hands.finder(i, into: try dir("Desktop")), b = u.flatMap { try? Data(contentsOf: $0) } ?? Data()
+                        check(u?.lastPathComponent == "c.jpg" && Int64(b.count) == want && NSImage(data: b) != nil, "\(as_): Finder gets the photo: \(u?.lastPathComponent ?? "nothing"), \(b.count) of \(want) bytes")
+                    }
+                    await go(at, grid) // the clicks are over
+                    Hands.begun = []
+                    Hands.click(w, Hands.spot(0, grid, w), drag: NSSize(width: 60, height: -60))
+                    await wait(1.5)
+                    if let i = Hands.begun.first {
+                        let u = await Hands.finder(i, into: try dir("Desktop"))
+                        check(u?.lastPathComponent == "A folder" && u.map { FileManager.default.fileExists(atPath: $0.appending(path: "in.txt").path) } == true, "\(as_): Finder gets a folder as a folder")
+                    } else { check(false, "\(as_): a folder can be dragged") }
+                    await go(at, grid)
+                    key(w, "\u{F701}", 125, .function)
+                    await wait(0.4)
+                    if grid { key(w, "a", 0, .command) } else { _ = edit("selectAll:") }
+                    await wait(0.8)
+                    Hands.begun = []
+                    Hands.click(w, Hands.spot(3, grid, w), drag: NSSize(width: 60, height: -60))
+                    await wait(1.5)
+                    let to = try dir("Desktop")
+                    for i in Hands.begun { _ = await Hands.finder(i, into: to) }
+                    let came = ((try? FileManager.default.contentsOfDirectory(atPath: to.path)) ?? []).sorted()
+                    let full = (try? Data(contentsOf: to.appending(path: "c.jpg")).count).map(Int64.init) == want
+                    check(came == ["A folder", "B empty", "c.jpg", "d.jpg"] && full, "\(as_): Finder gets all that is chosen: \(came) of \(desk.picked.entries.count), \(Hands.begun.count) dragged")
+
+                    // within Netspline
+                    if let i = photo.first?.item as? any NSPasteboardWriting {
+                        await go(at, grid)
+                        Opened.clear()
+                        let ok = await Hands.drop(Hands.board([i]), at: Hands.spot(1, grid, w), in: w)
+                        await until("\(as_): a photo let go on a folder here is moved into it: \(ok)") { let a = await names(home), b = await names(home + "/B empty"); return !a.contains("c.jpg") && b == ["c.jpg"] }
+                        check(Opened.size() == 0, "\(as_): nothing was fetched for that")
+                        try? await n.move(nas, from: home + "/B empty/c.jpg", to: home + "/c.jpg")
+                    }
                 }
 
                 // with the real pointer, where it may be moved
                 if Hands.may {
                     let stood = w.frame, menu = NSScreen.screens[0].visibleFrame
                     print("  the screen:", menu)
-                    w.setFrameOrigin(NSPoint(x: menu.minX, y: menu.maxY - stood.height))
+                    w.setFrameOrigin(NSPoint(x: min(menu.minX, menu.maxX - stood.width - 140), y: menu.maxY - stood.height))
                     w.level = .floating
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate()
+                    if env["TOUR_DESKTOP"] != nil { NSApp.hideOtherApplications(nil) }
                     w.makeKeyAndOrderFront(nil)
                     await go(at, grid)
                     Hands.real = true
@@ -481,8 +493,8 @@
                     await Hands.tap(on(Hands.spot(2, grid, w)))
                     await wait(1)
                     check(desk.picked.entries.map(\.name) == ["c.jpg"], "\(as_): after that a click still chooses: \(desk.picked.entries.map(\.name))")
-                    if let d = ProcessInfo.processInfo.environment["TOUR_DESKTOP"].map({ URL(filePath: $0) }) { // the real one, only on a Mac that is nobody's
-                        let free = NSPoint(x: w.frame.maxX + 150, y: menu.midY)
+                    if let d = env["TOUR_DESKTOP"].map({ URL(filePath: $0) }) { // the real one, only on a Mac that is nobody's
+                        let free = NSPoint(x: w.frame.maxX + 70, y: menu.midY)
                         for (i, name, inside) in [(2, "c.jpg", ""), (0, "A folder", "in.txt")] {
                             await go(at, grid)
                             await Hands.carry(on(Hands.spot(i, grid, w)), free)
