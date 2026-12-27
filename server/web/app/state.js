@@ -56,6 +56,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 export const devices = () => S.state?.devices || [];
 export const device = id => devices().find(d => d.id === id);
 export const here = () => devices().find(d => d.this) || { id: S.state?.device?.id, name: S.state?.device?.name || 'This device', kind: S.state?.device?.kind, this: true, online: true, link: 'this' };
+// runs begins a message about something a device can't do yet
+export const runs = id => { const v = device(id)?.version; return `${nameOf(id)} runs ${/^v?\d+(\.\d+)*$/.test(v) ? `Netspline ${v}` : 'an older Netspline'}.`; };
 export const reachable = d => !!d && (d.this || (d.online && d.link !== 'offline'));
 // Phones open files and share none yet. They are on or off, and nobody tries to open them.
 export const offers = d => !!d && (d.this || d.folders > 0 || !['android', 'ios', 'web'].includes(d.kind));

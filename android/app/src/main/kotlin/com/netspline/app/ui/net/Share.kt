@@ -150,6 +150,12 @@ private fun EndDate(was: Long, onClose: () -> Unit, onDate: (Long) -> Unit) {
 
 fun endsWords(ctx: Context, s: Share) = if (s.expires > 0) "Ends ${whenAt(ctx, s.expires)}" else "No end date"
 
+/** The start of a message about something a device can't do yet. */
+private fun runs(g: AppGraph, place: String, name: String): String {
+    val v = (g.places.get(place) as? Place.Device)?.device?.presence?.version.orEmpty()
+    return "$name runs ${if (Regex("v?\\d+(\\.\\d+)*").matches(v)) "Netspline $v" else "an older Netspline"}."
+}
+
 /** Something other people can open: a link to a file or folder. */
 class SharePane(private val place: String, private val entry: Entry) : Pane("Share link") {
     private val options = Options(receive = false)
@@ -163,7 +169,7 @@ class SharePane(private val place: String, private val entry: Entry) : Pane("Sha
         val server = g.places.server() ?: return
         val leads = server.id != place && g.net.on(server.id) { it.leadsOn() }
         if (leads) at = server.id
-        else if (g.places.get(place) is Place.Phone) throw IllegalStateException("${server.name} has an older version that can’t do this. Update it first.")
+        else if (g.places.get(place) is Place.Phone) throw IllegalStateException("${runs(g, server.id, server.name)} Update it to share files from this phone.")
         if (leads && g.places.get(place) !is Place.Phone) options.keepOn = server.name
     }
 
@@ -338,7 +344,7 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
         }
         val warn = when {
             s.takesFiles && s.reach == "offline" -> "$name isn’t connected to the server right now. The link works once it is."
-            s.takesFiles && s.reach == "old" -> "$name has an older version that can’t receive files. Update it first."
+            s.takesFiles && s.reach == "old" -> "The server $name connects through runs an older Netspline. Update the server to receive files there."
             else -> null
         }
         val moved by g.transfers.changed.collectAsState()
@@ -365,7 +371,7 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
             // this view was away while the folder was chosen: what follows is for the one that is back
             shell.viewModelScope.launchSafe(shell) {
                 val v = g.net.on(place) { it.changeShare(s.id) { put("path", to.path) } }
-                if (v.path != to.path) throw IllegalStateException("$name has an older version that can’t change the folder. Update it first.")
+                if (v.path != to.path) throw IllegalStateException("${runs(g, place, name)} Update it to change the folder.")
                 s = v.copy(state = "active")
                 g.net.used(to)
                 g.net.linksChanged()

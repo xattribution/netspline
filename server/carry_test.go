@@ -734,3 +734,42 @@ func TestLinkToAnotherDeviceSpeed(t *testing.T) {
 		t.Logf("%-30s first byte %6.2f ms, %5.0f MB/s", x.what, float64(first.Microseconds())/20e3, 3*float64(size)/1e6/all.Seconds())
 	}
 }
+
+// before turns a device back into an older one: it says so, and what is new isn't there.
+func (d *device) before(t *testing.T, at *acct, id, v string) {
+	inner := d.n.a.devMux
+	d.n.a.devMux = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/link/") || r.URL.Path == aiChangePath {
+			http.Error(w, "404 page not found", 404)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	at.mu.Lock()
+	at.devices[id].P.Version = v
+	at.mu.Unlock()
+}
+
+func TestOlderDeviceIsNamedInALink(t *testing.T) {
+	e := newFarEnv(t)
+	e.pc.write("Docs/a.txt", "a")
+	u, err := e.a.userByName("ben")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := e.a.acctOf(u.ID)
+	for v, want := range map[string]string{"0.1.1": "Tower runs Netspline 0.1.1. Update it to make links there", "": "Tower runs an older Netspline. Update it to make links there", "dev": "Tower runs an older Netspline. Update it to make links there"} {
+		e.pc.before(t, at, e.id, v)
+		g := e.b.want(400, "POST", netURL+"/api/shares", map[string]any{"path": "Docs/a.txt", "mode": "link", "device": e.id})
+		if !strings.Contains(g.body, want) {
+			t.Errorf("%q: %s", v, g.body)
+		}
+	}
+	var st struct{ Devices []struct{ ID, Version string } }
+	e.b.want(200, "GET", netURL+"/api/app/state", nil).into(t, &st)
+	for _, d := range st.Devices {
+		if d.ID != e.id && d.Version != version {
+			t.Errorf("the page isn't told the version of this server: %+v", d)
+		}
+	}
+}

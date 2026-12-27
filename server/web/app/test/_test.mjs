@@ -1006,7 +1006,7 @@ await test('server: signing in with a password, wrong first, and Google beside i
   await p.getByRole('heading', { name: 'Files', level: 1 }).waitFor();
   assert.ok(await p.locator('.strip .tile').count() > 3, 'what is new is there');
 });
-await test('server: a link that receives files goes to the folder chosen for it, and later to another', { scene: 'nas', size: [1440, 900], hash: '#/files/d-nas/Family' }, async ({ p, w, btn }) => {
+await test('server: a link that receives files goes to the folder chosen for it, and later to another', { scene: 'nas', size: [1440, 900], hash: '#/files/d-nas/Family' }, async ({ p, w, btn, poke }) => {
   await btn('Receive files').first().click();
   await p.getByLabel('Name', { exact: true }).fill('Photos from Greta');
   await p.locator('.folder-field', { hasText: 'Family' }).click();
@@ -1022,6 +1022,11 @@ await test('server: a link that receives files goes to the folder chosen for it,
   await p.locator('.folder-field').click(); await p.locator('.pick-list').getByText('House').waitFor({ state: 'detached' });
   await p.getByLabel('Search folders').fill('offers'); await p.locator('.pick-list').getByText('Offers').click(); await btn('Save in Offers').click();
   await until(() => s.path === 'House/Offers', 'the same link, another folder');
+  for (const [v, says] of [['0.1.1', 'Atlas runs Netspline 0.1.1. Update it to change the folder.'], ['main', 'Atlas runs an older Netspline. Update it to change the folder.']]) {
+    Object.assign(w.ds[0], { stays: true, version: v }); poke(); await p.waitForResponse(/app\/state/);
+    await p.locator('.folder-field').click(); await p.getByLabel('Search folders').fill('greta'); await p.locator('.pick-list').getByText('Greta').click(); await btn('Save in Greta').click();
+    await p.getByText(says).waitFor();
+  }
 });
 await test('server: the code after Google, an invitation, and the first set-up', { scene: 'nas', before: w => { w.out = true; w.halted = { code_for: 'mara' }; } }, async ({ p, w, btn }) => {
   await p.getByLabel('Code from your authenticator app').fill('000000'); await btn('Continue').click(); await p.getByText('That code is wrong').waitFor();

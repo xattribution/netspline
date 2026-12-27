@@ -509,6 +509,12 @@ func TestAIChangesElsewhere(t *testing.T) {
 	if s, ok := call("write_text_file", M{"device": "Attic", "path": "Docs/mine/b.txt", "text": "x"}); ok {
 		t.Error("taken back, and still writes:", s)
 	}
+	inner := nas.n.a.devMux
+	nas.before(t, pc.n.a.acct, far, "0.1.1")
+	if s, ok := call("write_text_file", M{"device": "Attic", "path": "Docs/mine/b.txt", "text": "x"}); ok || !strings.Contains(s, "Attic runs Netspline 0.1.1. The person has to update it") {
+		t.Error("what an older one can't do:", s)
+	}
+	nas.n.a.devMux = inner
 
 	// a key for folders here and there: what is on the other device isn't said to be nowhere
 	pc.do("POST", "/api/tokens", M{"name": "Both", "scope": M{"tools": with(tools, M{"recent_changes": "on", "create_share_link": "on"}), "folders": []string{"Notes"}, "devices": M{far: []string{"Docs"}}, "device_change": M{far: []string{"Docs/mine"}}}}, 200, &key)

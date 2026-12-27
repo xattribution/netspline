@@ -655,6 +655,20 @@ func (c *acct) nameLocked(id string) string {
 	return "another device"
 }
 
+// runs says which version a device has, for a message about something it can't do yet.
+func (c *acct) runs(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v := ""
+	if d := c.devices[id]; d != nil {
+		v = d.P.Version
+	}
+	if !numbers.MatchString(v) { // none, or one that tells nobody anything
+		return c.nameLocked(id) + " runs an older " + product.Name
+	}
+	return c.nameLocked(id) + " runs " + product.Name + " " + v
+}
+
 // dropAcctDevices ends the access of account devices that are no longer listed. It
 // takes turns with enrollments, so none can slip in behind it.
 func (c *acct) dropAcctDevices(r *account.Roster, all bool) {

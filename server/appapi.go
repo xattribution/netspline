@@ -423,6 +423,7 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 			d := map[string]any{"id": id, "kind": m.Kind, "manager": m.Manager, "this": id == me.ID(), "online": false, "link": "offline", "name": "", "last_seen": 0, "folders": 0}
 			if x := c.devices[id]; x != nil {
 				d["name"], d["online"], d["last_seen"], d["folders"] = x.P.Name, x.Online, x.LastSeen, x.P.Folders
+				d["version"] = x.P.Version
 				if x.P.Total > 0 {
 					d["free"], d["total"] = x.P.Free, x.P.Total
 				}
@@ -434,7 +435,7 @@ func (s *appServer) state(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if id == me.ID() {
-				d["name"], d["online"], d["link"], d["last_seen"] = c.s.Name, true, "this", now()
+				d["name"], d["online"], d["link"], d["last_seen"], d["version"] = c.s.Name, true, "this", now(), version
 			} else if p := c.peers[id]; p != nil {
 				if l := p.link(); l == linkRelay && d["online"] == true || l != "" && l != linkRelay {
 					d["online"], d["link"] = true, l

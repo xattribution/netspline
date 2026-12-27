@@ -65,7 +65,7 @@ There is one difference from the way your own devices talk. A browser checks who
 | This link only opens on your own network. | Your server isn't set up for links from outside. The link works for people in your home |
 | This link only opens on Studio PC itself. It has no address other people can reach right now. | The device isn't connected to {connect}. Check its internet connection, then open the link's page again |
 | Atlas didn't answer. Links are made there. | Your server is off, or you have no connection to it. Try again when it's back |
-| that device has an older version. Update it first | Update {app} on the computer that has the file |
+| Studio PC runs {app} 0.1.4. Update it to make links there | Update {app} on the computer that has the file |
 | it isn't in a folder that device shares, or can't be shared by you | [Share the folder](share-folder) on that computer first |
 | links to other devices need a server of your own | Only a server you run yourself can do that. Make the link on the computer itself |
 | **Download limit reached** | Choose the link under **Links** and allow more downloads, or make a new link |

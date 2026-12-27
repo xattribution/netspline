@@ -1,6 +1,6 @@
 // Making a link to a file or folder, and changing one that exists.
 import { h, put, icon, iconBtn, btn, busy, api, post, peerURL, segmented, errorLine, fail, copy, when, plural, toast, toggle, say, parent, base, $ } from './util.js';
-import { S, nameOf, device, carrier } from './state.js';
+import { S, nameOf, device, carrier, runs } from './state.js';
 import { changed } from './cache.js';
 import { panel } from './side.js';
 import { folderField, remember } from './choose.js';
@@ -18,7 +18,7 @@ function reach(url, dev) {
 }
 const REACH = { // what the device says of a link that takes files
   offline: () => 'This device isn\u2019t connected to the server right now, so the link doesn\u2019t work yet. It does as soon as the connection is back.',
-  old: d => `${nameOf(d)} has an older version that can\u2019t receive files. Update it first.`,
+  old: d => `The server ${nameOf(d)} connects through runs an older Netspline. Update the server to receive files there.`,
 };
 const ENDS = [[24, '1 day'], [168, '7 days'], [720, '30 days'], ['date', 'Date'], [-1, 'Never']];
 // usual: how long new links last, as the settings of the server say
@@ -173,7 +173,7 @@ export function linkView(dev, s, { another, onoff, changed: tell }) {
     put(err);
     try {
       const v = await api(peerURL(dev, 'shares/' + s.id), { method: 'PATCH', body });
-      if (body.path != null && v.path !== body.path) throw new Error(`${nameOf(dev)} has an older version that can\u2019t change the folder. Update it first.`);
+      if (body.path != null && v.path !== body.path) throw new Error(`${runs(dev)} Update it to change the folder.`);
       s = { ...s, limited: false, people: [], ...v }; facts(s); say('Saved'); tell?.(s);
       return true;
     } catch (x) { fail(err, x.away ? new Error(`${nameOf(dev)} didn\u2019t answer, so that wasn\u2019t saved.`) : x); }
