@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,23 @@ func lockState(dir string) (func(), error) {
 		return nil, err
 	}
 	return func() { f.Close() }, nil
+}
+
+// interrupt tells a process to end cleanly.
+func interrupt(p *os.Process) bool { return p.Signal(syscall.SIGTERM) == nil }
+
+func interruptConsole(string) error { return errors.New("only for Windows") }
+
+func exited(p *os.Process) bool { return p.Signal(syscall.Signal(0)) != nil }
+
+// untilGone waits until the process that started this one is gone: it has another parent then.
+func untilGone(parent int) {
+	for parent > 1 && os.Getppid() == parent {
+		time.Sleep(5 * time.Second)
+	}
+	if parent <= 1 {
+		select {}
+	}
 }
 
 // untilRoamed waits until the network may be another one, or until told says that it is.

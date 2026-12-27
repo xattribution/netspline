@@ -56,6 +56,8 @@ type appRun struct {
 	Addr   string `json:"addr"`
 	Secret string `json:"secret"`
 	PID    int    `json:"pid"`
+	// Version is missing in what 0.1.5 and before wrote.
+	Version string `json:"version,omitempty"`
 }
 
 // runningApp finds the Netspline that is already running. Another user could sit on its
@@ -92,9 +94,7 @@ func (r appRun) ask(where string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	n := randToken(24)
-	req.Header.Set(kept.Header+"-Nonce", n)
-	req.Header.Set(kept.Header+"-Proof", proof(r.Secret, "ticket", n))
+	r.prove(req, "ticket")
 	resp, err := runClient.Do(req)
 	if err != nil {
 		return "", err
@@ -109,7 +109,7 @@ func (r appRun) ask(where string) (string, error) {
 
 // standIn answers the desktop shell on behalf of a server that was started some other
 // way, until that one ends or the shell does.
-func standIn(r appRun, say func(any)) error {
+func standIn(r appRun, say func(any), orphan <-chan struct{}) error {
 	u, err := r.ask("")
 	if err != nil {
 		return err
@@ -137,6 +137,8 @@ func standIn(r appRun, say func(any)) error {
 					say(map[string]any{"url": u})
 				}
 			}
+		case <-orphan:
+			return nil
 		case <-t.C:
 			if !r.alive() {
 				return nil // the shell starts one of its own
@@ -151,6 +153,7 @@ func standIn(r appRun, say func(any)) error {
 // shell sends, like {"cmd":"url","go":"devices"}, are answered on stdout.
 func appMain(args []string) error {
 	shell, open := false, false
+	parent := os.Getppid()
 	for _, a := range args {
 		switch {
 		case a == "--remove-drive": // the uninstaller
@@ -159,6 +162,8 @@ func appMain(args []string) error {
 				return err
 			}
 			return removeDrive(state)
+		case strings.HasPrefix(a, "--interrupt="): // see interrupt in os_windows.go
+			return interruptConsole(strings.TrimPrefix(a, "--interrupt="))
 		case a == "--shell":
 			shell = true
 		case a == "--open":
@@ -182,19 +187,26 @@ func appMain(args []string) error {
 		defer sayMu.Unlock()
 		_, _ = os.Stdout.Write(append(b, '\n'))
 	}
-	if r, ok := runningApp(state); ok {
+	orphan := make(chan struct{})
+	if shell {
+		go func() { // its input ends with the shell as well, unless some other process holds that open
+			untilGone(parent)
+			close(orphan)
+		}()
+	}
+	r, over, unlock, err := onlyOne(state)
+	if err != nil {
+		return err
+	}
+	if over {
 		if shell {
-			return standIn(r, say)
+			return standIn(r, say, orphan)
 		}
 		u, err := r.ask("")
 		if err == nil {
 			openBrowser(u)
 		}
 		return err
-	}
-	unlock, err := lockState(state)
-	if err != nil {
-		return errors.New(product.Name + " is already starting or stopping; try again in a moment")
 	}
 	defer unlock()
 
@@ -213,6 +225,13 @@ func appMain(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go func() {
+		select {
+		case <-orphan:
+			stop()
+		case <-ctx.Done():
+		}
+	}()
 	cfg.App = true
 	n, err := startNode(ctx, cfg, platformKind(), true)
 	if err != nil {
@@ -225,13 +244,13 @@ func appMain(args []string) error {
 	if err != nil {
 		return err
 	}
-	run := appRun{Addr: ln.Addr().String(), Secret: randToken(32), PID: os.Getpid()}
+	run := appRun{Addr: ln.Addr().String(), Secret: randToken(32), PID: os.Getpid(), Version: version}
 	b, _ := json.Marshal(run)
 	if err := writePrivate(filepath.Join(state, "app.json"), b); err != nil {
 		return err
 	}
 	defer os.Remove(filepath.Join(state, "app.json"))
-	s := &appServer{a: n.a, c: n.a.acct, secret: run.Secret, host: run.Addr, open: openBrowser, drive: newDriveCtl(n.a, state)}
+	s := &appServer{a: n.a, c: n.a.acct, secret: run.Secret, host: run.Addr, open: openBrowser, drive: newDriveCtl(n.a, state), end: stop}
 	if n.a.acct.driveWanted() && s.drive != nil {
 		go func() {
 			if err := s.drive.Set(true); err != nil {
@@ -279,6 +298,9 @@ func appMain(args []string) error {
 	case <-ctx.Done():
 	case err = <-errc:
 	}
+	stop() // from here on a signal ends it at once
+	last := time.AfterFunc(endMost, func() { log.Fatal("took too long to end") })
+	defer last.Stop()
 	s.stopSends()
 	if s.drive != nil {
 		s.drive.Stop()

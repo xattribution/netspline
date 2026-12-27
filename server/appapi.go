@@ -75,6 +75,7 @@ type appServer struct {
 	saves  saves
 	sends  sends
 	quit   atomic.Bool // the app is ending
+	end    func()      // ends it
 }
 
 func (s *appServer) routes() http.Handler {
@@ -83,6 +84,7 @@ func (s *appServer) routes() http.Handler {
 	m.HandleFunc("GET /open", s.handleOpen)
 	m.HandleFunc("GET /healthz", s.handleAlive)
 	m.HandleFunc("POST /ticket", s.handleTicket)
+	m.HandleFunc("POST /quit", s.handleQuit)
 	m.HandleFunc("GET /{$}", s.page)
 	m.HandleFunc("/mcp", a.handleMCP) // for AI apps on this computer; it takes a key, not the session
 	m.HandleFunc("GET /app/{file...}", s.asset)
@@ -277,18 +279,18 @@ func aNonce(n string) bool {
 	return len(n) >= 20 && len(n) < 100 && strings.Trim(n, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == ""
 }
 
-// handleAlive shows another start of Netspline that this one is real.
+// handleAlive shows another start of Netspline that this one is real. One that is ending is
+// no help to it any more.
 func (s *appServer) handleAlive(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, kept.Alive)
-	if n := r.URL.Query().Get("n"); aNonce(n) {
+	if n := r.URL.Query().Get("n"); aNonce(n) && !s.quit.Load() {
 		_, _ = io.WriteString(w, " "+proof(s.secret, "alive", n))
 	}
 }
 
 // handleTicket gives another start of Netspline a ticket. It checked who we are first.
 func (s *appServer) handleTicket(w http.ResponseWriter, r *http.Request) {
-	n := r.Header.Get(kept.Header + "-Nonce")
-	if !aNonce(n) || !hmacEqual(r.Header.Get(kept.Header+"-Proof"), proof(s.secret, "ticket", n)) {
+	if !s.proven(r, "ticket") {
 		http.NotFound(w, r)
 		return
 	}
