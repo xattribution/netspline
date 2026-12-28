@@ -1460,6 +1460,7 @@ server-settings | NETSPLINE_DROP
 server-settings | NETSPLINE_JOIN
 server-settings | NETSPLINE_LAN_URL
 server-settings | NETSPLINE_NAME
+never: for the tests of the apps | NETSPLINE_NO_BROWSER
 server-settings | NETSPLINE_PUBLIC_ADDR
 server-settings | NETSPLINE_SCAN_HOURS
 server-settings | NETSPLINE_SEND_PROGRAMS

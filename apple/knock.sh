@@ -2,6 +2,7 @@
 # A Mac that signs in to the server of test-server.sh and waits to be let in, for looking at
 # that. It waits until this script is ended. For tour.sh and mac-tour.sh.
 set -eu
+export NETSPLINE_NO_BROWSER=1
 B=$(cd "$(dirname "$0")" && pwd)/build
 H="$B/knock" S=https://localhost:48824
 rm -rf "$H"; mkdir -p "$H/Library"; mkfifo "$H/in"

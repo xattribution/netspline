@@ -257,6 +257,12 @@ jobs:
           (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
           kill $P; exit $code
+      - name: NetsplineKit with a real server
+        if: success() || failure()
+        run: apple/test.sh
+      - name: No test opened a browser
+        if: success() || failure()
+        run: "! pgrep -xl Safari"
       - if: always()
         run: tail -60 apple/build/mac-tour/log || true
       - uses: actions/upload-artifact@v4
