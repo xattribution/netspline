@@ -305,3 +305,49 @@ func TestRefusedFolderIsLeftAlone(t *testing.T) {
 	x.fs.SetOnline("PC", true)
 	x.arrives("PC/Docs/@eaDir/6", "6")
 }
+
+// TestEmptiedFile: a file whose owner empties it is empty here too, and can be read, whether
+// its content was here before or not. The log of a database is emptied all the time.
+func TestEmptiedFile(t *testing.T) {
+	defer drive.Hurry()()
+	x := mount(t)
+	x.list("PC")
+	text := strings.Repeat("a line of the log\n", 1000)
+	how := map[string]func(p string){
+		"only listed": func(string) {},
+		"read":        func(p string) { x.comesRead(p, text) },
+		"kept":        func(p string) { x.mark(p, "+p"); x.comes(p, text) },
+	}
+	for name := range how {
+		x.puts("PC/Docs/"+name+".log", text)
+	}
+	size := func(p string) int64 {
+		fi, err := os.Stat(x.at(p))
+		if err != nil {
+			return -1
+		}
+		return fi.Size()
+	}
+	x.list("PC/Docs")
+	for name, get := range how {
+		p := "PC/Docs/" + name + ".log"
+		eventually(t, 10*time.Second, p+" is listed", func() bool { return size(p) == int64(len(text)) })
+		get(p)
+		for range 2 {
+			x.puts(p, "")
+			eventually(t, 15*time.Second, name+": it is empty here too", func() bool { return size(p) == 0 })
+			x.comesRead(p, "")
+			x.puts(p, text)
+			eventually(t, 15*time.Second, name+": it grew again", func() bool { return size(p) == int64(len(text)) })
+			x.comesRead(p, text)
+		}
+	}
+}
+
+func (x *mounted) comesRead(p, want string) {
+	x.t.Helper()
+	eventually(x.t, 15*time.Second, p+" can be read", func() bool {
+		r := x.within(30*time.Second, order{Op: "read", Path: p})
+		return r.Err == "" && r.Text == want
+	})
+}
