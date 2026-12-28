@@ -1196,8 +1196,13 @@ func (s *appServer) search(w http.ResponseWriter, r *http.Request) {
 // hasFiles: phones open files but don't serve any yet.
 func hasFiles(kind string) bool { return kind != "android" && kind != "ios" && kind != "web" }
 
-// openBrowser shows url in the person's own browser.
+// openBrowser shows url in the person's own browser. NETSPLINE_NO_BROWSER=1 turns that off,
+// for the tests on a Mac: they finish a sign-in themselves, and the person's browser
+// would only fill with tabs that don't trust the server of the tests.
 func openBrowser(u string) {
+	if os.Getenv("NETSPLINE_NO_BROWSER") == "1" {
+		return
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
