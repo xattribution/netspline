@@ -486,6 +486,11 @@
                     await go(at, grid)
                     Hands.real = true
                     func on(_ p: NSPoint) -> NSPoint { w.convertPoint(toScreen: p) }
+                    if !NSApp.isActive { // the system doesn't let every app come to the front, and the first click only does that
+                        await Hands.tap(on(NSPoint(x: 500, y: 120)))
+                        for _ in 0..<20 where !NSApp.isActive { await wait(0.2) }
+                    }
+                    check(NSApp.isActive, "\(as_): the app is in front")
                     let from = Hands.spot(2, grid, w), into = Hands.spot(1, grid, w)
                     for (what, by, to) in [("straight", nil, into), ("around", NSPoint(x: from.x + 120, y: from.y - 80), into)] + (grid ? [] : [("onto another column", nil, NSPoint(x: into.x + 560, y: into.y))]) as [(String, NSPoint?, NSPoint)] {
                         await go(at, grid)

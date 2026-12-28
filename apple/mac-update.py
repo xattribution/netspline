@@ -17,7 +17,7 @@ shutil.rmtree(work, ignore_errors=True)
 for d in ('Documents/Taxes', 'Pictures', 'Desktop', 'Downloads', 'Library'):
     os.makedirs(f'{home}/{d}')
 open(home + '/Documents/note.txt', 'w').write('note')
-env = {**os.environ, 'HOME': home, 'CFFIXED_USER_HOME': home}
+env = {**os.environ, 'HOME': home, 'CFFIXED_USER_HOME': home, 'NETSPLINE_NO_BROWSER': '1'}
 running = []
 
 

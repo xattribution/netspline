@@ -1196,8 +1196,12 @@ func (s *appServer) search(w http.ResponseWriter, r *http.Request) {
 // hasFiles: phones open files but don't serve any yet.
 func hasFiles(kind string) bool { return kind != "android" && kind != "ios" && kind != "web" }
 
-// openBrowser shows url in the person's own browser.
+// openBrowser shows url in the person's own browser. NETSPLINE_NO_BROWSER is for tests, which
+// sign in by themselves: they run on Macs that someone works on.
 func openBrowser(u string) {
+	if os.Getenv("NETSPLINE_NO_BROWSER") != "" {
+		return
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":

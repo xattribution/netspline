@@ -4,6 +4,7 @@
 #   apple/mac-tour.sh [keep] [hands]     keep: stay signed in from the last time
 #                                        hands: only dragging, pasting, Quick Look and sheets
 set -eu
+export NETSPLINE_NO_BROWSER=1 # the tour signs in by itself
 HERE=$(cd "$(dirname "$0")" && pwd)
 APP="$HERE/build/dd/Build/Products/Debug/Netspline.app"
 OUT="$HERE/build/mac-tour" H="$HERE/build/mac-home" S=https://localhost:48824 D="$HERE/build/server"
