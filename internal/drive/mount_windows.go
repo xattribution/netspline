@@ -107,7 +107,15 @@ func edited(size, mtime int64, st cloudfiles.State) bool {
 		return true
 	}
 	id, ok := parseID(st.Identity)
-	return ok && (size != id.HereSize || mtime != id.HereMtime)
+	return ok && (size != id.HereSize || mtime != id.HereMtime) && !emptied(size, st)
+}
+
+// emptied: the owner emptied the file and Windows went on with the size it had, because 0 is
+// "as it is" to it. What isn't here can't have been written here, so that is no edit. It
+// can't be read either. Versions up to 0.1.6 left files like that.
+func emptied(size int64, st cloudfiles.State) bool {
+	id, ok := parseID(st.Identity)
+	return ok && st.Placeholder && st.Partial && size > 0 && id.Size == 0 && id.HereSize == 0
 }
 
 func editedInfo(fi os.FileInfo, st cloudfiles.State) bool {
@@ -910,6 +918,11 @@ func (a *cloudAdapter) look(local string) {
 		a.newFolder(local, p, fi)
 		return
 	}
+	if emptied(fi.Size(), st) {
+		dir, _ := split(p)
+		a.job(jobRefresh, dir, 0)
+		return
+	}
 	id, ok := parseID(st.Identity)
 	fits, change := !ok || id.Fits, int64(0)
 	a.mu.Lock()
@@ -1186,7 +1199,22 @@ func (a *cloudAdapter) refreshFolder(local, p string) {
 			}
 			if h.Dir == i.Dir {
 				id, _ := parseID(st.Identity)
-				if !i.Dir && id.Version != i.Version() {
+				if !i.Dir && i.Size == 0 && h.Size > 0 { // Windows can't be told: see emptied
+					if !a.removeLocal(q, false) { // open in a program
+						again = max(again, time.Minute)
+						continue
+					}
+					if err := cloudfiles.CreatePlaceholder(local, placeholder(w, i)); err != nil {
+						a.d.log("drive: %v", err)
+						again = max(again, time.Minute)
+						continue
+					}
+					if st.Pinned {
+						_ = cloudfiles.SetPin(q, cloudfiles.PinPinned, false)
+					} else if st.Unpinned {
+						_ = cloudfiles.SetPin(q, cloudfiles.PinUnpinned, false)
+					}
+				} else if !i.Dir && id.Version != i.Version() {
 					if st.Pinned && !st.Partial { // what is here is good until the new one can come
 						if !a.d.online(p) {
 							again = max(again, retryMost)
@@ -1296,7 +1324,11 @@ func (a *cloudAdapter) removeLocal(q string, dir bool) bool {
 // may still be writing it. Windows doesn't move a file's time while it is open, so
 // the time alone wouldn't tell.
 func (a *cloudAdapter) ready(local string) error {
-	if st, err := cloudfiles.GetState(local); err == nil && st.Placeholder && st.Partial {
+	st, err := cloudfiles.GetState(local)
+	if fi, serr := os.Lstat(local); err == nil && serr == nil && st.Placeholder && !editedInfo(fi, st) {
+		return errSourceGone // it is what its owner has: nothing to send
+	}
+	if err == nil && st.Placeholder && st.Partial {
 		if err := cloudfiles.Hydrate(local, nil); err != nil {
 			return err
 		}

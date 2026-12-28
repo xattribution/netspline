@@ -305,3 +305,91 @@ func TestRefusedFolderIsLeftAlone(t *testing.T) {
 	x.fs.SetOnline("PC", true)
 	x.arrives("PC/Docs/@eaDir/6", "6")
 }
+
+// TestEmptiedFile: a file whose owner empties it is empty here too, and can be read, whether
+// its content was here before or not. The log of a database is emptied all the time.
+func TestEmptiedFile(t *testing.T) {
+	defer drive.Hurry()()
+	x := mount(t)
+	x.list("PC")
+	text := strings.Repeat("a line of the log\n", 1000)
+	how := map[string]func(p string){
+		"only listed": func(string) {},
+		"read":        func(p string) { x.comesRead(p, text) },
+		"kept":        func(p string) { x.mark(p, "+p"); x.comes(p, text) },
+	}
+	for name := range how {
+		x.puts("PC/Docs/"+name+".log", text)
+	}
+	size := func(p string) int64 {
+		fi, err := os.Stat(x.at(p))
+		if err != nil {
+			return -1
+		}
+		return fi.Size()
+	}
+	x.list("PC/Docs")
+	for name, get := range how {
+		p := "PC/Docs/" + name + ".log"
+		eventually(t, 10*time.Second, p+" is listed", func() bool { return size(p) == int64(len(text)) })
+		get(p)
+		for range 2 {
+			x.puts(p, "")
+			eventually(t, 15*time.Second, name+": it is empty here too", func() bool { return size(p) == 0 })
+			x.comesRead(p, "")
+			x.puts(p, text)
+			eventually(t, 15*time.Second, name+": it grew again", func() bool { return size(p) == int64(len(text)) })
+			x.comesRead(p, text)
+		}
+	}
+}
+
+func (x *mounted) comesRead(p, want string) {
+	x.t.Helper()
+	eventually(x.t, 15*time.Second, p+" can be read", func() bool {
+		r := x.within(30*time.Second, order{Op: "read", Path: p})
+		return r.Err == "" && r.Text == want
+	})
+}
+
+// TestStuckEmptyFile: one that a version before this one left with the size it had is put
+// right, and what that version wanted to send for it isn't sent.
+func TestStuckEmptyFile(t *testing.T) {
+	defer drive.Hurry()()
+	x := mount(t)
+	const p = "PC/Docs/a.txt"
+	x.list("PC")
+	x.list("PC/Docs")
+	x.puts(p, "")
+	eventually(t, 15*time.Second, "it is empty", func() bool { fi, err := os.Stat(x.at(p)); return err == nil && fi.Size() == 0 })
+	x.puts(p, "a line of the log")
+	x.comesRead(p, "a line of the log")
+	x.puts(p, "")
+	fi, err := os.Stat(x.own(p))
+	must(t, err)
+	eventually(t, 15*time.Second, "it is empty again", func() bool { fi, err := os.Stat(x.at(p)); return err == nil && fi.Size() == 0 })
+	x.user.stop()
+	must(t, x.m.Close(bg))
+	b := x.state(p).Identity
+	must(t, os.Remove(x.at(p)))
+	must(t, cloudfiles.CreatePlaceholder(filepath.Dir(x.at(p)), cloudfiles.Placeholder{Name: "a.txt", Size: 17, Modified: fi.ModTime(), Identity: b}))
+	var sent atomic.Int64
+	x.fs.Before(func(_ context.Context, op, _ string, _ int64) error {
+		if op == "replace" || op == "create" {
+			sent.Add(1)
+		}
+		return nil
+	})
+	_, err = x.m.Mount(bg, x.fs, x.opt)
+	must(t, err)
+	x.user = newUser(t, x.path)
+	x.list("PC/Docs")
+	x.within(10*time.Second, order{Op: "read", Path: p}) // whoever comes across it
+	x.comesRead(p, "")
+	x.puts(p, "it goes on")
+	x.comesRead(p, "it goes on")
+	x.owns(p, "it goes on")
+	if n := sent.Load(); n != 0 {
+		t.Errorf("sent %d times", n)
+	}
+}
