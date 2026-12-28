@@ -351,3 +351,45 @@ func (x *mounted) comesRead(p, want string) {
 		return r.Err == "" && r.Text == want
 	})
 }
+
+// TestStuckEmptyFile: one that a version before this one left with the size it had is put
+// right, and what that version wanted to send for it isn't sent.
+func TestStuckEmptyFile(t *testing.T) {
+	defer drive.Hurry()()
+	x := mount(t)
+	const p = "PC/Docs/a.txt"
+	x.list("PC")
+	x.list("PC/Docs")
+	x.puts(p, "")
+	eventually(t, 15*time.Second, "it is empty", func() bool { fi, err := os.Stat(x.at(p)); return err == nil && fi.Size() == 0 })
+	x.puts(p, "a line of the log")
+	x.comesRead(p, "a line of the log")
+	x.puts(p, "")
+	fi, err := os.Stat(x.own(p))
+	must(t, err)
+	eventually(t, 15*time.Second, "it is empty again", func() bool { fi, err := os.Stat(x.at(p)); return err == nil && fi.Size() == 0 })
+	x.user.stop()
+	must(t, x.m.Close(bg))
+	b := x.state(p).Identity
+	must(t, os.Remove(x.at(p)))
+	must(t, cloudfiles.CreatePlaceholder(filepath.Dir(x.at(p)), cloudfiles.Placeholder{Name: "a.txt", Size: 17, Modified: fi.ModTime(), Identity: b}))
+	var sent atomic.Int64
+	x.fs.Before(func(_ context.Context, op, _ string, _ int64) error {
+		if op == "replace" || op == "create" {
+			sent.Add(1)
+		}
+		return nil
+	})
+	_, err = x.m.Mount(bg, x.fs, x.opt)
+	must(t, err)
+	x.user = newUser(t, x.path)
+	x.list("PC/Docs")
+	x.within(10*time.Second, order{Op: "read", Path: p}) // whoever comes across it
+	x.comesRead(p, "")
+	x.puts(p, "it goes on")
+	x.comesRead(p, "it goes on")
+	x.owns(p, "it goes on")
+	if n := sent.Load(); n != 0 {
+		t.Errorf("sent %d times", n)
+	}
+}
