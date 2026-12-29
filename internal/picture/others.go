@@ -336,7 +336,11 @@ func Unzip(f *zip.File, most int64) ([]byte, error) {
 		return nil, err
 	}
 	defer in.Close()
-	b, err := io.ReadAll(io.LimitReader(in, most+1))
+	// room for what it says it holds, if that can be true: nothing packs better than 1100 to 1
+	n := int64(min(f.UncompressedSize64, f.CompressedSize64*1100, uint64(most)))
+	buf := bytes.NewBuffer(make([]byte, 0, n+bytes.MinRead))
+	_, err = buf.ReadFrom(io.LimitReader(in, most+1))
+	b := buf.Bytes()
 	if int64(len(b)) > most {
 		return nil, ErrLarge
 	}
@@ -388,7 +392,10 @@ func epubCover(z *zip.Reader) string {
 
 // ---- things to print ----
 
-const maxSides = 3_000_000
+const (
+	maxSides = 3_000_000
+	maxDrawn = 2_000_000_000 // pixels looked at for all of them
+)
 
 // openSTL draws a model as it would stand on a table, lit from the left.
 func openSTL(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
@@ -436,6 +443,7 @@ func openSTL(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	for i := range deep {
 		deep[i] = math.MaxFloat32
 	}
+	left := maxDrawn
 	for i := 0; i+9 <= len(vs); i += 9 {
 		var p [3][3]float64
 		for k := range 3 {
@@ -452,6 +460,10 @@ func openSTL(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 		light := .3 + .7*math.Abs(nx*-.35+ny*-.75+nz*-.55)/l
 		x0, x1 := int(max(min(p[0][0], p[1][0], p[2][0]), 0)), int(min(max(p[0][0], p[1][0], p[2][0])+1, float64(side-1)))
 		y0, y1 := int(max(min(p[0][1], p[1][1], p[2][1]), 0)), int(min(max(p[0][1], p[1][1], p[2][1])+1, float64(side-1)))
+		if left -= max(x1-x0+1, 0) * max(y1-y0+1, 0); left < 0 { // sides upon sides, as no real thing has them
+			free()
+			return drawn{}, nil, ErrLarge
+		}
 		for y := y0; y <= y1; y++ {
 			for x := x0; x <= x1; x++ {
 				fx, fy := float64(x)+.5, float64(y)+.5

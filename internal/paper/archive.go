@@ -22,6 +22,8 @@ import (
 const (
 	maxWalk = 2 << 30          // of an archive that has to be unpacked to be listed
 	maxLook = 20 * time.Second // and for how long
+
+	maxParts = 1 << 20 // of what a 7z counts
 )
 
 func (p *Paper) item(x Item) {
@@ -82,7 +84,7 @@ func (p *Paper) tar(r io.ReaderAt, size int64, e string) error {
 		return err
 	}
 	if packed {
-		in = bufio.NewReaderSize(io.LimitReader(in, maxWalk), 64<<10)
+		in = bufio.NewReaderSize(io.LimitReader(until{in, time.Now().Add(maxLook)}, maxWalk), 64<<10)
 		if b, _ := in.(*bufio.Reader).Peek(512); len(b) < 512 || string(b[257:262]) != "ustar" {
 			return ErrKind // one packed file and no archive
 		}
@@ -91,7 +93,6 @@ func (p *Paper) tar(r io.ReaderAt, size int64, e string) error {
 	if !packed { // what isn't asked for is jumped over instead of read
 		t = tar.NewReader(io.NewSectionReader(r, 0, size))
 	}
-	began := time.Now()
 	for {
 		h, err := t.Next()
 		if err != nil {
@@ -106,11 +107,23 @@ func (p *Paper) tar(r io.ReaderAt, size int64, e string) error {
 			continue
 		}
 		p.item(Item{Name: h.Name, Size: h.Size, Time: max(h.ModTime.Unix(), 0), Dir: h.Typeflag == tar.TypeDir})
-		if p.More || packed && time.Since(began) > maxLook {
-			p.More = true
+		if p.More {
 			return nil
 		}
 	}
+}
+
+// until reads for as long as there is time.
+type until struct {
+	r io.Reader
+	t time.Time
+}
+
+func (u until) Read(b []byte) (int, error) {
+	if time.Now().After(u.t) {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return u.r.Read(b)
 }
 
 // ---- 7z: only its table of contents, which may be packed itself ----
@@ -118,6 +131,7 @@ func (p *Paper) tar(r io.ReaderAt, size int64, e string) error {
 type sevens struct {
 	b   []byte
 	bad bool
+	all int // things it says there are
 }
 
 func (s *sevens) byte() byte {
@@ -155,7 +169,11 @@ func (s *sevens) num() uint64 {
 
 func (s *sevens) count() int {
 	n := s.num()
-	if n > 1<<22 || s.bad {
+	if n > maxParts || s.bad {
+		s.bad = true
+		return 0
+	}
+	if s.all += int(n); s.all > 8*maxParts { // each a number that is small, and together more than there is memory
 		s.bad = true
 		return 0
 	}
@@ -279,6 +297,10 @@ func (s *sevens) streams() (p packed) {
 					break
 				} else if k == 12 {
 					for _, cs := range p.coders {
+						if s.all++; s.bad || s.all > 8*maxParts {
+							s.bad = true
+							return
+						}
 						var u []uint64
 						for _, c := range cs {
 							for range c.outs {
@@ -305,6 +327,10 @@ func (s *sevens) streams() (p packed) {
 					}
 				} else if k == 9 {
 					for i, n := range per {
+						if s.all += n; s.bad || s.all > 8*maxParts {
+							s.bad = true
+							return
+						}
 						left := uint64(0)
 						if i < len(p.unpack) {
 							left = last(p.unpack[i])

@@ -18,6 +18,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"math"
 	"path"
 	"runtime/debug"
 	"strings"
@@ -45,6 +46,7 @@ const (
 	alone    = 400 << 20 // for one large picture with nothing beside it
 	maxFile  = 512 << 20
 	maxInner = 64 << 20 // of a picture inside another file
+	maxWhole = 64e6     // pixels of a picture that is shown whole
 )
 
 // Exts are the files Make may find a picture in.
@@ -357,7 +359,7 @@ func openJPEG(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	}
 	free, err := memory.take(need)
 	if err != nil {
-		if side == Small && h.thumb != nil { // the camera put a small one in
+		if t := readJPEGHead(bytes.NewReader(h.thumb), int64(len(h.thumb))); side == Small && h.thumb != nil && t.w < 2000 && t.h < 2000 { // the camera put a small one in
 			if m, err := jpeg.Decode(bytes.NewReader(h.thumb)); err == nil {
 				return drawn{m: m, turn: h.turn, icc: h.icc}, none, nil
 			}
@@ -499,6 +501,76 @@ func openWebP(r io.ReaderAt, size int64) (drawn, func(), error) {
 
 // ---- HEIC and JPEG XL ----
 
+// honest says whether the parts a HEIC names for its pictures are together about as large as
+// the file. One can say that a picture is all of the file, sixty thousand times over.
+func honest(b []byte) bool {
+	most := 4*uint64(len(b)) + 1<<20
+	var walk func(b []byte, inMeta bool) bool
+	walk = func(in []byte, inMeta bool) bool {
+		for len(in) >= 8 {
+			n, head := uint64(binary.BigEndian.Uint32(in)), uint64(8)
+			if n == 1 && len(in) >= 16 {
+				n, head = binary.BigEndian.Uint64(in[8:]), 16
+			} else if n == 0 {
+				n = uint64(len(in))
+			}
+			if n < head || n > uint64(len(in)) {
+				return true
+			}
+			switch body, k := in[head:n], string(in[4:8]); {
+			case k == "meta" && len(body) > 4:
+				if !walk(body[4:], true) {
+					return false
+				}
+			case k == "iloc" && inMeta && !partsFit(body, uint64(len(b)), most):
+				return false
+			}
+			in = in[n:]
+		}
+		return true
+	}
+	return walk(b, false)
+}
+
+// partsFit adds up what is in an iloc: the length of each part, 0 for all there is.
+func partsFit(b []byte, size, most uint64) bool {
+	take := func(n int) (v uint64) {
+		for ; n > 0 && len(b) > 0; n-- {
+			v, b = v<<8|uint64(b[0]), b[1:]
+		}
+		return
+	}
+	version := take(1)
+	take(3)
+	x := take(2)
+	offs, lens, base, index := int(x>>12), int(x>>8&15), int(x>>4&15), int(x&15)
+	if version == 0 {
+		index = 0
+	}
+	id := 2
+	if version == 2 {
+		id = 4
+	}
+	sum := uint64(0)
+	for n := take(id); n > 0 && len(b) > 0; n-- {
+		if take(id); version > 0 {
+			take(2)
+		}
+		take(2 + base)
+		for k := take(2); k > 0 && len(b) > 0; k-- {
+			take(index + offs)
+			v := take(lens)
+			if v == 0 {
+				v = size
+			}
+			if sum += min(v, size); sum > most {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func openHEIC(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	if size > maxInner*2 {
 		return drawn{}, nil, ErrLarge
@@ -506,6 +578,9 @@ func openHEIC(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	b := make([]byte, size)
 	if n, err := r.ReadAt(b, 0); int64(n) < size {
 		return drawn{}, nil, err
+	}
+	if !honest(b) {
+		return drawn{}, nil, ErrLarge
 	}
 	o := heic.Options{AutoRotate: true, FrameSizeLimit: alone / 8, Threads: 2}
 	c, err := heic.DecodeConfig(bytes.NewReader(b))
@@ -627,6 +702,10 @@ func scale(m image.Image, side int) *image.RGBA {
 			k, tw, th = n, max(w/n, 1), max(h/n, 1)
 		}
 	}
+	if n := float64(w) * float64(h) / maxWhole; side == Whole && n > 1 {
+		k = int(math.Ceil(math.Sqrt(n)))
+		tw, th = max(w/k, 1), max(h/k, 1)
+	}
 	var src image.Image
 	switch m := m.(type) {
 	case *image.YCbCr:
@@ -638,13 +717,17 @@ func scale(m image.Image, side int) *image.RGBA {
 	case *image.NRGBA64:
 		src = shrinkNRGBA64(m, k)
 	default:
-		src = m
+		src = shrinkAny(m, k)
 	}
 	if s, ok := src.(*image.RGBA); ok && s.Rect.Dx() == tw && s.Rect.Dy() == th {
 		return s
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, tw, th))
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src) // what is see-through becomes white
+	if src.Bounds().Dx() == tw && src.Bounds().Dy() == th {            // the scaler would take ten times the memory
+		draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Over)
+		return dst
+	}
 	draw.BiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
 	return dst
 }
@@ -668,6 +751,21 @@ func shrinkNRGBA(m *image.NRGBA, k int) image.Image {
 			o := out.Pix[y*out.Stride+x*4:][:4]
 			o[0], o[1], o[2], o[3] = byte(r/n), byte(g/n), byte(b/n), 255
 		}
+	}
+	return out
+}
+
+// shrinkAny is shrinkNRGBA for all other kinds, a few rows at a time.
+func shrinkAny(m image.Image, k int) image.Image {
+	if k == 1 {
+		return m
+	}
+	b := m.Bounds()
+	w, h := max(b.Dx()/k, 1), max(b.Dy()/k, 1)
+	out, rows := image.NewRGBA(image.Rect(0, 0, w, h)), image.NewNRGBA(image.Rect(0, 0, max(b.Dx(), k), k))
+	for y := range h {
+		draw.Draw(rows, rows.Rect, m, image.Pt(b.Min.X, b.Min.Y+y*k), draw.Src)
+		copy(out.Pix[y*out.Stride:], shrinkNRGBA(rows, k).(*image.RGBA).Pix[:4*w])
 	}
 	return out
 }

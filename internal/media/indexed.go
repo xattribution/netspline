@@ -208,10 +208,14 @@ func (x *indexed) finish(f *File) error {
 func openMP4(f *File, r io.ReaderAt) error {
 	m, err := mp4.Open(r, f.size)
 	if err != nil { // one that broke off after its list of frames still has the first part
-		if m, err = mp4.Open(r, max(f.size, statedSize(r, f.size))); err != nil {
-			if stated := statedSize(r, f.size); stated > f.size && findMoov(r, f.size) == nil {
-				return ErrCut
-			}
+		stated := statedSize(r, f.size)
+		if stated <= f.size {
+			return err
+		}
+		if findMoov(r, f.size) == nil {
+			return ErrCut
+		}
+		if m, err = mp4.Open(r, stated); err != nil {
 			return err
 		}
 	}
