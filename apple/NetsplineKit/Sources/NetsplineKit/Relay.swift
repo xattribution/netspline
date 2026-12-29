@@ -126,7 +126,7 @@ public final class Relay: @unchecked Sendable {
 
     /// Everything the player may ask for.
     func answer(_ head: String) async -> Data {
-        let first = head.prefix { $0 != "\r" && $0 != "\n" }.split(separator: " ")
+        let first = (head.split(whereSeparator: \.isNewline).first ?? "").split(separator: " ")
         func say(_ code: String, _ type: String = "text/plain", _ d: Data = Data()) -> Data {
             Data("HTTP/1.1 \(code)\r\nContent-Type: \(type)\r\nContent-Length: \(d.count)\r\nCache-Control: no-store\r\n\r\n".utf8) + (first.first == "HEAD" ? Data() : d)
         }

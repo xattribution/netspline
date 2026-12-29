@@ -106,11 +106,11 @@
         }
 
         // the system looks along the responders for whoever fills the Quick Look panel
-        nonisolated override func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { Look.now != nil } }
+        nonisolated override func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { Look.front != nil } }
         nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
             let p = panel!
-            MainActor.assumeIsolated { (p.dataSource, p.delegate) = (Look.now, Look.now) }
+            MainActor.assumeIsolated { (p.dataSource, p.delegate) = (Look.front, Look.front) }
         }
-        nonisolated override func endPreviewPanelControl(_: QLPreviewPanel!) { MainActor.assumeIsolated { Look.now?.stop() } }
+        nonisolated override func endPreviewPanelControl(_: QLPreviewPanel!) { MainActor.assumeIsolated { Look.front?.stop() } }
     }
 #endif

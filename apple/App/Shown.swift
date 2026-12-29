@@ -39,9 +39,10 @@ nonisolated enum Shown {
         private static let kept: Set<String> = ["odt", "epub"] // the Mac reads these
     #endif
 
-    /// Something for Quick Look that stands for e, or nil when nothing here can show it.
-    @concurrent static func file(_ calls: Netspline, _ device: String, _ e: Entry, progress: (@Sendable (Int64) -> Void)? = nil) async throws -> URL? {
-        let way = way(e)
+    /// Something for Quick Look that stands for e, or nil when nothing here can show it. picture:
+    /// only the picture the device makes of it.
+    @concurrent static func file(_ calls: Netspline, _ device: String, _ e: Entry, picture: Bool = false, progress: (@Sendable (Int64) -> Void)? = nil) async throws -> URL? {
+        let way = picture ? .picture : way(e)
         let at = Opened.file(device, e), beside = at.deletingLastPathComponent()
         func made(_ ext: String) throws -> URL {
             try FileManager.default.createDirectory(at: beside, withIntermediateDirectories: true)
@@ -51,7 +52,8 @@ nonisolated enum Shown {
         switch way {
         case .page:
             let to = try made("html")
-            if try await there(to) || calls.page(device, e.path, to: to) { return to }
+            if there(to) { return to }
+            if try await calls.page(device, e.path, to: to) { return to }
             if Kinds.archive(e) || way == .page && !Kinds.books.contains(e.ext) { return nil }
         case .picture:
             let to = try made("jpg")
@@ -63,7 +65,7 @@ nonisolated enum Shown {
         }
         let u = try await Opened.fetch(calls, device, e, progress: progress)
         switch way {
-        case .text: return try text(u, try made("txt"))
+        case .text: return try reads(u, e) ? text(u, try made("txt")) : nil
         case .letters: return try letters(u, e, try made("html")) ?? u
         case .model:
             #if os(iOS)
@@ -79,12 +81,32 @@ nonisolated enum Shown {
         default: break
         }
         if e.ext.isEmpty || UTType(filenameExtension: e.ext)?.isDynamic != false, e.kind != "image" { // a kind nobody knows: is it text?
-            let h = try FileHandle(forReadingFrom: u)
-            defer { try? h.close() }
-            let first = try h.read(upToCount: 8192) ?? Data()
-            if Words.look(like: first, cut: e.size > 8192) { return try text(u, try made("txt")) }
+            if try reads(u, e) { return try text(u, try made("txt")) }
+        }
+        // a camera or a kind the system doesn't know, and pictures in motion that Quick Look stumbles over
+        if Kinds.photo(e) {
+            #if os(macOS)
+                if e.ext == "avif", let to = try? made("png"), there(to) || Shot.moves(u, to) { return to }
+            #endif
+            if !Shot.opens(u) {
+                let to = try made("jpg")
+                if there(to) { return to }
+                if let d = try? await calls.picture(device, e, .whole) {
+                    try d.write(to: to, options: .atomic)
+                    return to
+                }
+                return nil
+            }
         }
         return u
+    }
+
+    /// Whether it is text, whatever its name says.
+    private static func reads(_ u: URL, _ e: Entry) throws -> Bool {
+        let h = try FileHandle(forReadingFrom: u)
+        defer { try? h.close() }
+        let first = try h.read(upToCount: 8192) ?? Data()
+        return e.size == 0 || Words.look(like: first, cut: e.size > 8192)
     }
 
     /// The same bytes under a name that says they are text.
@@ -140,13 +162,27 @@ nonisolated enum Shot {
         }
         private static func wait(_ s: CGImageSource, _ i: Int) -> Double {
             let p = CGImageSourceCopyPropertiesAtIndex(s, i, nil) as? [CFString: Any] ?? [:]
-            for (k, a, b) in [(kCGImagePropertyGIFDictionary, kCGImagePropertyGIFUnclampedDelayTime, kCGImagePropertyGIFDelayTime), (kCGImagePropertyPNGDictionary, kCGImagePropertyAPNGUnclampedDelayTime, kCGImagePropertyAPNGDelayTime), (kCGImagePropertyWebPDictionary, kCGImagePropertyWebPUnclampedDelayTime, kCGImagePropertyWebPDelayTime), (kCGImagePropertyAVISDictionary, kCGImagePropertyAVISUnclampedDelayTime, kCGImagePropertyAVISDelayTime)] {
+            for (k, a, b) in [(kCGImagePropertyGIFDictionary, kCGImagePropertyGIFUnclampedDelayTime, kCGImagePropertyGIFDelayTime), (kCGImagePropertyPNGDictionary, kCGImagePropertyAPNGUnclampedDelayTime, kCGImagePropertyAPNGDelayTime), (kCGImagePropertyWebPDictionary, kCGImagePropertyWebPUnclampedDelayTime, kCGImagePropertyWebPDelayTime)] {
                 guard let d = p[k] as? [CFString: Any], let t = d[a] as? Double ?? d[b] as? Double else { continue }
                 return t < 0.011 ? 0.1 : t // as browsers do it
             }
             return 0.1
         }
     #endif
+
+    /// Whether the system can read it, and not only recognize it.
+    static func opens(_ u: URL) -> Bool { source(CGImageSourceCreateWithURL(u as CFURL, nil)).flatMap { thumb($0, 160) } != nil }
+
+    /// An AVIF in motion as a PNG in motion. False when it doesn't move, or is too much for that.
+    static func moves(_ u: URL, _ to: URL) -> Bool {
+        guard let s = source(CGImageSourceCreateWithURL(u as CFURL, nil)), case let n = CGImageSourceGetCount(s), n > 1, n < 200, let d = CGImageDestinationCreateWithURL(to as CFURL, UTType.png.identifier as CFString, n, nil) else { return false }
+        CGImageDestinationSetProperties(d, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGLoopCount: 0]] as CFDictionary)
+        for i in 0..<n {
+            guard let c = thumb(s, 1600, i) else { return false }
+            CGImageDestinationAddImage(d, c, [kCGImagePropertyPNGDictionary: [kCGImagePropertyAPNGDelayTime: 0.1]] as CFDictionary)
+        }
+        return CGImageDestinationFinalize(d)
+    }
 
     private static func source(_ s: CGImageSource?) -> CGImageSource? { s.flatMap { CGImageSourceGetCount($0) > 0 ? $0 : nil } }
     static func size(_ s: CGImageSource) -> CGSize? {

@@ -9,7 +9,11 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     nonisolated static func plays(_ e: Entry) -> Bool { Kinds.film(e) || Kinds.sound(e) }
 
     /// Why it isn't shown, for a sentence.
-    nonisolated struct No: LocalizedError { var errorDescription: String? }
+    nonisolated struct No: LocalizedError {
+        var errorDescription: String?
+        /// No other app could either.
+        var final = false
+    }
 
     /// Has the film as soon as `load` is through.
     let player = AVPlayer()
@@ -25,11 +29,12 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     /// A kind of sound that nothing here plays, such as DTS.
     private(set) var silent: String?
 
-    /// What the system opens by itself, measured: docs/DESIGN.md section 10.
+    /// What the system opens by itself, measured: docs/DESIGN.md section 10. The Mac says yes to
+    /// Motion JPEG in AVI too and then stays black, so an AVI comes in pieces there.
     #if os(iOS)
         nonisolated static let own = Set("mp4 m4v mov qt 3gp 3g2 mp3 m4a m4b aac wav aif aiff aifc flac ac3 eac3 ec3 opus ogg oga avi".split(separator: " ").map(String.init))
     #else
-        nonisolated static let own = Set("mp4 m4v mov qt 3gp 3g2 mp3 m4a m4b aac wav aif aiff aifc flac ac3 eac3 ec3 opus ogg oga avi mpg mpeg vob ts mts m2ts m2t".split(separator: " ").map(String.init))
+        nonisolated static let own = Set("mp4 m4v mov qt 3gp 3g2 mp3 m4a m4b aac wav aif aiff aifc flac ac3 eac3 ec3 opus ogg oga mpg mpeg vob ts mts m2ts m2t".split(separator: " ").map(String.init))
     #endif
 
     init(_ calls: Netspline, _ device: String, _ e: Entry) {
@@ -41,8 +46,10 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
 
     /// Decoders the system has and doesn't use unless it is asked to.
     nonisolated private static let more: Void = {
-        VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
-        VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_AV1)
+        if #available(iOS 26.2, *) {
+            VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+            VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_AV1)
+        }
     }()
 
     nonisolated static func plays(codec c: String) -> Bool {
@@ -53,14 +60,14 @@ final class Film: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     /// Finds out how the film can be played, and gives it to the player. Throws `No` when it
     /// can't be shown here. `here` is the file when it is on this device, `from` where to begin.
     func load(here: URL? = nil, beside: [Entry] = [], from: Double? = nil) async throws {
-        if size == 0 { throw No(errorDescription: "This file is empty.") }
+        if size == 0 { throw No(errorDescription: "This file is empty.", final: true) }
         let texts = beside.isEmpty || !Kinds.film(entry) ? [] : await lines(beside)
         if Self.own.contains(entry.ext) || here != nil, texts.isEmpty {
             if try await take(here.map { AVURLAsset(url: $0) } ?? asset(), from) { return }
         }
         var reel: Reel?
         do { reel = Kinds.reels.contains(entry.ext) ? try await calls.reel(device, path) : nil } catch let e as NetsplineError where e.code == "cut" {
-            throw No(errorDescription: "This file is incomplete. The end is missing, and with it the part that says how to play it.")
+            throw No(errorDescription: "This file is incomplete. The end is missing, and with it the part that says how to play it.", final: true)
         }
         guard let reel else { throw No(errorDescription: "This kind of \(Kinds.film(entry) ? "video" : "sound") can’t be played here.") }
         // the player wants to be told how bright a film is, and takes such only for a screen that can show it

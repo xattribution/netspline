@@ -26,6 +26,9 @@
         @available(*, unavailable) required init?(coder _: NSCoder) { fatalError() }
 
         private var page: Page? { viewControllers?.first as? Page }
+        #if DEBUG
+            var now: String? { page?.now }
+        #endif
         override var prefersStatusBarHidden: Bool { !bars }
         override var prefersHomeIndicatorAutoHidden: Bool { !bars }
         override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -39,7 +42,7 @@
             pull.delegate = self
             view.addGestureRecognizer(pull)
             for (key, step) in [(UIKeyCommand.inputLeftArrow, -1), (UIKeyCommand.inputRightArrow, 1), (UIKeyCommand.inputEscape, 0)] {
-                let k = UIKeyCommand(input: key, modifierFlags: [], action: #selector(keyed), propertyList: step)
+                let k = UIKeyCommand(action: #selector(keyed), input: key, propertyList: step)
                 k.wantsPriorityOverSystemBehavior = true
                 addKeyCommand(k)
             }
@@ -66,7 +69,7 @@
             p.wait(true)
             Task {
                 await model.run { m in
-                    let u = try await Opened.fetch(m.calls, self.device, p.entry) { n in Task { @MainActor in p.came(n) } }
+                    let u = try await Opened.fetch(m, self.device, p.entry) { n in Task { @MainActor in p.came(n) } }
                     self.show?.share([u])
                 }
                 p.wait(false)
@@ -306,6 +309,10 @@
             sharpen()
         }
 
+        #if DEBUG
+            var now: String? { say.map { "says: " + $0.rootView.words } ?? (side == 0 ? nil : done ? "photo, the file, \(Int(side))" : side > 1000 ? "photo, \(Int(side))" : "early photo \(Int(side))") }
+        #endif
+
         // MARK: words
 
         func wait(_ on: Bool) { on ? turning.startAnimating() : turning.stopAnimating() }
@@ -317,7 +324,7 @@
                 guard let self else { return }
                 turning.startAnimating()
                 Task {
-                    await self.album.model.run { m in self.album.show?.share([try await Opened.fetch(m.calls, self.album.device, self.entry)]) }
+                    await self.album.model.run { m in self.album.show?.share([try await Opened.fetch(m, self.album.device, self.entry)]) }
                     self.turning.stopAnimating()
                 }
             })

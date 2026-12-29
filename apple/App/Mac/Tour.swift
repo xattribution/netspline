@@ -74,7 +74,8 @@
             d.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
             Task {
                 do {
-                    try await CommandLine.arguments.contains("hands") ? hands(m, d) : walk(m, d)
+                    let a = CommandLine.arguments
+                    try await a.contains("see") ? see(m) : a.contains("hands") ? hands(m, d) : walk(m, d)
                 } catch { print("TOUR FAILED", error) }
                 m.engine.stop()
                 print("ENDED")
@@ -368,6 +369,22 @@
         }
 
         // MARK: with the mouse and the keys
+
+        /// Every kind of file of ci/view, opened as a person does.
+        private static func see(_ m: Model) async throws {
+            let env = ProcessInfo.processInfo.environment
+            for _ in 0..<20 where m.state == nil { await wait(0.5) }
+            if m.state?.phase != .ready {
+                try await m.calls.useServer(env["NETSPLINE_SERVER"]!)
+                try await m.calls.join(code: env["TOUR_CODE"]!)
+                for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
+            }
+            await m.refresh()
+            UserDefaults.standard.set(false, forKey: "beside")
+            let desk = Desk(), w = window(Root(desk: desk).environment(\.model, m))
+            await See.run(m, desk, out)
+            w.close()
+        }
 
         private static func hands(_ m: Model, _ end: Ending) async throws {
             Hands.watch()

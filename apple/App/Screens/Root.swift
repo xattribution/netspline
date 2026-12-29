@@ -27,6 +27,16 @@ struct Root: View {
             }
         }
         .environment(\.desk, desk)
+        #if DEBUG && os(iOS)
+            .onAppear { // a task of the view's would end when something covers it
+                guard let o = ProcessInfo.processInfo.environment["SEE"], !See.begun else { return }
+                See.begun = true
+                Task {
+                    await See.run(model, desk, URL(filePath: o))
+                    exit(0)
+                }
+            }
+        #endif
         .onAppear { Desk.front = desk }
         #if os(macOS)
             .onChange(of: active) { if active { Desk.front = desk } }

@@ -6,7 +6,7 @@
     /// The window for films and sounds of other devices, which play while they come.
     @MainActor final class Screen: NSObject, NSWindowDelegate {
         private(set) var window: NSWindow?
-        private var film: Film?
+        private(set) var film: Film?
         private var view: Seen?
         private var work: Task<Void, Never>?
         private(set) var what = ""

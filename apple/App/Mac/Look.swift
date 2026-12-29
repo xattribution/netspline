@@ -8,7 +8,7 @@
     /// The Quick Look panel over what is chosen, as Finder has it: Space opens and closes it,
     /// and the arrow keys move in the list behind it.
     @MainActor final class Look: NSObject, QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
-        static private(set) var now: Look?
+        static private(set) var front: Look?
         private var model: Model?
         private var device = ""
         private var files: [Entry] = []
@@ -25,7 +25,7 @@
         /// What the panel gets. It asks on threads of its own.
         private let items = Mutex<[Item]>([])
 
-        private var panel: Bool { Self.now === self && QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
+        private var panel: Bool { Self.front === self && QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
         var on: Bool { panel || screen.on && screen.asLook }
 
         func toggle(_ model: Model, _ device: String, _ es: [Entry]) {
@@ -44,13 +44,15 @@
                 let e = es[0]
                 if panel { QLPreviewPanel.shared().orderOut(nil) }
                 (self.model, self.device, files) = (model, device, es)
-                return screen.show(model, device, e, look: !open) { [weak self] why in self?.hand(model, device, e, why.localizedDescription, open) }
+                return screen.show(model, device, e, look: !open) { [weak self] why in
+                    if open, (why as? Film.No)?.final == true || why is NetsplineError { model.trouble = why.localizedDescription } else { self?.hand(model, device, e, why.localizedDescription, open) }
+                }
             }
             if screen.asLook { screen.close() }
             if !panel { window = NSApp.mainWindow }
             if (self.device, files) != (device, es) { drop(but: Set(es.map { device + "/" + $0.path })) }
             (self.model, self.device, files) = (model, device, es)
-            Self.now = self
+            Self.front = self
             for e in es where e.dir && model.own(device, e.path) == nil && cards[device + "/" + e.path] == nil { card(e, about(e, nil)) }
             present()
         }
@@ -73,7 +75,7 @@
 
         func stop() {
             drop(but: [])
-            if Self.now === self { Self.now = nil }
+            if Self.front === self { Self.front = nil }
         }
 
         /// Forgets all others: what is still coming would hold up the one that is looked at now,
@@ -128,10 +130,13 @@
                     // Quick Look shows only a symbol for what it doesn't know
                     if opening, Shown.way(e) == .itself, !Self.known(u) { return hand(model, d, e, "", true) }
                     (coming[id], cards[id], shown[id]) = (nil, nil, u)
-                } else if why.isEmpty {
+                } else if why.isEmpty, Kinds.photo(e) { card(e, "This picture can’t be shown. The file may be damaged.") } else if why.isEmpty {
                     if opening { return hand(model, d, e, "", true) }
                     card(e, about(e, nil))
                 } else { card(e, "It couldn’t be fetched from \(model.name(d)).\n\(why)") }
+                #if DEBUG
+                    ended.insert(id)
+                #endif
                 again(e)
             }
         }
@@ -160,29 +165,48 @@
             func say(_ s: String) { model.trouble = first + s }
             if !open {
                 (coming[d + "/" + e.path], files) = (Task {}, [e])
-                Self.now = self
+                Self.front = self
                 card(e, why)
                 return present()
             }
             if Kinds.program(e) { return say("Netspline doesn’t start programs and scripts. Download it if you want to use it.") }
             let app = UTType(filenameExtension: e.ext).flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+            // Apple's players have the same decoders as this app
+            let same = Film.plays(e) && ["com.apple.QuickTimePlayerX", "com.apple.Music", "com.apple.TV"].contains(app.flatMap { Bundle(url: $0)?.bundleIdentifier } ?? "")
+            if same { return say("QuickTime Player can’t play it either. You can download it.") }
             guard let app, app != Bundle.main.bundleURL else { return say("This Mac has no app that opens \(e.ext.isEmpty ? "it" : e.ext.uppercased() + " files"). You can download it.") }
             work?.cancel()
             work = Task { [weak self] in
                 self?.fetching?(d + "/" + e.path, 0)
                 defer { self?.fetching?(nil, 0) }
                 await model.run { m in
-                    let u = try await Opened.fetch(m.calls, d, e) { n in Task { @MainActor in self?.fetching?(d + "/" + e.path, n) } }
+                    let u = try await Opened.fetch(m, d, e) { [weak self] n in Task { @MainActor [weak self] in self?.fetching?(d + "/" + e.path, n) } }
                     try Task.checkCancellation()
                     // what comes from elsewhere has the system's mark for that, and saving asks for another place
                     var v = URLResourceValues(), to = u
                     v.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeOtherDownload, kLSQuarantineAgentNameKey as String: "Netspline"]
                     try? to.setResourceValues(v)
                     try? FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: u.path)
+                    #if DEBUG
+                        if let f = See.handed { return f(u, app.lastPathComponent) }
+                    #endif
                     _ = try await NSWorkspace.shared.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
                 }
             }
         }
+        #if DEBUG
+            /// Those that will not become anything else.
+            private var ended: Set<String> = []
+            /// What is on screen, for See.
+            var now: String? {
+                guard panel, files.count == 1 else { return nil }
+                let id = device + "/" + files[0].path
+                if let u = shown[id] { return "quick look: \(u.lastPathComponent)" }
+                guard let c = cards[id]?.lastPathComponent else { return nil }
+                return c.hasPrefix("Early") ? "early picture" : ended.contains(id) ? "card" : "early card"
+            }
+            func closePanel() { if panel { QLPreviewPanel.shared().orderOut(nil) } }
+        #endif
         private var work: Task<Void, Never>?
         /// Told how much of a file has come that goes to another app.
         var fetching: ((String?, Int64) -> Void)?

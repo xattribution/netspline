@@ -96,6 +96,8 @@ struct Wanted: Equatable { var tab: Tabs; var stop: Stop?; var sheet: Desk.Sheet
                 let ok = await model.run { _ in
                     shown = try await Shown.file(calls, device, e) { n in Task { @MainActor in if self.fetching?.id == id { self.fetching = (id, n) } } }
                     try Task.checkCancellation()
+                    // a model needs the system's viewer for them, which not every one has
+                    if let u = shown, !Show.can(u), Shown.way(e) == .model { shown = try await Shown.file(calls, device, e, picture: true) }
                 }
                 if Task.isCancelled { return }
                 fetching = nil

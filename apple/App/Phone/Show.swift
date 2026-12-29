@@ -16,11 +16,18 @@
         private var early: Set<Int> = []
         /// What stands for each file, once it is here.
         private var urls: [Int: URL] = [:]
-        private var film: Film?
+        private(set) var film: Film?
         private var playing: Task<Void, Never>?
 
+        /// Its view leaves the window while something covers it.
+        private weak var window: UIWindow?
+        private var root: UIViewController? {
+            if let w = under?.view.window { window = w }
+            return window?.rootViewController
+        }
+
         private var top: UIViewController? {
-            var v = under?.view.window?.rootViewController
+            var v = root
             while let p = v?.presentedViewController, !p.isBeingDismissed { v = p }
             return v
         }
@@ -136,7 +143,7 @@
 
         /// What can't be played here is fetched for another app, with a way to stop.
         private func hand(_ model: Model, _ device: String, _ e: Entry, _ why: any Error, _ c: AVPlayerViewController) async {
-            let away = (why as? NetsplineError) != nil, p = Coming(why.localizedDescription + (away ? "" : " It’s being fetched for another app."), e.size)
+            let away = why is NetsplineError || (why as? Film.No)?.final == true, p = Coming(why.localizedDescription + (away ? "" : " It’s being fetched for another app."), e.size)
             c.showsPlaybackControls = false
             Self.over(c, ComingView(coming: p, fetch: !away) { [weak self, weak c] in
                 self?.playing?.cancel()
@@ -151,7 +158,8 @@
         }
 
         @Observable fileprivate final class Coming {
-            var words: String, done: Int64 = 0
+            var words: String
+            var done: Int64 = 0
             let size: Int64
             init(_ w: String, _ n: Int64) { (words, size) = (w, n) }
         }
@@ -205,10 +213,30 @@
             (film, playing) = (nil, nil)
         }
 
+        #if DEBUG
+            /// What is on screen, for See.
+            var now: String? {
+                guard let n = top as? UINavigationController else { return nil }
+                if let a = n.viewControllers.first as? Album { return a.now }
+                guard let c = n.viewControllers.first as? QLPreviewController, !urls.isEmpty else { return nil }
+                return "quick look: \(urls[c.currentPreviewItemIndex]?.lastPathComponent ?? "nothing")"
+            }
+            func closeAll() async {
+                over()
+                end()
+                guard let root, root.presentedViewController != nil else { return }
+                await withCheckedContinuation { c in root.dismiss(animated: false) { c.resume() } }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        #endif
+
         // MARK: sharing
 
         func share(_ urls: [URL]) {
             guard let top else { return }
+            #if DEBUG
+                if let f = See.handed { return f(urls.first, "another app") }
+            #endif
             let c = UIActivityViewController(activityItems: urls, applicationActivities: nil)
             if let p = c.popoverPresentationController { // an iPad wants to know from where
                 (p.sourceView, p.sourceRect, p.permittedArrowDirections) = (top.view, CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1), [])

@@ -68,7 +68,7 @@ extension Real {
         }
         for (name, sounds, texts) in [("film.mkv", 2, 1), ("h264-mp3.avi", 1, 0), ("camera.mts", 1, 0)] {
             let reel = try #require(try await n.reel(nas, "Photos/" + name))
-            let r = try #require(Relay(n, nas, "Photos/" + name, reel) { _ in true })
+            let r = try #require(Relay(n, nas, "Photos/" + name, reel) { $0 != "mp4a.40.34" }) // it doesn't take MP3 this way, so that comes as FLAC
             let a = AVURLAsset(url: try await r.start()), i = await AVPlayerItem(asset: a), p = await AVPlayer(playerItem: i)
             await p.play()
             _ = try await until("\(name) playing") { await i.status == .failed || i.currentTime().seconds > 1.5 ? true : nil }
@@ -76,7 +76,7 @@ extension Real {
             #expect(bad == nil && size.width > 0, "\(name)")
             #expect(try await a.loadMediaSelectionGroup(for: .audible)?.options.count ?? 0 == sounds, "\(name)")
             #expect((try await a.loadMediaSelectionGroup(for: .legible)?.options.count ?? 0) >= texts, "\(name)")
-            await p.seek(to: CMTime(seconds: reel.secs * 0.7, preferredTimescale: 600))
+            await MainActor.run { p.seek(to: CMTime(seconds: reel.secs * 0.7, preferredTimescale: 600)) }
             _ = try await until("\(name) after a jump") { await i.currentTime().seconds > reel.secs * 0.7 + 0.5 ? true : nil }
             await p.replaceCurrentItem(with: nil)
             r.stop()
