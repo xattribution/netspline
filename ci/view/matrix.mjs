@@ -6,7 +6,8 @@
 //   node ci/view/matrix.mjs SAMPLES [name part]      a table; JSON=<file> keeps the numbers
 //
 // NETSPLINE_BIN=<program> skips building. SHOTS=<folder> keeps a picture of each. RATE=<Mbit/s>
-// slows the line down. CHROME=<path> is another browser.
+// slows the line down. CHROME=<path> is another browser,
+// BROWSER=webkit or firefox another kind.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -15,6 +16,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { seen } from './measure.mjs';
 
 const pw = createRequire((process.env.NODE_PATH || execSync('npm root -g').toString().trim()) + '/')('playwright');
 const root = fileURLToPath(new URL('../..', import.meta.url)), [data, part = ''] = process.argv.slice(2);
@@ -30,10 +32,10 @@ for (const [k, v] of Object.entries({ ADDR: `127.0.0.1:${port}`, PUBLIC_ADDR: '1
 let log = '';
 const server = spawn(bin, [], { env });
 for (const s of [server.stdout, server.stderr]) s.on('data', d => { log += d; });
-const peak = () => +(/VmHWM:\s+(\d+)/.exec(fs.readFileSync(`/proc/${server.pid}/status`, 'utf8')) || [0, 0])[1] >> 10;
-const cpu = () => { const f = fs.readFileSync(`/proc/${server.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+f[11] + +f[12]) * 10; };
+const linux = fs.existsSync('/proc/self/stat'), peak = () => !linux ? 0 : +(/VmHWM:\s+(\d+)/.exec(fs.readFileSync(`/proc/${server.pid}/status`, 'utf8')) || [0, 0])[1] >> 10;
+const cpu = () => { if (!linux) return 0; const f = fs.readFileSync(`/proc/${server.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+f[11] + +f[12]) * 10; };
 
-const browser = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await pw[process.env.BROWSER || 'chromium'].launch({ executablePath: process.env.CHROME || undefined, ...(process.env.BROWSER ? {} : { args: ['--autoplay-policy=no-user-gesture-required'] }) });
 const cx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true });
 const p = await cx.newPage(), rows = [];
 p.on('pageerror', e => console.log('  the page: ' + (e.stack || e).slice(0, 400)));
@@ -46,7 +48,7 @@ try {
   await p.getByRole('button', { name: 'Finish' }).click();
   await p.getByRole('heading', { name: 'Files', level: 1 }).waitFor();
   const dev = await p.evaluate(async () => (await (await fetch('/api/app/state')).json()).devices.find(d => d.this).id);
-  const cdp = await cx.newCDPSession(p);
+  const cdp = process.env.BROWSER ? { send() {}, on() {} } : await cx.newCDPSession(p);
   await cdp.send('Network.enable');
   if (process.env.RATE) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: process.env.RATE * 125000, uploadThroughput: process.env.RATE * 125000 });
   let bytes = 0;
@@ -68,33 +70,7 @@ try {
       if (process.env.COLD) { await cdp.send('Network.clearBrowserCache'); await wait(50); }
       bytes = 0;
       const c0 = cpu(), t0 = Date.now();
-      const r = await p.evaluate(async ({ name, hash }) => {
-        const t = performance.now(), wait = ms => new Promise(ok => setTimeout(ok, ms)), ms = () => Math.round(performance.now() - t);
-        location.hash = hash;
-        const drawn = v => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 20; };
-        let first = 0;
-        for (;;) {
-          const s = document.querySelector('.viewer .stage'), v = s?.querySelector('video, audio'), i = s?.querySelector('img.shot[src]'), n = s?.querySelector('.none');
-          if (i && i.complete && i.naturalWidth && !first) first = ms();
-          if (i && i.complete && i.naturalWidth && !i.closest('.soft') && !(s.querySelector('.photo') && s.classList.contains('waiting'))) return { kind: 'picture', first, ms: ms(), size: `${i.naturalWidth}x${i.naturalHeight}` };
-          if (v && v.readyState >= 2 && (v.videoWidth ? drawn(v) : v.tagName === 'AUDIO' || v.readyState >= 3)) {
-            const out = { kind: v.tagName.toLowerCase(), ms: ms(), secs: Math.round(v.duration) || String(v.duration) };
-            v.muted = false; await v.play().catch(() => {});
-            await wait(1500);
-            if (!v.isConnected) continue; // it was taken away: a sentence stands there now
-            const q = v.getVideoPlaybackQuality?.();
-            Object.assign(out, { sound: v.webkitAudioDecodedByteCount > 0, picture: v.videoWidth ? `${v.videoWidth}x${v.videoHeight}` : '', plays: v.currentTime > .3, drop: q ? `${q.droppedVideoFrames}/${q.totalVideoFrames}` : '' });
-            if (v.duration > 4 && isFinite(v.duration)) { const j = performance.now(); v.currentTime = v.duration * .7; await Promise.race([new Promise(ok => v.addEventListener('seeked', ok, { once: true })), wait(15000)]); for (let k = 0; k < 100 && v.readyState < 2; k++) await wait(50); out.seek = v.seeking || v.readyState < 2 ? 'never' : Math.round(performance.now() - j); }
-            out.said = [...s.querySelectorAll('.told span')].map(x => x.innerText).join(' ');
-            return out;
-          }
-          if (n) return { kind: 'none', ms: ms(), said: n.querySelector('p').textContent, can: [...n.querySelectorAll('.btn')].map(b => b.innerText).join(', ') };
-          const other = s?.firstElementChild;
-          if (other && !v && !i && !other.matches('.loading, .photo, .film') && (other.tagName !== 'PRE' || other.textContent)) return { kind: other.tagName === 'IFRAME' ? 'pdf' : (other.offsetHeight ? '' : 'UNSEEN ') + (other.className.replace('v-', '') || other.tagName.toLowerCase()), ms: ms(), said: (other.innerText || '').replace(/\s+/g, ' ').slice(0, 90) };
-          if (performance.now() - t > 25000) return { kind: 'nothing', ms: ms(), said: s ? s.outerHTML.slice(0, 200) : 'no viewer' };
-          await wait(8);
-        }
-      }, { name, hash: `#/files/${dev}/${dir}?open=${encodeURIComponent(name)}` });
+      const r = await p.evaluate(seen, { name, hash: `#/files/${dev}/${dir}?open=${encodeURIComponent(name)}` });
       Object.assign(r, { name: `${dir}/${name}`, small: small.has(name), kb: Math.round(bytes / 1024), cpu: cpu() - c0 });
       if (process.env.SHOTS) { await wait(120); await p.screenshot({ path: path.join(process.env.SHOTS, `${dir}-${name}.png`) }); }
       rows.push(r);
