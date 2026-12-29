@@ -25,14 +25,14 @@ export function names(tracks) {
 
 export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () => {}, told = () => {}, ready = () => {}, first = false }) {
   const life = new AbortController(), { signal } = life, video = el.tagName === 'VIDEO';
-  let cut = false, info = null, engine = null, over = false, sound = null, asked = null;
+  let cut = false, deaf = false, info = null, engine = null, over = false, sound = null, asked = null;
   const on = (k, fn, o) => el.addEventListener(k, fn, { signal, ...o });
   const fail = why => { if (over || signal.aborted) return; over = true; stop(); failed(why, info); };
   const stop = () => { engine?.stop(); engine = null; life.abort(); el.pause(); el.removeAttribute('src'); el.load(); };
 
   const picture = () => info?.tracks.find(t => t.kind === 'video' && t.default) || info?.tracks.find(t => t.kind === 'video');
   const sounds = () => info?.tracks.filter(t => t.kind === 'audio') || [];
-  const plays = t => (can('audio', t.codec === 'flac' ? FLAC : t.codec) ? 'as' : t.as && can('audio', FLAC) ? 'flac' : '');
+  const plays = t => (can('audio', t.codec === 'flac' ? FLAC : t.codec) ? 'as' : t.as && !deaf && can('audio', FLAC) ? 'flac' : '');
   // the sound to begin with: the file's own first choice, or the first one that can be heard
   const choose = () => { const s = sounds(), d = s.find(t => t.default) || s[0]; return d && !plays(d) ? s.find(plays) || d : d; };
 
@@ -44,7 +44,12 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
     const flac = a && plays(a) === 'flac';
     engine?.stop();
     engine = play(el, { info, signal, type: `${v ? 'video' : 'audio'}/mp4; codecs="${[v?.codec, a && (flac || a.codec === 'flac' ? FLAC : a.codec)].filter(Boolean).join(',')}"`,
-      ask: (what, more) => ask(what, { ...(v && { v: v.id }), ...(a && { a: a.id }), ...(flac && { flac: 1 }), ...more }), fail });
+      ask: (what, more) => ask(what, { ...(v && { v: v.id }), ...(a && { a: a.id }), ...(flac && { flac: 1 }), ...more }), fail: x => {
+        // a browser may say that it takes FLAC in MP4 and then not do it: the picture plays all the same
+        if (!flac || el.readyState || x.startsWith('The connection')) { fail(x); return; }
+        deaf = true;
+        if (pieces()) silent(); else fail(why());
+      } });
     return true;
   }
   const silent = () => { if (video && sound && !plays(sound) && !(!engine && PLAIN.includes(sound.name))) told(`The sound is in ${sound.name}, which this browser can\u2019t play.`); };
