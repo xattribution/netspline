@@ -65,7 +65,6 @@ import XCTest
     /// Show in Folder, for a folder that has a link and for one of 5000 files: it comes to where one
     /// can see it, in the list and in the icons. How it lights up is in the pictures and the film.
     func testJump() {
-        app.launch()
         func place(_ name: String) { // the bar is small after scrolling
             let b = app.buttons.matching(NSPredicate(format: "label == %@", name))
             for _ in 0..<4 where b.allElementsBoundByIndex.first(where: \.isHittable) == nil { app.swipeDown() }
@@ -81,12 +80,12 @@ import XCTest
         }
         func lands(_ name: String, _ folder: String) {
             XCTAssertTrue(app.navigationBars[folder].waitForExistence(timeout: 10), "\(folder) opens")
-            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND identifier != 'BackButton' AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
             XCTAssertTrue(e.waitForExistence(timeout: 10) && e.isHittable && e.frame.minY > 90 && e.frame.maxY < app.frame.maxY - 60, "\(name) is in view: \(e.exists ? "\(e.frame)" : "not there")")
         }
         for look in ["Icons", "List"] {
+            app.launch() // the keyboard of the search lies over the bar
             place("Files")
-            while app.navigationBars.buttons["BackButton"].firstMatch.exists { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
             find("Photos").tap()
             _ = row("Camera uploads").waitForExistence(timeout: 10)
             app.buttons["More"].firstMatch.tap()
@@ -106,7 +105,7 @@ import XCTest
             if !f.waitForExistence(timeout: 5) { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
             _ = f.waitForExistence(timeout: 5)
             f.tap()
-            if look == "Icons" { f.typeText("IMG_3001") }
+            f.typeText("IMG_3001")
             let one = row("IMG_3001")
             XCTAssertTrue(one.waitForExistence(timeout: 15))
             one.press(forDuration: 1.2)
