@@ -63,6 +63,9 @@ func inOrder(all ...any) func(io.Writer) {
 // TestSmallFilesThatGrow reads documents made to take all the memory or time of the machine.
 // Each is a small file, as someone may send it to a link that takes files.
 func TestSmallFilesThatGrow(t *testing.T) {
+	if slow {
+		t.Skip("time and memory are measured without the race detector, in a step of its own")
+	}
 	const book = `<workbook xmlns:r="r"><sheets>%s</sheets></workbook>`
 	sheets := func(n int) (tabs, rels string) {
 		for i := range n {

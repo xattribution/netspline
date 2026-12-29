@@ -41,6 +41,9 @@ func slab(n int) []byte {
 
 // TestSmallFilesThatGrow makes pictures of files that are small and made to be costly.
 func TestSmallFilesThatGrow(t *testing.T) {
+	if slow {
+		t.Skip("time and memory are measured without the race detector, in a step of its own")
+	}
 	enc := func(m image.Image) []byte {
 		var b bytes.Buffer
 		if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, m); err != nil {
