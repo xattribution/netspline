@@ -28,7 +28,8 @@ extension Desk {
     /// Lights up right now.
     private(set) var lit: Set<String> = []
     @ObservationIgnored private var wanted: Jump?
-    @ObservationIgnored private var (told, answered) = (false, false)
+    @ObservationIgnored private var told = false
+    @ObservationIgnored private var answered = false
     @ObservationIgnored private var turn = 0
 
     /// Whether there is something new to go to.
