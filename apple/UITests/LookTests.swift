@@ -66,6 +66,12 @@ import XCTest
     /// can see it, in the list and in the icons. How it lights up is in the pictures and the film.
     func testJump() {
         app.launch()
+        func place(_ name: String) { // the bar is small after scrolling
+            let b = app.buttons.matching(NSPredicate(format: "label == %@", name))
+            for _ in 0..<4 where b.allElementsBoundByIndex.first(where: \.isHittable) == nil { app.swipeDown() }
+            b.allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+            sleep(1)
+        }
         func moments(_ name: String) { // no waiting for the app to be still, that is what these are about
             for i in 0..<12 {
                 let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -79,14 +85,14 @@ import XCTest
             XCTAssertTrue(e.waitForExistence(timeout: 10) && e.isHittable && e.frame.minY > 90 && e.frame.maxY < app.frame.maxY - 60, "\(name) is in view: \(e.exists ? "\(e.frame)" : "not there")")
         }
         for look in ["Icons", "List"] {
-            app.tabBars.buttons["Files"].firstMatch.tap()
+            place("Files")
             while app.navigationBars.buttons["BackButton"].firstMatch.exists { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
             find("Photos").tap()
             _ = row("Camera uploads").waitForExistence(timeout: 10)
             app.buttons["More"].firstMatch.tap()
             app.buttons[look].firstMatch.tap()
 
-            app.tabBars.buttons["Links"].firstMatch.tap()
+            place("Links")
             if app.navigationBars.buttons["BackButton"].firstMatch.exists { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
             find("Canada 2026").tap()
             let show = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Show in Folder'")).firstMatch
@@ -95,7 +101,7 @@ import XCTest
             moments("80 from a link \(look)")
             lands("Canada 2026", "Photos")
 
-            app.tabBars.buttons["Search"].firstMatch.tap()
+            place("Search")
             let f = app.searchFields.firstMatch
             if !f.waitForExistence(timeout: 5) { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
             _ = f.waitForExistence(timeout: 5)
