@@ -102,7 +102,7 @@ final class Canned: Wire, @unchecked Sendable {
         sent = String(decoding: w.asked[5].body!, as: UTF8.self)
         #expect(!sent.contains("device") && !sent.contains("keep"), "it is the server's own")
 
-        let ds = try Netspline.decoder.decode([Device].self, from: Data(#"[{"id":"a","kind":"nas","link":"home"},{"id":"b","kind":"mac","manager":true,"link":"this"},{"id":"c","kind":"nas","manager":true,"link":"home"}]"#.utf8))
+        let ds = try JSONDecoder().decode([Device].self, from: Data(#"[{"id":"a","kind":"nas","link":"home"},{"id":"b","kind":"mac","manager":true,"link":"this"},{"id":"c","kind":"nas","manager":true,"link":"home"}]"#.utf8))
         #expect(ds.carrier?.id == "c" && Array(ds.prefix(2)).carrier == nil)
     }
 

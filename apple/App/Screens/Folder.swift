@@ -274,6 +274,7 @@ nonisolated struct Taken: Transferable {
 #endif
 
 struct EntryRow: View {
+    @Environment(\.model) private var model
     let device: String
     let entry: Entry
     var note = ""
@@ -318,6 +319,7 @@ struct Coming: View {
 }
 
 struct GridCell: View {
+    @Environment(\.model) private var model
     let device: String
     let entry: Entry
     /// Whether it is chosen, while one chooses.

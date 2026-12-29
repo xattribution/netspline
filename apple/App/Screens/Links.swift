@@ -44,7 +44,7 @@ struct LinksPlace: View {
                     Text(x.share.name).lineLimit(2).truncationMode(.middle)
                     let there = model.name(x.share.place(x.device)), from = x.share.waiting ? "Waits for \(there)" : x.share.from(there), only = x.share.only
                     if width != .compact { Text(from + only).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) } else {
-                        Text(x.share.takes && x.share.on && x.share.received == 0 ? from + only : standing(x) + only).font(.subheadline).foregroundStyle(.secondary)
+                        Text(x.share.waiting || x.share.takes && x.share.on && x.share.received == 0 ? from + only : standing(x) + only).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)

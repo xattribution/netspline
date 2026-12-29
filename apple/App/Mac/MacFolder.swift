@@ -345,6 +345,7 @@
     }
 
     private struct NameCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         @Binding var renaming: String?
@@ -398,6 +399,7 @@
     }
 
     private struct IconCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         let chosen: Bool

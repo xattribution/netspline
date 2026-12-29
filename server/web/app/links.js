@@ -2,7 +2,7 @@
 import { h, put, icon, api, peerURL, empty, when, plural, base, parent, btn, cap, segmented, shortDate, iconBtn, toast, confirm, dialog } from './util.js';
 import { S, devices, device, here, reachable, offers, carrier, nameOf, go, href, fileHref } from './state.js';
 import { contents } from './shared.js';
-import { linkView, visits, ends, limits } from './share.js';
+import { linkView, shareSheet, visits, ends, limits } from './share.js';
 import { split } from './split.js';
 import { thumb, skeleton } from './list.js';
 import { receive } from './receive.js';
@@ -50,7 +50,8 @@ export function linksScreen(main) {
     return opened || downloads ? [h('span', {}, plural(opened, 'visit')), downloads > 0 && [', ', h('span', {}, plural(downloads, 'download'))]] : 'Not opened yet';
   };
   const on = r => r.s.on_device || r.dev; // where the file is
-  const pic = r => (recv(r) ? h('span', { class: 'pic' }, icon('inbox')) : r.s.mode === 'collection' ? h('span', { class: 'pic k-folder' }, icon('folder')) : thumb(on(r), { path: r.s.path, name: base(r.s.path), dir: r.s.dir, ext: r.s.dir ? '' : base(r.s.path).split('.').pop().toLowerCase(), kind: r.s.kind || 'doc', mtime: r.s.created }));
+  const entry = r => ({ path: r.s.path, name: base(r.s.path), dir: r.s.dir, ext: r.s.dir ? '' : base(r.s.path).split('.').pop().toLowerCase(), kind: r.s.kind || 'doc', mtime: r.s.created });
+  const pic = r => (recv(r) ? h('span', { class: 'pic' }, icon('inbox')) : r.s.mode === 'collection' ? h('span', { class: 'pic k-folder' }, icon('folder')) : thumb(on(r), entry(r)));
   const item = r => h('a', { class: 'row link-row', href: href('links', [r.dev, r.s.id]), 'data-id': r.s.id, 'aria-current': sel === r.s.id ? 'true' : null }, pic(r),
     h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, r.s.label || base(r.s.path)), h('span', { class: 'note' }, r.s.waiting ? `Waits for ${nameOf(on(r))}` : r.s.mode === 'collection' ? `${plural(r.s.items || 0, 'item')} on ${nameOf(r.dev)}` : `${recv(r) ? 'Into' : 'From'} ${recv(r) ? base(r.s.path) : base(parent(r.s.path)) || base(r.s.path)} on ${nameOf(on(r))}${r.s.owner && S.state.host && r.s.owner !== S.state.host.user ? `, by ${r.s.owner}` : ''}`)),
     r.s.state === 'active' && h('span', { class: 'num visits' }, summary(r)),
@@ -95,7 +96,7 @@ export function linksScreen(main) {
     return h('div', {},
       h('header', {}, h('h2', { class: 'd-title', tabindex: -1 }, name), iconBtn('x', 'Close', () => go(href('links')), { cls: 'plain only-wide' })),
       !recv(r) && s.mode !== 'collection' && h('p', { class: 'fine' }, h('a', { href: s.dir ? fileHref(on(r), s.path) : fileHref(on(r), parent(s.path)) }, `${nameOf(on(r))} / ${(s.dir ? s.path : parent(s.path)).replaceAll('/', ' / ')}`)),
-      works && device(r.dev) ? h('div', { class: 'section' }, linkView(r.dev, s, { onoff: () => {}, changed: x => { if (x) { r.s = { ...x, state: x.state || 'active' }; seen = r.s.id + r.s.state + (r.s.copy || '') + !!r.s.waiting + (r.ev?.length ?? ''); } else { seen = ''; read(); } } }))
+      works && device(r.dev) ? h('div', { class: 'section' }, linkView(r.dev, s, { onoff: () => {}, anew: () => shareSheet(r.dev, entry(r)).then(read), changed: x => { if (x) { r.s = { ...x, state: x.state || 'active' }; seen = r.s.id + r.s.state + (r.s.copy || '') + !!r.s.waiting + (r.ev?.length ?? ''); } else { seen = ''; read(); } } }))
         : h('div', { class: 'section' }, h('div', { class: 'row' }, h('span', { class: 'row-text' }, STATES[s.state] || 'Not working'), ['revoked', 'expired', 'used-up'].includes(s.state) && btn(s.state === 'expired' ? 'Turn on for 7 days' : 'Turn on again', () => change(r, s.state === 'expired' ? { expires_hours: 168 } : s.state === 'used-up' ? { reset_count: true } : { revoked: false })),
           btn('Delete', () => gone(r), { cls: 'danger' }))),
       gifts?.el,
