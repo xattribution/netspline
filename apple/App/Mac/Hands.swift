@@ -91,17 +91,6 @@
             for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { w.sendEvent(NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
         }
 
-        /// Presses a button by its name, the way VoiceOver does.
-        static func press(named name: String, in w: NSWindow) -> Bool {
-            func find(_ e: NSObject, _ depth: Int) -> NSObject? {
-                guard let a = e as? any NSAccessibilityProtocol, depth < 60 else { return nil }
-                if a.accessibilityRole() == .button, [a.accessibilityLabel(), a.accessibilityTitle()].contains(name) { return e }
-                for c in a.accessibilityChildren() ?? [] { if let f = (c as? NSObject).flatMap({ find($0, depth + 1) }) { return f } }
-                return nil
-            }
-            return (find(w, 0) as? any NSAccessibilityProtocol)?.accessibilityPerformPress() == true
-        }
-
         /// What a view would begin to drag, kept instead of dragged: the system would let go of
         /// it wherever the real pointer is.
         static var begun: [NSDraggingItem] = []

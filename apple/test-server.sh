@@ -45,7 +45,7 @@ S=https://localhost:48824
 api() { curl -sSk -b "$D/cookies" -X "$1" "$S$2" -H "Origin: $S" -H 'X-Netspline: 1' -H 'Content-Type: application/json' ${3:+-d "$3"}; }
 curl -sSfk -c "$D/cookies" $S/api/login -H "Origin: $S" -H 'X-Netspline: 1' -H 'Content-Type: application/json' -d '{"user":"mara","password":"correct horse battery"}' > /dev/null
 nohup python3 "$HERE/mail.py" 48827 "$D/mail" > "$D/mail-log" 2>&1 & echo $! >> "$D/pid"
-sleep 1
+for i in 1 2 3 4 5 6 7 8 9 10; do nc -z 127.0.0.1 48827 2> /dev/null && break; sleep 1; done
 api PUT /api/mail '{"host":"127.0.0.1","port":48827,"security":"none","from":"atlas@example.com"}' > /dev/null
 [ "${1:-start}" != start ] || exit 0
 mkdir -p "$D/data2/Drawings" "$D/drop2" "$D/state2"

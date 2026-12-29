@@ -411,6 +411,8 @@
             for _ in 0..<20 where (try? await n.list(mac, "Documents"))?.entries.isEmpty != false { await wait(0.5) }
             let e = try await n.list(mac, "Documents").entries.first { $0.path == path }!
             UserDefaults.standard.set(false, forKey: "grid")
+            try await n.rename(to: "MacBook") // the lines stand elsewhere under a long name
+            await m.refresh()
 
             guard let s = await sheet(.share(mac, e)) else { return check(false, "the sheet opens") }
             try await both("50-link-of-this-mac")
@@ -450,8 +452,8 @@
             check(old.opens != .anywhere, "a link of the Mac's own: \(old.url)")
             _ = await sheet(.share(mac, e))
             try await both("55-old-link")
-            check(w.attachedSheet.map { Hands.press(named: "Make a Link That Opens Anywhere", in: $0) } == true, "the sheet offers a better one")
-            await until("and makes it") { await made() != nil }
+            if let s = w.attachedSheet { Hands.press(s, NSPoint(x: 134, y: s.frame.height - 234)) } // Make a Link That Opens Anywhere
+            await until("the sheet makes a better one") { await made() != nil }
             await wait(2)
             try await both("56-new-link")
             let new = await made(), was = try await n.shares(mac).first { $0.id == old.id }
