@@ -718,10 +718,13 @@ func (s *appServer) signout(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	err := s.c.mayLeave(in.LastManager)
+	left := "" // what the drive says about changes nobody has: its page is gone after this
 	if err == nil {
 		drive := s.drive != nil && s.drive.Status().On
 		if drive {
-			_ = s.drive.Set(false)
+			if err := s.drive.Set(false); err == nil {
+				left = s.drive.Status().Error
+			}
 		}
 		if err = s.c.leave(r.Context(), in.LastManager); drive && errors.Is(err, errLastManager) {
 			_ = s.drive.Set(true)
@@ -734,7 +737,11 @@ func (s *appServer) signout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil { // it left either way, and another device can remove it
-		writeJSON(w, map[string]any{"ok": true, "note": "This device is signed out, but " + product.Connect + " couldn't be told. Remove it from the list on another device."})
+		writeJSON(w, map[string]any{"ok": true, "note": "This device is signed out, but " + product.Connect + " couldn't be told. Remove it from the list on another device." + strings.TrimSuffix(" "+left, " ")})
+		return
+	}
+	if left != "" {
+		writeJSON(w, map[string]any{"ok": true, "note": left})
 		return
 	}
 	ok(w)

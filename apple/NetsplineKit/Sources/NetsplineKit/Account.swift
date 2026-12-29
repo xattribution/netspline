@@ -247,7 +247,11 @@ extension Netspline {
     /// After a recovery: these other devices are the person's own.
     public func checked(devices: [String]) async throws { try await act("POST", "/api/app/check", body: ["devices": devices]) }
     /// Fails with the code "last_manager" when nobody could let this person back in.
-    public func signOut(evenIfLast: Bool = false) async throws { try await act("POST", "/api/app/signout", body: ["last_manager": evenIfLast]) }
+    /// What is given back is something to know afterwards, such as where changes are that weren't sent.
+    @discardableResult public func signOut(evenIfLast: Bool = false) async throws -> String? {
+        struct Said: Decodable { var note: String? }
+        return try await call("POST", "/api/app/signout", body: ["last_manager": evenIfLast], as: Said.self).note
+    }
 
     // MARK: devices
 

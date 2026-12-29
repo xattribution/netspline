@@ -130,7 +130,7 @@ struct SignOut: View {
     private func signOut() {
         let last = model.state?.account.lastManager == true
         Task {
-            if await model.run({ try await $0.signOut(evenIfLast: last) }) {
+            if await model.run({ if let note = try await $0.signOut(evenIfLast: last) { model.trouble = note } }) {
                 #if os(iOS)
                     model.engine.backup.forget()
                 #endif

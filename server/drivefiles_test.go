@@ -282,6 +282,22 @@ func TestFilesInFinder(t *testing.T) {
 	mac.do("POST", "/api/app/drive", map[string]bool{"on": false}, 200, nil)
 	app.answer = map[string]any{"path": "/x"}
 
+	// signing out says where the changes are: the page that said it is gone then
+	mac2 := newDevice(t, srv, "Mini", "mac", true)
+	mac2.approveOn(srv, pc, who)
+	app2 := newMacApp(t)
+	d2 := newDriveFiles(mac2.n.a, t.TempDir(), &driveMount{a: mac2.n.a, dir: filepath.Join(t.TempDir(), "drive"), m: drive.NewSender()}, app2.link)
+	mac2.s.drive, mac2.s.shell = d2, app2.link
+	mac2.do("POST", "/api/app/drive", map[string]bool{"on": true}, 200, nil)
+	app2.left = filepath.Join(t.TempDir(), "Netspline (date)")
+	_ = os.MkdirAll(app2.left, 0o755)
+	_ = os.WriteFile(filepath.Join(app2.left, "unsent.txt"), []byte("mine"), 0o644)
+	var out2 struct{ Note string }
+	mac2.do("POST", "/api/app/signout", map[string]bool{}, 200, &out2)
+	if !strings.HasSuffix(out2.Note, app2.left) {
+		t.Errorf("%+v", out2)
+	}
+
 	// another device takes this one off the account
 	mac.do("POST", "/api/app/drive", map[string]bool{"on": true}, 200, nil)
 	pc.do("DELETE", "/api/app/devices/"+mac.id(), nil, 200, nil)
