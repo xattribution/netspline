@@ -275,7 +275,8 @@ struct ShareSheet: View {
         case .tailnet: return "The link will only open in your Tailscale network."
         case .anywhere:
             guard at == model.devices.carrier?.id, !p.address.isEmpty else { return nil }
-            return "The link is made on \(on) and begins with \(p.address.replacing(/^https?:\/\//, with: ""))." + end
+            let begins = p.address.replacing(/^https?:\/\//, with: "")
+            return "The link is made on \(on) and begins with \(begins)." + end
         }
     }
 
