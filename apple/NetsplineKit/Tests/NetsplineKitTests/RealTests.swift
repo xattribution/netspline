@@ -269,7 +269,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
         #expect(try await n.shares(mac, of: "Work/Film.bin").isEmpty)
         func curl() throws -> (Int32, Data) {
             let p = Process(), out = Pipe()
-            (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/curl"), ["-sf", "--cacert", env["NS_DIR"]! + "/cert.pem", l.url + "/raw"], out)
+            (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/curl"), ["-sf", "--cacert", env["NS_DIR"]! + "/cert.pem", l.url + "/dl"], out)
             try p.run()
             let d = out.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()

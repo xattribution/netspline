@@ -450,19 +450,17 @@
             check(old.opens != .anywhere, "a link of the Mac's own: \(old.url)")
             _ = await sheet(.share(mac, e))
             try await both("55-old-link")
-            if Hands.may {
-                check(await Hands.press(named: "Make a Link That Opens Anywhere"), "the sheet offers a better one")
-                await until("and makes it") { await made() != nil }
-                await wait(2)
-                try await both("56-new-link")
-                let new = await made(), was = try await n.shares(mac).first { $0.id == old.id }
-                check(new?.expires == old.expires && new?.maxDownloads == 5 && new?.note == "For the weekend", "it ends as the old one would: \(new?.maxDownloads ?? -1)")
-                check(was?.on == false, "the old one is off")
-                if let new {
-                    check(await curl(new.url + "/raw") == want, "curl gets the file with the new one")
-                    try await n.deleteLink(nas, new.id)
-                }
-            } else { print("not tried: the button for a better link, because this Mac lets no program press it") }
+            check(w.attachedSheet.map { Hands.press(named: "Make a Link That Opens Anywhere", in: $0) } == true, "the sheet offers a better one")
+            await until("and makes it") { await made() != nil }
+            await wait(2)
+            try await both("56-new-link")
+            let new = await made(), was = try await n.shares(mac).first { $0.id == old.id }
+            check(new?.expires == old.expires && new?.maxDownloads == 5 && new?.note == "For the weekend", "it ends as the old one would: \(new?.maxDownloads ?? -1)")
+            check(was?.on == false, "the old one is off")
+            if let new {
+                check(await curl(new.url + "/raw") == want, "curl gets the file with the new one")
+                try await n.deleteLink(nas, new.id)
+            }
             await close()
             try await n.deleteLink(mac, old.id)
             await m.readFar()

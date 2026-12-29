@@ -274,8 +274,8 @@ struct ShareSheet: View {
         case .home: return "The link will only open on your own network." + update
         case .tailnet: return "The link will only open in your Tailscale network."
         case .anywhere:
-            guard at == model.devices.carrier?.id, let h = URL(string: p.address)?.host() else { return nil }
-            return "The link is made on \(on) and begins with \(h)." + end
+            guard at == model.devices.carrier?.id, !p.address.isEmpty else { return nil }
+            return "The link is made on \(on) and begins with \(p.address.replacing(/^https?:\/\//, with: ""))." + end
         }
     }
 
@@ -457,7 +457,7 @@ struct LinkSections: View {
         return model.device(place)?.kind == .nas || share.keep && share.copy.isEmpty ? nil : "\(share.takes ? "Takes files" : "Opens") while \(there) is on."
     }
 
-    private var instead: String { anew != nil && model.better(than: share, on: device) ? " A new one is made on \(model.devices.carrier?.name ?? "the server") and takes its place." : "" }
+    private var instead: String { anew != nil && model.better(than: share, on: device) ? " You can make one on \(model.devices.carrier?.name ?? "the server") that takes its place." : "" }
 
     /// Asks what the server could do instead, and how far a copy is.
     private func follow() async {
