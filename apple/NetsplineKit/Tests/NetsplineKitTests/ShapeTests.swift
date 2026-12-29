@@ -81,6 +81,39 @@ final class Canned: Wire, @unchecked Sendable {
         #expect(throws: NetsplineError("“mom” isn’t an email address")) { try LinkPeople.adding("mom", to: []) }
     }
 
+    /// A link to what is on this Mac, made on the server.
+    @Test func linksToOtherDevices() async throws {
+        let far = #"{"id":"s1","path":"Work/a.txt","mode":"link","state":"active","created":1766600000,"expires":0,"url":"https://nas.example.com/s/s1","on_device":"mac","keep":true,"copy":"copying","waiting":true}"#
+        let w = Canned([(200, #"{"providers":[],"mail":false,"devices":true,"address":"https://nas.example.com"}"#), (404, #"{"error":"not found"}"#), (502, #"{"error":"it is off"}"#), (200, "[\(far)]"), (200, far), (200, far), (200, far)])
+        let n = Netspline(w)
+        let p = try await n.linkPowers("nas")
+        #expect(p.devices && p.people == nil && p.opens == .anywhere)
+        #expect(try await n.linkPowers("nas") == LinkPowers(), "an older version")
+        await #expect(throws: NetsplineError.self, "a server that is away isn't one that can't") { try await n.linkPowers("nas") }
+        let s = try #require(try await n.shares("nas", of: "Work/a.txt", on: "mac").first)
+        #expect(w.asked[3].path == "/api/peer/nas/api/shares?path=Work%2Fa.txt&active=1&device=mac")
+        #expect(s.place("nas") == "mac" && s.keep && s.waiting && s.copy == "copying" && s.opens == .anywhere)
+        var c = ShareChange()
+        c.keep = true
+        _ = try await n.makeLink("nas", "Work/a.txt", on: "mac", c)
+        var sent = String(decoding: w.asked[4].body!, as: UTF8.self)
+        #expect(sent.contains(#""device":"mac""#) && sent.contains(#""keep":true"#))
+        _ = try await n.makeLink("nas", "Work/a.txt", on: "nas", c)
+        sent = String(decoding: w.asked[5].body!, as: UTF8.self)
+        #expect(!sent.contains("device") && !sent.contains("keep"), "it is the server's own")
+
+        let ds = try Netspline.decoder.decode([Device].self, from: Data(#"[{"id":"a","kind":"nas","link":"home"},{"id":"b","kind":"mac","manager":true,"link":"this"},{"id":"c","kind":"nas","manager":true,"link":"home"}]"#.utf8))
+        #expect(ds.carrier?.id == "c" && Array(ds.prefix(2)).carrier == nil)
+    }
+
+    @Test func whereALinkOpens() {
+        for (u, r) in [("http://127.0.0.1/s/x", LinkReach.device), ("http://127.0.0.1:47822/s/x", .device), ("https://localhost:48824/s/x", .device), ("http://[::1]/s/x", .device), ("http://192.168.1.4/s/x", .home), ("http://172.20.0.2/s/x", .home), ("http://[fd00::4]/s/x", .home),
+                       ("http://172.40.0.2/s/x", .anywhere), ("https://fdroid.example.com/s/x", .anywhere), ("https://nas.example.com/s/x", .anywhere), ("https://connect.example.com/l#127.0.0.1/x", .anywhere), ("", .anywhere)] {
+            #expect(LinkReach(u) == r, "\(u)")
+        }
+        #expect(LinkReach("https://nas.tail1234.ts.net/s/x", tailnet: true) == .tailnet)
+    }
+
     @Test func pathsAreEscaped() async throws {
         let w = Canned([(200, #"{"path":"","entries":null}"#)])
         #expect(try await Netspline(w).list("d1", "Fotos/ü #&?+.jpg").entries.isEmpty)

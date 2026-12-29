@@ -91,6 +91,21 @@
             for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { w.sendEvent(NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
         }
 
+        /// Presses a button by its name, as VoiceOver does. Needs the permission for Accessibility.
+        static func press(named name: String) async -> Bool {
+            await Task.detached {
+                func value(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+                func find(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
+                    if value(e, kAXRoleAttribute) as? String == kAXButtonRole, [kAXTitleAttribute, kAXDescriptionAttribute].contains(where: { value(e, $0) as? String == name }) { return e }
+                    guard depth < 40 else { return nil }
+                    for c in value(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { if let f = find(c, depth + 1) { return f } }
+                    return nil
+                }
+                guard let b = find(AXUIElementCreateApplication(getpid()), 0) else { return false }
+                return AXUIElementPerformAction(b, kAXPressAction as CFString) == .success
+            }.value
+        }
+
         /// What a view would begin to drag, kept instead of dragged: the system would let go of
         /// it wherever the real pointer is.
         static var begun: [NSDraggingItem] = []

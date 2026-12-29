@@ -285,7 +285,7 @@ struct EntryRow: View {
                 Text(entry.name).lineLimit(2).truncationMode(.middle)
                 HStack(spacing: 6) {
                     Text(note.isEmpty ? entry.mtime.day + (entry.dir ? "" : ", " + entry.size.bytes) : note).lineLimit(1)
-                    if entry.shared > 0 { Image(systemName: "link").accessibilityLabel("Has a link") }
+                    if model.links(device, entry) > 0 { Image(systemName: "link").accessibilityLabel("Has a link") }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -337,7 +337,7 @@ struct GridCell: View {
                 }
             HStack(spacing: 4) {
                 Text(entry.name).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
-                if entry.shared > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
+                if model.links(device, entry) > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
             }
             .font(.subheadline)
         }
@@ -420,7 +420,7 @@ struct InfoSheet: View {
                     LabeledContent("Folder", value: entry.path.contains("/") ? Spot(device: device, path: entry.path).above.path.replacing("/", with: " / ") : entry.name)
                     LabeledContent("Changed", value: entry.mtime.plain.capped)
                     if entry.dir { LabeledContent("Holds", value: holds.map { "\($0.items.formatted()) items, \($0.bytes.bytes)" } ?? " ") } else { LabeledContent("Size", value: entry.size.bytes) }
-                    if entry.shared > 0 { LabeledContent("Links", value: entry.shared.formatted()) }
+                    if case let n = model.links(device, entry), n > 0 { LabeledContent("Links", value: n.formatted()) }
                 }
                 Section { CopyButton(title: "Copy Path", text: entry.path) }
             }

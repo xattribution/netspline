@@ -38,6 +38,34 @@ public struct Share: Codable, Hashable, Identifiable, Sendable {
     @Or public var reach: String
     public var device: String?
     public var transfers: [Arrival]?
+    /// It opens only in the owner's Tailscale network.
+    @Or public var tailnet: Bool
+    /// The device that has the file, for a link made on a server for another device. The path is there.
+    @Or public var onDevice: String
+    /// With a copy on the server, so that it opens while the device is off.
+    @Or public var keep: Bool
+    /// The device sends that copy itself.
+    @Or public var pushed: Bool
+    /// copying, waiting or failed, and nothing once it is whole.
+    @Or public var copy: String
+    @Or public var copyError: String
+    /// It opens when the device is back.
+    @Or public var waiting: Bool
+
+    /// The device its file is on, of a link that is made on the one given.
+    public func place(_ made: String) -> String { onDevice.isEmpty ? made : onDevice }
+    public var opens: LinkReach { LinkReach(url, tailnet: tailnet) }
+}
+
+/// Where a link opens, as far as its address tells.
+public enum LinkReach: Sendable {
+    /// Only on the device that made it, in one's own network, in one's Tailscale network, or not known to be limited.
+    case device, home, tailnet, anywhere
+
+    public init(_ address: String, tailnet: Bool = false) {
+        let h = URL(string: address)?.host() ?? ""
+        self = if h == "localhost" || h == "::1" || h.hasPrefix("127.") { .device } else if h.hasPrefix("10.") || h.hasPrefix("192.168.") || h.contains(/^172\.(1[6-9]|2\d|3[01])\./) || h.contains(":") && h.contains(/^f[cde]/) { .home } else if tailnet { .tailnet } else { .anywhere }
+    }
 }
 
 /// Files that someone sends to a link of the person's.
@@ -85,7 +113,33 @@ public struct ShareChange: Codable, Sendable {
     /// With another path: what has arrived goes there too.
     public var move: Bool?
     public var revoked: Bool?
+    /// On a server that leads to other devices: the one that has what is at path.
+    public var device: String?
+    /// With a copy on that server.
+    public var keep: Bool?
     public init() {}
+}
+
+/// What links made on a device can do, as it says before one is made.
+public struct LinkPowers: Codable, Equatable, Sendable {
+    @Many public var providers: [LinkPeople.Provider]
+    @Or public var mail: Bool
+    /// They can lead to the other devices of the account.
+    @Or public var devices: Bool
+    /// What they begin with. An older version doesn't say it.
+    @Or public var address: String
+    @Or public var tailnet: Bool
+    public init() {
+        providers = []
+        mail = false
+        devices = false
+        address = ""
+        tailnet = false
+    }
+
+    /// Nil where links are for whoever has them.
+    public var people: LinkPeople? { providers.isEmpty ? nil : LinkPeople(providers: providers, mail: mail) }
+    public var opens: LinkReach { LinkReach(address, tailnet: tailnet) }
 }
 
 /// What a device can do about links for certain people.
@@ -94,6 +148,10 @@ public struct LinkPeople: Codable, Equatable, Sendable {
     /// google, apple: what people prove their address with. None, and links can't be limited.
     @Many public var providers: [Provider]
     @Or public var mail: Bool
+    public init(providers: [Provider], mail: Bool) {
+        self.providers = providers
+        self.mail = mail
+    }
 
     /// The list with what was typed or pasted: one address or several.
     public static func adding(_ typed: String, to list: [String]) throws(NetsplineError) -> [String] {
@@ -122,12 +180,15 @@ public struct LinkEvent: Codable, Hashable, Sendable {
 }
 
 extension Netspline {
-    public func shares(_ device: String, of path: String? = nil) async throws -> [Share] {
-        try await call("GET", on(device, "shares"), query: [("path", path), ("active", path == nil ? nil : "1")], as: [Share]?.self) ?? []
+    /// The links made on a device, or those that work for one path there or on another device.
+    public func shares(_ device: String, of path: String? = nil, on other: String? = nil) async throws -> [Share] {
+        try await call("GET", on(device, "shares"), query: [("path", path), ("active", path == nil ? nil : "1"), ("device", other == device ? nil : other)], as: [Share]?.self) ?? []
     }
-    public func makeLink(_ device: String, _ path: String, _ how: ShareChange = ShareChange()) async throws -> Share {
+    /// Makes a link on a device to what is there, or on the server to what is on another device.
+    public func makeLink(_ device: String, _ path: String, on other: String? = nil, _ how: ShareChange = ShareChange()) async throws -> Share {
         var x = how
-        (x.path, x.mode) = (path, "link")
+        (x.path, x.mode, x.device) = (path, "link", other == device ? nil : other)
+        if x.device == nil { x.keep = nil }
         return try await call("POST", on(device, "shares"), body: x)
     }
     /// A link through which others send files into the folder at path.
@@ -138,8 +199,11 @@ extension Netspline {
     }
     /// Nil where links are for whoever has them: no Google or Apple sign-in there, or an older version.
     public func linkPeople(_ device: String) async -> LinkPeople? {
-        let p = try? await call("GET", on(device, "shares/people"), as: LinkPeople.self)
-        return p?.providers.isEmpty == false ? p : nil
+        try? await linkPowers(device).people
+    }
+    /// Throws where the device doesn't answer. An older version answers that it doesn't know.
+    public func linkPowers(_ device: String) async throws -> LinkPowers {
+        do { return try await call("GET", on(device, "shares/people")) } catch let e as NetsplineError where !e.away && e.status > 0 { return LinkPowers() }
     }
     public func change(_ device: String, _ share: String, _ how: ShareChange) async throws -> Share { try await call("PATCH", on(device, "shares/\(share)"), body: how) }
     /// uploads: also what was sent to it, where that has a folder of its own.

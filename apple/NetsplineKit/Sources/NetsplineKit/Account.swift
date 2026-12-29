@@ -122,6 +122,12 @@ public struct Device: Codable, Hashable, Identifiable, Sendable {
     public var total: Int64?
 }
 
+extension [Device] {
+    /// A server of one's own that the account is on. Links to any device open at its address,
+    /// if LinkPowers says that it is new enough for that.
+    public var carrier: Device? { first { $0.kind == .nas && $0.manager } }
+}
+
 extension AppState {
     /// The app's own server goes by its name, any other one by its address.
     public var through: String { "Through \(server.own && !server.address.isEmpty ? server.address : "Netspline Connect")" }
