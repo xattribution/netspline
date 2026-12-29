@@ -18,7 +18,9 @@
                     One(device: f.device, entry: Entry(path: f.path, dir: true, mtime: .distantPast)).id(f)
                 } else { Color.clear }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // what is in it never says how small the window's part may get: with a name that wraps at
+            // one width and not at another, the split view never came to an end and the app did
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         }
     }
 
