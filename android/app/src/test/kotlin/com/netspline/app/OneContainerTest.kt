@@ -213,6 +213,42 @@ class OneContainerTest {
         s.shots("sign-out")
     }
 
+    /** Show in its folder: far down a long folder, in view, and lit for a moment. */
+    @Test
+    fun whereItIs() = world().use { nas ->
+        for (i in 0 until 900) File(nas.data, "Books/Book ${1000 + i}.txt").writeText("x")
+        nas.web("POST", "/api/rescan")
+        signIn(nas)
+        s.waitFor("Archive")
+        val atlas = Place.DEVICE + g.account.state.value.devices.first { it.runsAccount }.id
+        s.until { g.places.get(atlas) != null }
+        val lit = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(com.netspline.app.ui.net.Lit)
+        fun moments(name: String) { // the clock is moved by hand, so each picture has its moment
+            for (ms in listOf(0L, 270L, 330L, 270L, 320L)) { compose.mainClock.advanceTimeBy(ms); s.settle(); com.github.takahirom.roborazzi.captureScreenRoboImage("$SHOTS/net-where-$name-${at + ms}.png"); at += ms }
+            at = 0
+        }
+        for (grid in listOf(false, true)) {
+            s.app.getSharedPreferences("files", 0).edit().putBoolean("grid", grid).commit()
+            s.onShell { it.open(com.netspline.app.ui.net.FilePane(atlas, com.netspline.app.core.Entry(path = "Books/Book 1${if (grid) 611 else 455}.txt", name = "Book", dir = false))) }
+            s.pressIcon("More for Book")
+            compose.mainClock.autoAdvance = false
+            s.press("Show in its folder")
+            compose.waitUntil(20_000) { compose.mainClock.advanceTimeByFrame(); s.settle(); compose.onAllNodes(lit, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            val n = compose.onAllNodes(lit, useUnmergedTree = true).fetchSemanticsNodes().single()
+            val middle = n.boundsInRoot.center.y / compose.onAllNodes(androidx.compose.ui.test.isRoot())[0].fetchSemanticsNode().size.height
+            assertTrue("in the middle: $middle", middle in .3f..0.75f)
+            moments(if (grid) "grid" else "list")
+            compose.mainClock.autoAdvance = true
+            s.until { compose.onAllNodes(lit, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+            s.back()
+            s.waitFor("Archive")
+            s.back()
+            s.waitFor("Latest")
+            compose.waitForIdle()
+        }
+    }
+    private var at = 0L
+
     /** A folder on the phone, at the server's address: the phone sends it, except what is there already. */
     @Test
     fun aFolderOnThePhoneAsALink() = world().use { nas ->

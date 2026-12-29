@@ -22,6 +22,7 @@ struct ActivityPage: View {
 
     @Environment(\.model) private var model
     @Environment(\.go) private var go
+    @Environment(\.desk) private var desk
     @State private var all: [One]?
     @State private var only = Only.all
     @State private var days = 7
@@ -112,7 +113,7 @@ struct ActivityPage: View {
     private func verb(_ k: String) -> String { k == "modified" ? "changed" : k }
     private func did(_ k: String) -> String { ["view": "opened", "download": "downloaded", "zip": "downloaded as ZIP", "upload": "got files", "incomplete": "got only a part of the files"][k] ?? k }
 
-    private func open(_ x: One) { if let s = x.link { go(.link(x.device, s.id)) } else { go(.folder(Spot(device: x.device, path: x.folder))) } }
+    private func open(_ x: One) { if let s = x.link { go(.link(x.device, s.id)) } else { if x.kind == "deleted" { go(.folder(Spot(device: x.device, path: x.folder))) } else { desk.show(x.device, x.entries.map(\.path), go) } } }
 
     private func read() async {
         let since = Date(timeIntervalSinceNow: Double(-days) * 86400)

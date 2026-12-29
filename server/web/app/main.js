@@ -123,7 +123,7 @@ function arrivals() {
   const all = route().view !== 'transfers' && !passed(got) ? got : [], { r, t } = all[0] || {};
   if (all.length) { // one line, however much it was
     const say = all.length > 1 ? (all.some(n => n.still) ? `${all.length} transfers ended or stand still` : `${all.length} transfers ended`) : newsLine(all[0]);
-    out.push(h('div', { class: 'toast news' }, h('span', {}, say), r && all.length < 2 ? show(r, t.saved?.[0]) : h('a', { class: 'btn', href: href('transfers') }, 'Show'), iconBtn('x', 'Close', () => { sawIt(...all.map(n => n.id)); arrivals(); }, { cls: 'plain' })));
+    out.push(h('div', { class: 'toast news' }, h('span', {}, say), r && all.length < 2 ? show(r, t.saved) : h('a', { class: 'btn', href: href('transfers') }, 'Show'), iconBtn('x', 'Close', () => { sawIt(...all.map(n => n.id)); arrivals(); }, { cls: 'plain' })));
   }
   const key = out.map(n => n.textContent).join('|');
   let box = $('.newsbox', st);

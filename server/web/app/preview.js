@@ -1,9 +1,9 @@
 // A look at one file beside the list: the picture, what is known, and what can be done.
 import { h, put, icon, btn, iconBtn, api, peerURL, size, when, cap, parent, plural } from './util.js';
-import { nameOf, href, reachable, device } from './state.js';
+import { nameOf, href, reachable, device, route } from './state.js';
 import { kindIcon } from './list.js';
 import { previewKind } from './viewer.js';
-import { download, fileMenu } from './actions.js';
+import { download, fileMenu, whereLink } from './actions.js';
 import { shareSheet } from './share.js';
 
 export function preview(dev, e, { canWrite, open, close }) {
@@ -17,7 +17,7 @@ export function preview(dev, e, { canWrite, open, close }) {
   else if (kind === 'text' && e.size < 2 << 20) { const pre = h('pre', {}); put(look, pre); fetch(src).then(r => (r.ok ? r.text() : Promise.reject())).then(t => { pre.textContent = t.slice(0, 4000); }).catch(() => put(look, plain())); } else put(look, plain());
   const facts = h('dl', { class: 'facts' });
   const fact = (k, v) => v && facts.append(h('div', {}, h('dt', {}, k), h('dd', { class: 'num' }, v)));
-  fact('Folder', `${parent(e.path).replaceAll('/', ' / ')} on ${nameOf(dev)}`);
+  fact('Folder', whereLink(dev, e, `${parent(e.path).replaceAll('/', ' / ')} on ${nameOf(dev)}`));
   fact('Changed', cap(when(e.mtime)));
   fact('Size', size(e.size));
   if (on) api(peerURL(dev, 'info', { path: e.path })).then(i => {
@@ -28,6 +28,6 @@ export function preview(dev, e, { canWrite, open, close }) {
     h('header', {}, h('h2', { class: 'd-title', tabindex: -1 }, e.name), iconBtn('x', 'Close', close, { cls: 'plain' })),
     look,
     on && h('div', { class: 'actions start' }, btn('Share link', () => shareSheet(dev, e), { ic: 'link', cls: 'primary' }), btn('Download', () => download(dev, [e]), { ic: 'download' }),
-      iconBtn('more', 'More actions', ev => fileMenu(dev, e, ev.currentTarget, { canWrite, canShare: false, onopen: open }), { 'aria-haspopup': 'menu' })),
+      iconBtn('more', 'More actions', ev => fileMenu(dev, e, ev.currentTarget, { canWrite, canShare: false, onopen: open, reveal: route().view !== 'files' }), { 'aria-haspopup': 'menu' })),
     facts);
 }

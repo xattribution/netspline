@@ -1,7 +1,7 @@
 // Transfers: what is on its way right now, on any device, what waits for files to arrive,
 // and what is done. What this page itself uploads is in the frame's own place as well.
 import { h, menu, put, icon, btn, iconBtn, busy, post, api, peerURL, size, plural, base, parent, when, date, ago, empty, toast, cap, errorLine, fail, field, store } from './util.js';
-import { nameOf, here, go, href, fileHref, through } from './state.js';
+import { nameOf, here, go, href, fileHref, itemHref, itemsHref, through } from './state.js';
 import { skeleton } from './list.js';
 import { M, read, watch, onMoves, labelOf, sawIt, news, mineIs, timeLeft } from './moves.js';
 import { host } from './nav.js';
@@ -20,7 +20,7 @@ const quiet = fn => async (...a) => { try { await fn(...a); await read(); } catc
 function ofCopy(c) {
   const from = c.from_device || here().id, link = c.to_device === 'link', to = link ? here().id : c.to_device || here().id; // link: the copy that a link to another device keeps
   return { id: 'c' + c.id, state: { copying: 'sending', canceled: 'stopped' }[c.state] || c.state, dir: c.files > 1 || !/\.\w+$/.test(c.to), name: base(c.to), line: link ? `From ${nameOf(from)} for a link` : `From ${nameOf(from)} to ${base(parent(c.to)) || base(c.to)} on ${nameOf(to)}`,
-    bytes: c.total, done: c.done, files: c.files, files_done: c.files_done, speed: c.speed, left: c.left, link: c.link, away: c.away, ended: c.ended, error: c.error, bad: c.problems || [], lost: c.skipped, to: link ? href('links', [to, c.to.split('/')[0]]) : fileHref(to, parent(c.to)),
+    bytes: c.total, done: c.done, files: c.files, files_done: c.files_done, speed: c.speed, left: c.left, link: c.link, away: c.away, ended: c.ended, error: c.error, bad: c.problems || [], lost: c.skipped, to: link ? href('links', [to, c.to.split('/')[0]]) : c.state === 'done' ? itemHref(to, c.to) : fileHref(to, parent(c.to)),
     again: !link && 'Try again', act: a => (a === 'stop' || a === 'forget' ? api('/api/app/copy/' + c.id, { method: 'DELETE' })
       : a === 'again' ? post('/api/app/copy', { from: { device: c.from_device || '', path: c.from }, to: { device: c.to_device || '', path: c.to }, more: true }).then(() => api('/api/app/copy/' + c.id, { method: 'DELETE' }))
         : post('/api/app/copy/' + c.id, { action: a })) };
@@ -28,7 +28,7 @@ function ofCopy(c) {
 function ofGift(r, t) {
   const one = t.files === 1 && t.saved?.length === 1 && /\.\w+$/.test(t.saved[0]);
   return { id: r.id + t.id, state: t.state, dir: !one, name: t.saved?.length && !RUN.includes(t.state) ? words(t.saved) : labelOf(r), line: `From ${t.who || 'someone'} to ${base(r.path)} on ${nameOf(r.device)}`,
-    bytes: t.bytes, done: t.bytes_done, files: t.files, files_done: t.files_done, speed: t.speed, left: t.left, link: t.link, ended: t.updated, lost: t.failed, why: { stopped: 'Stopped by you', left: 'Stopped by the sender' }[t.state], to: r.outside ? '' : fileHref(r.device, r.path),
+    bytes: t.bytes, done: t.bytes_done, files: t.files, files_done: t.files_done, speed: t.speed, left: t.left, link: t.link, ended: t.updated, lost: t.failed, why: { stopped: 'Stopped by you', left: 'Stopped by the sender' }[t.state], to: r.outside ? '' : itemsHref(r.device, r.path, t.state === 'done' && t.saved || []),
     got: t.state === 'done' && !r.outside && t.saved?.length && { r, t }, fixed: r.mode === 'drop', again: t.state === 'stopped' && 'Let it go on', act: a => post(peerURL(r.device, `receives/${r.id}/transfers/${t.id}`), { action: a === 'again' ? 'resume' : a }) };
 }
 const ofSend = s => ({ id: 's' + s.id, state: s.ended ? (s.phase === 'done' && !s.failed_count ? 'done' : 'stopped') : s.paused ? 'paused' : s.waiting ? 'waiting' : s.phase, theirs: s.paused === 'there', dir: s.count > 1, name: s.count > 2 ? `${s.names[0]} and ${s.count - 1} more` : s.names.join(' and '), line: s.to ? `To ${s.to}` : 'To someone with a code',
@@ -90,7 +90,7 @@ async function arrived(x, at) {
   let es;
   try { const v = await api(peerURL(r.device, 'ls', { path: r.path })); es = v.entries.filter(e => t.saved.includes(e.name)); } catch (y) { toast(y.away ? `${nameOf(r.device)} didn\u2019t answer.` : y.message); return; }
   const all = es.length && !(x.fixed && r.sort) && t.saved.length < 50; // of more than that only the first are known
-  menu(at, [['Show in folder', 'files', () => go(fileHref(r.device, r.path))],
+  menu(at, [['Show in folder', 'files', () => go(itemsHref(r.device, r.path, t.saved))],
     all && [`Move ${es.length === 1 ? es[0].name : plural(es.length, 'item')}`, 'move', () => moveTo(r.device, es)],
     all && (es.length === 1 || r.device === here().id && host()) && [`Make a link to ${es.length === 1 ? es[0].name : 'them'}`, 'link', () => (es.length === 1 ? shareSheet(r.device, es[0]) : newShared(es, t.who))],
     !x.fixed && ['Take off the list', 'x', quiet(() => x.act('forget')), { sep: true }]], x.name);
@@ -151,8 +151,8 @@ export function transfersScreen(main) {
 }
 
 // show opens the folder where the files are: in the system's own window on this device
-export const show = (r, name) => (!host() && mineIs(r.device) ? btn('Show in folder', () => post('/api/app/show', { receive: r.id, name }).catch(x => toast(x.message)))
-  : btn('Show', () => go(fileHref(r.device, r.path))));
+export const show = (r, names = []) => (!host() && mineIs(r.device) ? btn('Show in folder', () => post('/api/app/show', { receive: r.id, name: names[0] }).catch(x => toast(x.message)))
+  : btn('Show', () => go(itemsHref(r.device, r.path, names))));
 
 // ---- sending with someone else's code, from the program on a computer ----
 

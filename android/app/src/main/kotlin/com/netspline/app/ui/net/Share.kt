@@ -292,6 +292,11 @@ class LinkPane(private val place: String, share: Share, override val under: Stri
                 }
                 Trouble(run.error, Modifier.padding(top = 12.dp))
             }
+            // on another device: this phone knows it as a place of its own, unless it is this phone
+            val on = if (s.device.isEmpty()) place else g.account.state.value.devices.firstOrNull { it.id == s.device }?.let { if (it.isThis) Place.PHONE else Place.DEVICE + it.id }
+            if (s.mode != "collection" && !s.outside && s.path.isNotEmpty() && on != null && g.places.get(on) != null) Column(Modifier.padding(top = 20.dp).outsetLines()) {
+                Line("Show in its folder", note = placeOf(g, on, s.path), lead = { LeadIcon(Ic.files) }, go = true, lines = 1) { shell.show(on, s.path) }
+            }
             val gifts = inbound?.firstOrNull { it.place == place && it.link.share.id == s.id }
             if (gifts != null && gifts.link.arrivals.isNotEmpty()) {
                 Head("Transfers", Modifier.padding(top = 28.dp))

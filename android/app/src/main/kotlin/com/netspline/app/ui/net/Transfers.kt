@@ -70,7 +70,7 @@ fun giftOf(g: AppGraph, i: In, a: Arrival): Move {
         i.place + a.id, a.state, dir = !one, kind = if (one) kindOf(a.saved[0]) else "", name = if (a.saved.isEmpty()) labelOf(s) else a.saved[0] + if (a.saved.size > 1) " and ${a.saved.size - 1} more" else "",
         line = "From ${a.who.ifBlank { "someone" }} to ${if (s.outside) "the uploads of ${g.places.nameOf(i.place)}" else placeOf(g, i.place, s.path)}", bytes = a.bytes, done = a.bytesDone, files = a.files, filesDone = a.filesDone, speed = a.speed, left = a.left,
         note = if (a.state == "waiting") "Waiting for the sender, $there are there" else null, trouble = if (a.failed > 0 && a.state !in MOVING) "${if (a.state == "done") "Done" else "Stopped"}, except ${plural(a.failed, "file")}" else null,
-        why = if (a.state == "left") "Stopped by the sender" else "Stopped by you", at = a.updated, open = if (s.outside) null else ({ it.folder(i.place, s.path) }),
+        why = if (a.state == "left") "Stopped by the sender" else "Stopped by you", at = a.updated, open = if (s.outside) null else ({ if (a.state == "done" && a.saved.isNotEmpty()) it.show(i.place, a.saved.map { n -> join(s.path, n) }) else it.folder(i.place, s.path) }),
         again = if (own && a.state == "stopped") "Let it go on" to act("resume") else null, pause = if (own) act("pause") else null, resume = if (own) act("resume") else null, stop = if (own) act("stop") else null, forget = if (own) act("forget") else null,
     )
 }
@@ -111,7 +111,7 @@ private fun ofQueue(g: AppGraph, t: Transfer, speed: Long): Move {
             else -> null
         },
         trouble = if (t.state == "failed") t.result.replace('\'', '’').trimEnd('.').cap() + "." else null, at = t.updated,
-        open = if (t.state != "done") null else if (t.direction == "down") ({ it.said = null; g.app.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) else if (dir.startsWith("@")) null else ({ it.folder(place, dir) }),
+        open = if (t.state != "done") null else if (t.direction == "down") ({ it.said = null; g.app.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) else if (dir.startsWith("@")) null else ({ it.show(place, join(dir, t.result.base().ifEmpty { t.name })) }),
         again = if (t.state == "failed") (if (t.incomplete != 0L) "Send as a copy" else "Try again") to { g.outbox.retry(t.id) } else null, stop = if (kept) null else ({ g.outbox.discard(t.id) }), forget = if (kept && t.state != "done") null else forget, kept = t.takeIf { kept && it.state != "done" },
     )
 }

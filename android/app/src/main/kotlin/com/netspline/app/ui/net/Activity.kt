@@ -131,7 +131,8 @@ fun ActivityPage() {
                             when {
                                 e.share != null -> shell.open(LinkPane(e.place, e.share, "Activity"))
                                 c.size == 1 && !gone && !c[0].dir -> shell.open(FilePane(e.place, c[0].entry()))
-                                c.isNotEmpty() -> shell.folder(e.place, c[0].path.parent())
+                                gone -> shell.folder(e.place, c[0].path.parent())
+                                c.isNotEmpty() -> shell.show(e.place, c.map { it.path })
                             }
                         }
                         val pics = if (gone || c.size < 2) emptyList() else c.map { it.entry() }.filter { it.kind == "image" }.take(4)
@@ -170,7 +171,7 @@ fun TrashPage() {
                     Line(t.name, note = "${t.path.parent().replace("/", " / ").ifEmpty { p.name }} on ${p.name}, ${ago(ctx, t.deleted).replaceFirstChar { it.lowercase() }}", lines = 1,
                         lead = { Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { if (t.dir) FolderIcon(34.dp) else LeadIcon(Ic.kind(kindOf(t.name))) } },
                         end = {
-                            Button("Put back", { g.scope.launchSafe(shell) { val to = g.net.on(p.id) { it.restore(t.id) }; g.transfers.landed.tryEmit(p.id to to.parent()); shell.say("${t.name} is back", "Show") { shell.folder(p.id, to.parent()) }; tick++ } })
+                            Button("Put back", { g.scope.launchSafe(shell) { val to = g.net.on(p.id) { it.restore(t.id) }; g.transfers.landed.tryEmit(p.id to to.parent()); shell.say("${t.name} is back", "Show") { shell.show(p.id, to) }; tick++ } })
                             Box { IconBtn(Ic.more, "More for ${t.name}", { menu.open = true }, tint = look.ink2); Menu(menu) { Item("Delete for good", Ic.trash, danger = true) { ending = p to t } } }
                         })
                 }

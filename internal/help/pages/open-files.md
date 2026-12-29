@@ -17,7 +17,13 @@ On a phone it works a bit differently. See [{app} on your phone](phone-app#files
 
 3. Choose a folder inside it, or a file to look at it. The line at the top shows where you are. Choose a part of it to go back there.
 
-**Show files** on other screens brings you here too, and **Show in folder** in the [search](search) opens the folder a file is in.
+**Show files** on other screens brings you here too.
+
+## Show in folder
+
+**Show in folder** opens the folder a file or folder is in, scrolls to it and chooses it. It lights up twice, so you can find it among the others. You find **Show in folder** in the [search](search), on the page of a [link](manage-links), in the list of [transfers](transfers), and in the menu you get when you click the right mouse button on a favorite or on one of the newest files. A change under **Activity**, or a folder's name in the details of a file, leads there too. On a phone it lights up without being chosen, because a tap would do something else then.
+
+If your device is set to show less movement, it lights up once and fades. If the file was moved, renamed or deleted since then, the folder opens and a message says that the file isn't in it any more.
 
 ## Look through a folder
 
@@ -74,6 +80,8 @@ You can still look at the folders you opened before, but files don't open until 
 | **This folder isn't here any more** | It was moved, renamed or deleted. Choose **Open the folder above** |
 | **This folder couldn't be opened** | The sentence under it says why. Choose **Try again** |
 | Plans.pdf isn't in this folder any more | Somebody moved or deleted it. [Search](search) for it or look in [Recently deleted](recently-deleted) |
+| Those files aren't in this folder any more | The same, for several files |
+| Plans.pdf isn't in this list, which may be out of date because Kitchen laptop can't be reached. | The list is from the last time the device was on. Look again when it's back |
 | **That device isn't on your account any more** | It was removed. Choose **Show all files** |
 | This browser can't play this kind of video. | Download it and open it with a player such as VLC |
 | There's no preview for this kind of file. | Choose **Download** |

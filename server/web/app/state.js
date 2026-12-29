@@ -1,5 +1,5 @@
 // What the app knows: the node's state, kept current by its event stream, and the route.
-import { CONNECT, api, when, cap, setAway } from './util.js';
+import { CONNECT, api, when, cap, setAway, base, parent } from './util.js';
 
 export const S = { state: null, down: false, locked: false };
 const subs = new Set();
@@ -111,6 +111,8 @@ export function helpURL(page = '') {
   try { return u && ['https:', 'http:'].includes(new URL(u).protocol) ? u + (page && '/' + page) : ''; } catch { return ''; }
 }
 // ---- routes: #/files/<device>/<folders>?open=<name> ----
+// see: beside the list. at, which can be there more than once: jumped to, and gone from the
+// address as soon as it was shown, so that going back doesn't point at it again.
 
 export function route() {
   let hash = location.hash.replace(/^#\/?/, '');
@@ -121,10 +123,14 @@ export function route() {
   return { view: parts[0] || 'files', parts: parts.slice(1), q: new URLSearchParams(q || '') };
 }
 export function href(view, parts = [], q) {
-  const s = q ? new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString() : '';
+  const s = q ? new URLSearchParams(Object.entries(q).flatMap(([k, v]) => [v].flat().filter(Boolean).map(x => [k, x]))).toString() : '';
   return '#/' + [view, ...parts].map(encodeURIComponent).join('/') + (s ? '?' + s : '');
 }
 export const fileHref = (dev, path = '', q) => href('files', [dev, ...path.split('/').filter(Boolean)], q);
+// where something is: the folder it is in, with it (or those of these names) pointed at.
+// Of a crowd nobody could tell what was meant, so then it's only the folder.
+export const itemHref = (dev, path) => fileHref(dev, parent(path), { at: base(path) });
+export const itemsHref = (dev, dir, names) => fileHref(dev, dir, { at: names.length < 50 ? names : [] });
 export function go(to, replace) {
   if (to === location.hash) { dispatchEvent(new HashChangeEvent('hashchange')); return; }
   if (replace) { history.replaceState(history.state, '', to); dispatchEvent(new HashChangeEvent('hashchange')); } else location.hash = to;

@@ -1068,6 +1068,85 @@ await test('server: the code after Google, an invitation, and the first set-up',
   await p.getByRole('heading', { name: 'Files', level: 1 }).waitFor();
   assert.ok(w.setup.key === 'log-key' && w.setup.roots.includes('Photos') && !w.setup.roots.includes('Films'));
 });
+// what a jump leaves: the folder, the one row chosen, in view, with the keyboard on it
+const landed = (p, name) => until(() => p.evaluate(n => {
+  const el = [...document.querySelectorAll('.files .file')].find(x => x.querySelector('.fname').textContent === n), r = el?.getBoundingClientRect();
+  return !!el && el.getAttribute('aria-selected') === 'true' && document.querySelectorAll('.files .file[aria-selected=true]').length === 1 && r.top > 60 && r.bottom < innerHeight && document.activeElement === el;
+}, name), `${name} is chosen, in view and focused`);
+// counts how often something begins to pulse
+const pulses = () => { window.pulsed = []; document.addEventListener('animationstart', e => { if (/^(pulse|fade|swell)$/.test(e.animationName)) pulsed.push(e.animationName + ' ' + e.target.closest('.file').querySelector('.fname').textContent); }); };
+for (const grid of [false, true]) {
+  await test(`show in folder: a link's folder is shown in the one above it, ${grid ? 'grid' : 'list'}`, { hash: '#/links/d-desk/k3vQm8ZtR2pA', init: pulses }, async ({ p, btn }) => {
+    await p.evaluate(g => localStorage.setItem('burrow.grid', g), String(grid));
+    await p.reload();
+    await p.getByRole('link', { name: 'Show in folder' }).click();
+    await p.getByRole('heading', { name: 'Photos', level: 1 }).waitFor();
+    assert.equal(await p.locator('.files.grid').count(), grid ? 1 : 0);
+    await landed(p, 'Norway 2026');
+    await until(() => p.evaluate(() => pulsed.length), 'it pulses');
+    assert.deepEqual([...new Set(await p.evaluate(() => pulsed))].sort(), grid ? ['pulse Norway 2026', 'swell Norway 2026'] : ['pulse Norway 2026']);
+    await until(async () => !await p.locator('.file.pulse').count(), 'it ends');
+    await landed(p, 'Norway 2026');
+    assert.ok(!p.url().includes('at='), 'the address doesn\u2019t keep it');
+    // back from somewhere else: the folder, and no pulse
+    await p.evaluate(() => { pulsed.length = 0; });
+    await p.getByRole('link', { name: 'Birthdays' }).click(); await p.getByRole('heading', { name: 'Birthdays', level: 1 }).waitFor();
+    await p.goBack(); await p.getByRole('heading', { name: 'Photos', level: 1 }).waitFor(); await p.waitForTimeout(200);
+    assert.deepEqual(await p.evaluate(() => pulsed), []);
+    // the first other thing one does lets go of it
+    await p.goBack(); await p.getByRole('link', { name: 'Show in folder' }).click(); await landed(p, 'Norway 2026');
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowUp');
+    assert.equal(await p.locator('.files .file[aria-selected=true]').count(), 0);
+  });
+  await test(`show in folder: one of 12000 on another device that answers late, ${grid ? 'grid' : 'list'}`, { init: pulses, before: w => { w.ds[1].slow = 900; } }, async ({ p, go, act }) => {
+    await p.evaluate(g => localStorage.setItem('burrow.grid', g), String(grid));
+    await go('#/search?q=img_07777'); await p.reload();
+    await p.getByRole('button', { name: 'Actions for IMG_07777.jpg' }).click({ timeout: 9000 }); await p.getByRole('menuitem', { name: 'Show in folder' }).click();
+    await landed(p, 'IMG_07777.jpg');
+    const [top, high] = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return [(r.top + r.bottom) / 2, innerHeight]; });
+    assert.ok(Math.abs(top - high / 2) < 40, `in the middle: ${top} of ${high}`);
+    await until(() => p.evaluate(() => pulsed.includes('pulse IMG_07777.jpg')), 'it pulses');
+  });
+}
+await test('show in folder: a list that grows meanwhile keeps it in the middle, and what is gone is said', { init: pulses, before: w => { w.ds[1].slow = 400; } }, async ({ p, w, go }) => {
+  await go('#/files/d-nas/Camera%20archive'); await p.locator('.file').first().waitFor();
+  const t = w.ds[1].tree;
+  for (let i = 0; i < 300; i++) t.set(`Camera archive/A new one ${i}.jpg`, { dir: false, size: 5, mtime: 5 });
+  await go('#/files'); await go('#/files/d-nas/Camera%20archive?at=IMG_05000.jpg');
+  await landed(p, 'IMG_05000.jpg');
+  await until(() => p.evaluate(() => document.querySelector('.files').getAttribute('aria-rowcount') === '12300'), 'the new ones are there');
+  await landed(p, 'IMG_05000.jpg');
+  t.delete('Camera archive/IMG_00003.jpg');
+  await go('#/files/d-nas/Camera%20archive?at=IMG_00003.jpg');
+  await p.getByText('IMG_00003.jpg isn\u2019t in this folder any more').first().waitFor();
+  await go('#/files/d-nas/Camera%20archive?at=Never.jpg');
+  await p.getByText('Never.jpg isn\u2019t in this folder any more').first().waitFor();
+  assert.ok(await p.locator('.files .file').count() > 3, 'the folder is there');
+});
+await test('show in folder: without movement it lights up once', { init: pulses }, async ({ p, go }) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await go('#/files/d-desk/Photos?at=Cover.jpg'); await landed(p, 'Cover.jpg');
+  await until(() => p.evaluate(() => pulsed.length), 'it lights up'); assert.deepEqual(await p.evaluate(() => pulsed), ['fade Cover.jpg']);
+});
+await test('show in folder: with fingers it only pulses, so a tap still opens', { init: pulses, size: [390, 800], touch: true }, async ({ p, go }) => {
+  await go('#/files/d-desk/Photos/Norway%202026?at=DSC_4190.jpg');
+  await until(() => p.evaluate(() => pulsed.includes('pulse DSC_4190.jpg')), 'it pulses');
+  assert.equal(await p.locator('.file[aria-selected=true]').count(), 0);
+  await p.getByRole('link', { name: 'DSC_4190.jpg' }).tap(); await p.locator('dialog.viewer').waitFor();
+});
+await test('show in folder: from a favorite and from the newest files, with the right button', { scene: 'nas', size: [1440, 900], init: pulses }, async ({ p, w }) => {
+  const f = w.favorites[0], name = (f.path || f).split('/').pop();
+  await p.locator('.nav .branch-of', { hasText: 'Favorites' }).getByText(name, { exact: true }).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Show in folder' }).click();
+  await landed(p, name);
+  await p.goBack(); const tile = p.locator('.tile:not(.ghost)').first(), t = await tile.locator('.fname').textContent();
+  await tile.click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Show in folder' }).click();
+  await landed(p, t);
+});
+await test('show in folder: from what came in, all of it', { scene: 'transfers', init: pulses }, async ({ p, w, go }) => {
+  w.ds[0].tree.set('Projects/Old cars', { dir: true, size: 0, mtime: 5 });
+  await go('#/files/d-desk/Projects?at=Old+cars&at=Lamp');
+  await until(async () => await p.locator('.files .file[aria-selected=true]').count() === 2, 'both are chosen');
+});
 await test('server: addresses of the page before lead to the same places', { scene: 'nas', size: [1440, 900] }, async ({ p }) => {
   const root = p.url().split('#')[0];
   for (const [old, now, title] of [['?path=Photos%2FCanada+2026&sel=Photos%2FCanada+2026%2FRed+boat.jpg', '#/files/d-nas/Photos/Canada%202026?see=Red+boat.jpg', 'Canada 2026'], ['?view=devices', '#/devices', 'Devices'], ['?view=shares&share=Mom9xK2vT4Lq', '#/links/d-nas/Mom9xK2vT4Lq', 'Links'], ['?view=settings', '#/settings', 'Settings'], ['?view=users&user=2', '#/settings/people/2', 'People'], ['?view=search&q=canada', '#/search?q=canada', 'Search'], ['?dev=d-desk&path=Pictures', '#/files/d-desk/Pictures', 'Pictures']]) {
