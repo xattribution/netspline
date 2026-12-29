@@ -50,7 +50,7 @@ apple/tour.sh "iPhone Duo" folded open
 apple/more.sh "iPhone 18 Pro" photos share approve "iPad Pro 11-inch (M5)"
 ```
 
-`tour.sh "iPhone 18 Pro" many audit away` runs `LookTests`: a folder with 5000 files and how long it takes, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
+`tour.sh "iPhone 18 Pro" many jump audit away` runs `LookTests`: a folder with 5000 files and how long it takes, Show in Folder for a link and for one of those files, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
 
 The pictures in the folders are the system's own, made once in `build/pictures`. `tour.sh` starts its own server with links, visits and two AIs on it (`test-server.sh scene`) and signs in once for each simulator. `more.sh` tests photo backup, sharing from the Photos app and approving the Mac of `knock.sh`, which signs in as an earlier version did.
 
@@ -59,6 +59,7 @@ For the Mac, also over SSH with nobody signed in at its screen:
 ```
 apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive
 apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time. "fresh hands" signs in anew
+apple/mac-tour.sh keep reveal  # only Show in Folder. It films the screen while the item lights up, so someone has to be signed in at it
 apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```
 
