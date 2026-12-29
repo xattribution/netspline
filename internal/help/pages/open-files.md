@@ -107,6 +107,7 @@ You can still look at the folders you opened before, but files don't open until 
 | **That device isn't on your account any more** | It was removed. Choose **Show all files** |
 | Laptop is offline. The file opens here when it's back. | Wait, or see [a device can't be reached](trouble-reach). A film goes on where it stopped |
 | Laptop didn't answer, or the connection broke off. | Choose **Try again** |
+| This file isn't there any more, or it isn't shared now. | It was moved, renamed or deleted, or its folder is no longer shared. [Search](search) for it |
 | This picture can't be shown here. | It may be damaged, too large, or of another kind than its name says. Download it and try another program |
 | This video is damaged, or of a kind this browser can't play. | Choose **Open** or **Download**, and use a player such as VLC |
 | This video is in HEVC, which this browser can't show. | The same. On Windows, the HEVC Video Extensions from the Microsoft Store help as well |

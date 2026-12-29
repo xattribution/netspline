@@ -423,7 +423,7 @@ await test('viewer: pictures, text, sound, PDF, a broken file, next and previous
   await until(async () => !await p.locator('.viewer').count(), 'Escape closes it');
   assert.equal(await p.evaluate(() => document.activeElement.textContent.includes('export.js')), true, 'focus goes back to the file');
   await p.getByRole('link', { name: 'Broken picture.jpg' }).dblclick();
-  await p.getByText('can\u2019t be shown here. It may be damaged').waitFor();
+  await p.getByText('This file isn\u2019t there any more, or it isn\u2019t shared now.').waitFor();
   await p.keyboard.press('ArrowRight');
   await p.locator('.viewer .v-paper p', { hasText: 'It is dark in the evening.' }).waitFor(); assert.equal(await p.locator('.viewer a').count(), 0, 'an address that runs something is only text');
   await p.locator('.viewer').getByRole('button', { name: 'Close' }).click();

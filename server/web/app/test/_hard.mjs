@@ -121,6 +121,21 @@ await test('the same behind a link, and nothing beyond it', async () => {
   const page_ = await (await rq.get(base)).text(); assert.ok(!page_.includes(tmp) && !/mara|Private|Tower/.test(page_));
   await q.context().close();
 });
+await test('names with every sign: a link of theirs, opened by a stranger, and Show in folder back to them', async () => {
+  const names = ['100% & #1 ?a=b+c.txt', 'u\u0308ber (composed otherwise).txt', '\u00fcber (as usual).txt', '"quoted" \'single\'.txt', '<b>bold.txt', ' leading and trailing dot..txt', '\u65e5\u672c \ud83c\udf32.txt', 'a%2Fb.txt', 'folder #2 100%'], q = await page();
+  for (const n of names) { const f = at('data/Private/Names', n); if (n.startsWith('folder')) { fs.mkdirSync(f, { recursive: true }); fs.writeFileSync(path.join(f, 'inside ?.txt'), n); } else { fs.mkdirSync(at('data/Private/Names'), { recursive: true }); fs.writeFileSync(f, n); } }
+  const made = [];
+  for (const n of names) { const s = await p.api('/api/shares', { method: 'POST', body: JSON.stringify({ path: 'Private/Names/' + n, mode: 'link' }) }); assert.ok(s.id, n + JSON.stringify(s)); made.push(s.id); }
+  for (const [i, n] of names.entries()) {
+    await q.goto(`${HOME}/s/${made[i]}`);
+    if (n.startsWith('folder')) await q.getByRole('link', { name: 'inside ?.txt', exact: true }).click();
+    await q.locator('#stage pre', { hasText: n }).waitFor();
+    await p.goto(`${HOME}/#/links/${here}/${made[i]}`); await p.getByRole('link', { name: 'Show in folder' }).click();
+    const row = p.locator('.file[aria-selected=true], .file.sel, .file:has([aria-checked=true]), .file:has(input:checked)'); await row.first().waitFor(); assert.equal(await row.count(), 1, n); assert.ok((await row.innerText()).includes(n.trim().normalize()) || (await row.innerText()).includes(n.trim()), `${n}: ${await row.innerText()}`);
+    await p.getByRole('heading', { name: 'Names', level: 1 }).waitFor();
+  }
+  await shot(p, 'names'); await q.context().close();
+});
 await test('a device that goes off while one looks says so, and goes on when it is back', async () => {
   const off = v.locator('.none', { hasText: 'Tower is offline. The file opens here when it\u2019s back.' }), q = v.locator('video');
   const back = async () => { pcOn(); await until(async () => (await p.api('/api/app/state')).devices.find(d => d.id === far)?.online, 'it is back', 600); };
