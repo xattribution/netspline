@@ -62,6 +62,64 @@ import XCTest
         } else { XCTFail("no field to look for a name in this folder") }
     }
 
+    /// Show in Folder, for a folder that has a link and for one of 5000 files: it comes to where one
+    /// can see it, in the list and in the icons. How it lights up is in the pictures and the film.
+    func testJump() {
+        func place(_ name: String) { // the bar is small after scrolling
+            let b = app.buttons.matching(NSPredicate(format: "label == %@", name))
+            for _ in 0..<4 where b.allElementsBoundByIndex.first(where: \.isHittable) == nil { app.swipeDown() }
+            b.allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+            sleep(1)
+        }
+        func moments(_ name: String) { // no waiting for the app to be still, that is what these are about
+            for i in 0..<12 {
+                let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                (a.name, a.lifetime) = (String(format: "%@ %02d", name, i), .keepAlways)
+                add(a)
+            }
+        }
+        func lands(_ name: String, _ folder: String) {
+            XCTAssertTrue(app.navigationBars[folder].waitForExistence(timeout: 10), "\(folder) opens")
+            let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name))
+            _ = all.firstMatch.waitForExistence(timeout: 10)
+            let places = all.allElementsBoundByIndex.filter(\.isHittable).map(\.frame) // the way back can have the same name
+            XCTAssertTrue(places.contains { $0.minY > 90 && $0.maxY < app.frame.maxY - 60 }, "\(name) is in view: \(places)")
+        }
+        for look in ["Icons", "List"] {
+            app.launch() // the keyboard of the search lies over the bar
+            place("Files")
+            find("Photos").tap()
+            _ = row("Camera uploads").waitForExistence(timeout: 10)
+            app.buttons["More"].firstMatch.tap()
+            app.buttons[look].firstMatch.tap()
+
+            place("Links")
+            if app.navigationBars.buttons["BackButton"].firstMatch.exists { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
+            find("Canada 2026").tap()
+            let show = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Show in Folder'")).firstMatch
+            for _ in 0..<6 where !show.waitForExistence(timeout: 2) || !show.isHittable { app.swipeUp(velocity: .slow) }
+            show.tap()
+            moments("80 from a link \(look)")
+            lands("Canada 2026", "Photos")
+
+            place("Search")
+            let f = app.searchFields.firstMatch
+            if !f.waitForExistence(timeout: 5) { app.navigationBars.buttons["BackButton"].firstMatch.tap() }
+            _ = f.waitForExistence(timeout: 5)
+            f.tap()
+            f.typeText("IMG_3001")
+            let one = row("IMG_3001")
+            XCTAssertTrue(one.waitForExistence(timeout: 15))
+            one.press(forDuration: 1.2)
+            let item = app.buttons["Show in Folder"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+            moments("81 one of 5000 \(look)")
+            lands("IMG_3001", "Camera uploads")
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        }
+    }
+
     /// The system's own check. What it finds is printed; some of it is about its own parts.
     func testAudit() {
         app.launch()

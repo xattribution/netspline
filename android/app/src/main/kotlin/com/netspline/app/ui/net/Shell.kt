@@ -107,6 +107,9 @@ class Shell : ViewModel() {
     var place by mutableStateOf<String?>(null)
     /** A folder Files should go to, until it has. */
     var wanted by mutableStateOf<String?>(null)
+    /** Names in it to point at. */
+    var names = emptyList<String>()
+        private set
     var said by mutableStateOf<Said?>(null)
     var query by mutableStateOf("")
     /** The bar for what is ticked takes the place of the navigation. */
@@ -132,13 +135,19 @@ class Shell : ViewModel() {
     fun pop() { if (panes().lastOrNull()?.held != true) panes().removeLastOrNull()?.closed() }
     fun close(p: Pane) { stacks.values.forEach { if (it.remove(p)) p.closed() } }
 
-    fun folder(place: String, path: String = "") {
+    /** The folder [path], pointing at [names] in it. */
+    fun folder(place: String, path: String = "", names: List<String> = emptyList()) {
         panes(Dest.FILES).run { while (isNotEmpty() && !last().held) removeAt(size - 1).closed() }
         query = ""
         this.place = place
+        this.names = names
         wanted = path
         dest = Dest.FILES
     }
+
+    /** Where something is: the folder it is in, pointing at it. Of a crowd nobody could tell what was meant. */
+    fun show(place: String, paths: List<String>) = folder(place, paths.first().parent(), if (paths.size < 50) paths.map { it.base() } else emptyList())
+    fun show(place: String, path: String) = show(place, listOf(path))
 
     /** Someone signed out: whoever comes next starts at the beginning. */
     fun reset() {

@@ -1,6 +1,6 @@
 // What can be done with files, the same from every list and from the viewer.
 import { h, post, api, peerURL, dialog, btn, busy, errorLine, fail, toast, plural, base, parent, say, size, when, menu, copy } from './util.js';
-import { S, device, nameOf, reachable, go, fileHref } from './state.js';
+import { S, device, nameOf, reachable, go, fileHref, itemHref, route } from './state.js';
 import { cache, changed } from './cache.js';
 import { shareSheet } from './share.js';
 import { pickFolder, chooseFolder } from './choose.js';
@@ -111,14 +111,18 @@ export async function download(dev, es) {
   say(es.length === 1 ? `Downloading ${es[0].name}` : `Downloading ${plural(es.length, 'item')}`);
 }
 
+// whereLink: a folder's name that leads to it, unless one is in it already
+export const whereLink = (dev, e, text, onclick) => (route().view === 'files' && location.hash.split('?')[0] === fileHref(dev, parent(e.path)) ? text : h('a', { href: itemHref(dev, e.path), onclick }, text));
+
 async function details(dev, e) {
   const list = h('dl', { class: 'facts' });
   const fact = (k, v) => v && list.append(h('div', {}, h('dt', {}, k), h('dd', {}, v)));
   fact('On', nameOf(dev));
-  fact('Folder', parent(e.path).replaceAll('/', ' / ') || e.name);
+  let shut;
+  fact('Folder', whereLink(dev, e, parent(e.path).replaceAll('/', ' / ') || e.name, () => shut()));
   fact('Changed', when(e.mtime));
   if (!e.dir) fact('Size', size(e.size));
-  const p = dialog(e.name, close => h('div', {}, list, h('div', { class: 'actions' }, btn('Close', () => close(), { cls: 'primary' }))), { cls: 'narrow' });
+  const p = dialog(e.name, close => (shut = close) && h('div', {}, list, h('div', { class: 'actions' }, btn('Close', () => close(), { cls: 'primary' }))), { cls: 'narrow' });
   try {
     const i = await api(peerURL(dev, 'info', { path: e.path }));
     if (e.dir) fact('Holds', `${plural(i.items || 0, 'item')}, ${size(i.total_size || 0)}`);
@@ -148,11 +152,16 @@ async function favorite(e, on) {
   try { await api('/api/favorites' + (on ? '' : '?' + new URLSearchParams({ path: e.path })), on ? { method: 'POST', body: { path: e.path } } : { method: 'DELETE' }); await readFavorites(); } catch (x) { toast(x.message); }
 }
 
+// placeMenu: the right click on a file or folder that is shown outside its folder
+export const placeMenu = (dev, e, onopen) => ev => {
+  ev.preventDefault();
+  fileMenu(dev, e, { getBoundingClientRect: () => new DOMRect(ev.clientX, ev.clientY, 0, 0) }, { canWrite: false, canShare: true, reveal: true, onopen });
+};
 export function fileMenu(dev, e, at, { canWrite, canShare, onopen, top, reveal }) {
   const d = device(dev), on = reachable(d);
   menu(at, [
     on && onopen && ['Open', 'open', onopen],
-    reveal && ['Show in folder', 'files', () => go(fileHref(dev, parent(e.path)))],
+    reveal && ['Show in folder', 'files', () => go(itemHref(dev, e.path))],
     on && canShare && ['Share link', 'link', () => shareSheet(dev, e)],
     on && host() && d?.this && canShare && ['Add to shared folder', 'plus', () => addTo(e)],
     on && canWrite && e.dir && ['Receive files here', 'inbox', () => receive({ dev, path: e.path })],

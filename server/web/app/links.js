@@ -1,6 +1,6 @@
 // Links: everything that is shared right now, on every device, and who opened it.
 import { h, put, icon, api, peerURL, empty, when, plural, base, parent, btn, cap, segmented, shortDate, iconBtn, toast, confirm, dialog } from './util.js';
-import { S, devices, device, here, reachable, offers, carrier, nameOf, go, href, fileHref } from './state.js';
+import { S, devices, device, here, reachable, offers, carrier, nameOf, go, href, itemHref } from './state.js';
 import { contents } from './shared.js';
 import { linkView, shareSheet, visits, ends, limits } from './share.js';
 import { split } from './split.js';
@@ -95,10 +95,10 @@ export function linksScreen(main) {
     const name = s.label || base(s.path);
     return h('div', {},
       h('header', {}, h('h2', { class: 'd-title', tabindex: -1 }, name), iconBtn('x', 'Close', () => go(href('links')), { cls: 'plain only-wide' })),
-      !recv(r) && s.mode !== 'collection' && h('p', { class: 'fine' }, h('a', { href: s.dir ? fileHref(on(r), s.path) : fileHref(on(r), parent(s.path)) }, `${nameOf(on(r))} / ${(s.dir ? s.path : parent(s.path)).replaceAll('/', ' / ')}`)),
       works && device(r.dev) ? h('div', { class: 'section' }, linkView(r.dev, s, { onoff: () => {}, anew: () => shareSheet(r.dev, entry(r)).then(read), changed: x => { if (x) { r.s = { ...x, state: x.state || 'active' }; seen = r.s.id + r.s.state + (r.s.copy || '') + !!r.s.waiting + (r.ev?.length ?? ''); } else { seen = ''; read(); } } }))
         : h('div', { class: 'section' }, h('div', { class: 'row' }, h('span', { class: 'row-text' }, STATES[s.state] || 'Not working'), ['revoked', 'expired', 'used-up'].includes(s.state) && btn(s.state === 'expired' ? 'Turn on for 7 days' : 'Turn on again', () => change(r, s.state === 'expired' ? { expires_hours: 168 } : s.state === 'used-up' ? { reset_count: true } : { revoked: false })),
           btn('Delete', () => gone(r), { cls: 'danger' }))),
+      s.mode !== 'collection' && !s.outside && h('div', { class: 'section' }, h('a', { class: 'row', href: itemHref(on(r), s.path) }, icon('folder', 'lead'), h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, 'Show in folder'), h('span', { class: 'note' }, `${s.path.replaceAll('/', ' / ')} on ${nameOf(on(r))}`)), icon('chevron', 'go'))),
       gifts?.el,
       s.mode === 'collection' && r.dev === here().id && contents(s),
       h('h2', {}, 'Visits'),

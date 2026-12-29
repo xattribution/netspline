@@ -5,6 +5,18 @@ package com.netspline.app.ui.net
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.State
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -356,7 +368,7 @@ fun FolderPage(placeId: String) {
     val g = LocalContext.current.graph
     val shell = LocalShell.current
     val vm: FilesViewModel = viewModel(key = "net:$placeId") { FilesViewModel(g.places.fs(placeId)).also { it.asChosen(g) } }
-    LaunchedEffect(shell.wanted) { shell.wanted?.let { w -> if (w != vm.shown.value.path || vm.loading.value.let { it != null && it != w }) vm.open(w); shell.wanted = null } }
+    LaunchedEffect(shell.wanted) { shell.wanted?.let { w -> if (shell.names.isNotEmpty()) vm.show(w, shell.names) else if (w != vm.shown.value.path || vm.loading.value.let { it != null && it != w }) vm.open(w); shell.wanted = null } }
     FolderList(vm, placeId, active = shell.panes(Dest.FILES).none { it is BesidePane }, onUp = { shell.place = null })
 }
 
@@ -484,23 +496,67 @@ private fun FolderList(vm: FilesViewModel, placeId: String, active: Boolean, bes
                     LaunchedEffect(path, grid) {
                         snapshotFlow { if (grid) cells.firstVisibleItemIndex to cells.firstVisibleItemScrollOffset else rows.firstVisibleItemIndex to rows.firstVisibleItemScrollOffset }.collect { (i, o) -> vm.keepScroll(path, i, o) }
                     }
+                    // what someone came here for goes to the middle and lights up; what comes after changes nothing
+                    val found = vm.found.collectAsState().value?.takeIf { it.dir == path }
+                    val glow = remember(path, vm) { Animatable(0f) }
+                    val still = remember(found) { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+                    LaunchedEffect(found, grid) {
+                        val i = entries.indexOfFirst { it.path in found?.paths.orEmpty() }
+                        if (found == null || i < 0) return@LaunchedEffect
+                        if (grid) cells.toMiddle(i + 1) else rows.toMiddle(i + 1)
+                        glow.pulse(still)
+                        vm.found.compareAndSet(found, null)
+                    }
+                    val lit = { e: Entry -> if (found != null && e.path in found.paths) Glow(glow.asState(), still) else null }
                     val foot = listing.note?.replace('\'', '’')
                     val empty = @Composable { Empty(if (listing.skipped > 0) "Nothing to show here" else if (path.isEmpty() && isServer) "No folders are shared here" else "This folder is empty") }
                     if (grid) LazyVerticalGrid(GridCells.Adaptive(if (LocalRoom.current.rail) 160.dp else 150.dp), Modifier.fillMaxSize(), cells, contentPadding = PaddingValues(start = edge, end = edge, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.outset(edge)) { head() } }
                         if (entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { empty() }
-                        items(entries, key = { it.path }) { e -> GridCell(vm, placeId, e, e.path in picked, picking, e.path == seeing || e.path == loading, dd, chosen, { open(e) }, { hold(e) }) }
+                        items(entries, key = { it.path }) { e -> GridCell(vm, placeId, e, lit(e), e.path in picked, picking, e.path == seeing || e.path == loading, dd, chosen, { open(e) }, { hold(e) }) }
                         if (foot != null) item(span = { GridItemSpan(maxLineSpan) }) { Note(foot, Modifier.padding(vertical = 12.dp)) }
                     } else LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = PaddingValues(bottom = 24.dp)) {
                         item { head() }
                         if (entries.isEmpty()) item { empty() }
-                        items(entries, key = { it.path }) { e -> FileRow(vm, placeId, e, e.path in picked, picking, e.path == seeing || e.path == loading, dd, chosen, { open(e) }, { hold(e) }) }
+                        items(entries, key = { it.path }) { e -> FileRow(vm, placeId, e, lit(e), e.path in picked, picking, e.path == seeing || e.path == loading, dd, chosen, { open(e) }, { hold(e) }) }
                         if (foot != null) item { Note(foot, Modifier.padding(horizontal = edge, vertical = 12.dp)) }
                     }
                 }
             }
         }
     }
+}
+
+/** How much something lights up right now. [still]: without growing. */
+private class Glow(val now: State<Float>, val still: Boolean)
+
+/** Over a picture as well: it is drawn on top. */
+@Composable
+private fun Modifier.glowing(glow: Glow?): Modifier {
+    if (glow == null) return this
+    val c = look.accent
+    return semantics { this[Lit] = true }.drawWithContent { drawContent(); drawRect(c, alpha = .34f * glow.now.value) }
+}
+/** For the tests. */
+val Lit = androidx.compose.ui.semantics.SemanticsPropertyKey<Boolean>("Lit")
+
+/** Twice, within 1.2 seconds. [still]: this phone shows no movement, so once, and it only fades. */
+private suspend fun Animatable<Float, *>.pulse(still: Boolean) {
+    snapTo(0f)
+    if (!still) animateTo(0f, keyframes { durationMillis = 1200; 1f at 270 using FastOutSlowInEasing; 0f at 600 using FastOutSlowInEasing; 1f at 870 using FastOutSlowInEasing })
+    // with the system's animations off every animation is over at once, so this one says that it isn't one
+    else withContext(object : MotionDurationScale { override val scaleFactor = 1f }) { snapTo(1f); animateTo(0f, tween(700, delayMillis = 500, easing = LinearEasing)) }
+}
+
+private suspend fun LazyListState.toMiddle(i: Int) {
+    val room = snapshotFlow { layoutInfo.viewportSize.height }.first { it > 0 }
+    scrollToItem(i, -room / 2)
+    layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.let { scrollToItem(i, (it.size - room) / 2) }
+}
+private suspend fun LazyGridState.toMiddle(i: Int) {
+    val room = snapshotFlow { layoutInfo.viewportSize.height }.first { it > 0 }
+    scrollToItem(i, -room / 2)
+    layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }?.let { scrollToItem(i, (it.size.height - room) / 2) }
 }
 
 private val NATURAL = Comparator<String> { a, b ->
@@ -590,12 +646,12 @@ private fun Tick(on: Boolean) = Box(Modifier.size(22.dp).clip(Round.full).backgr
 }
 
 @Composable
-private fun FileRow(vm: FilesViewModel, place: String, e: Entry, on: Boolean, picking: Boolean, seen: Boolean, dd: DragDrop, picked: List<Entry>, onOpen: () -> Unit, onHold: () -> Unit) {
+private fun FileRow(vm: FilesViewModel, place: String, e: Entry, glow: Glow?, on: Boolean, picking: Boolean, seen: Boolean, dd: DragDrop, picked: List<Entry>, onOpen: () -> Unit, onHold: () -> Unit) {
     val k = look
     val lit = dd.over == e.path
     val ink = if (lit) k.onAccent else k.ink
     Row(
-        Modifier.padding(horizontal = lineEdge).dragged(e, dd, picked).fillMaxWidth().clip(Round.fill).background(if (lit) k.accent else if (on || seen) k.fill2 else Color.Transparent)
+        Modifier.padding(horizontal = lineEdge).dragged(e, dd, picked).fillMaxWidth().clip(Round.fill).background(if (lit) k.accent else if (on || seen) k.fill2 else Color.Transparent).glowing(glow)
             .combinedClickable(onClick = onOpen, onLongClick = onHold, onLongClickLabel = "Select").semantics { if (picking) selected = on }.heightIn(min = 60.dp).padding(start = 10.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -614,12 +670,13 @@ private fun FileRow(vm: FilesViewModel, place: String, e: Entry, on: Boolean, pi
 }
 
 @Composable
-private fun GridCell(vm: FilesViewModel, place: String, e: Entry, on: Boolean, picking: Boolean, seen: Boolean, dd: DragDrop, picked: List<Entry>, onOpen: () -> Unit, onHold: () -> Unit) {
+private fun GridCell(vm: FilesViewModel, place: String, e: Entry, glow: Glow?, on: Boolean, picking: Boolean, seen: Boolean, dd: DragDrop, picked: List<Entry>, onOpen: () -> Unit, onHold: () -> Unit) {
     val k = look
     val ring = dd.over == e.path || on || seen
-    Column(Modifier.dragged(e, dd, picked).clip(Round.fill).combinedClickable(onClick = onOpen, onLongClick = onHold, onLongClickLabel = "Select").semantics { if (picking) selected = on }) {
+    // one that grows would be cut off at its sides
+    Column(Modifier.dragged(e, dd, picked).let { if (glow == null) it.clip(Round.fill) else it }.combinedClickable(onClick = onOpen, onLongClick = onHold, onLongClickLabel = "Select").semantics { if (picking) selected = on }) {
         Box {
-            Pic(place, e, Modifier.fillMaxWidth().aspectRatio(4 / 2.8f).clip(Round.fill).let { if (ring) it.border(3.dp, k.accent, Round.fill) else it }, 40.dp)
+            Pic(place, e, Modifier.graphicsLayer { val s = if (glow == null || glow.still) 1f else 1 + .05f * glow.now.value; scaleX = s; scaleY = s }.fillMaxWidth().aspectRatio(4 / 2.8f).clip(Round.fill).glowing(glow).let { if (ring) it.border(3.dp, k.accent, Round.fill) else it }, 40.dp)
             if (picking) Box(Modifier.padding(10.dp).clip(Round.full).background(k.surface)) { Tick(on) }
         }
         Row(Modifier.heightIn(min = 44.dp).padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {

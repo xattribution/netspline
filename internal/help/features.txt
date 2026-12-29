@@ -101,7 +101,7 @@ server-app | Recently deleted
 change-files | Rename
 make-link | Share link
 server-app | Shared folder
-open-files | Show in folder
+open-files#show-in-folder | Show in folder
 server-app | Take off favorites
 server-app | Take off the list
 server-app | Upload files
@@ -405,6 +405,8 @@ server-app | … is on
 ai-share | … is removed
 link-people | … isn't an email address.
 open-files | … isn't in this folder any more
+open-files | … in this list, which may be out of date because … can't be reached.
+open-files | Those files aren't in this folder any more
 devices | … shares no folders
 join-code | … was added
 remove-device | … was removed

@@ -141,7 +141,7 @@ struct Latest: View {
                         .frame(width: side)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { EntryMenu(device: x.device, entries: [x.entry], write: false, link: true) }
+                    .contextMenu { EntryMenu(device: x.device, entries: [x.entry], write: false, link: true, reveal: true) }
                 }
             }
         }
@@ -171,7 +171,7 @@ struct Favorites: View {
                         }
                     }
                     .swipeActions { Button("Remove", systemImage: "star.slash") { model.setFavorite(f.device, f.entry, false) } }
-                    .contextMenu { EntryMenu(device: f.device, entries: [f.entry], write: false, link: true) }
+                    .contextMenu { EntryMenu(device: f.device, entries: [f.entry], write: false, link: true, reveal: true) }
                 }
             }
         }

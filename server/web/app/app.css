@@ -288,6 +288,13 @@ p.none { padding: 16px 0; color: var(--ink-2); text-align: left; }
 .file:is([aria-selected=true], .seen) :is(.date, .size) { color: var(--ink); }
 .file[aria-selected=true] .tick .icon { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .file.drop-on { background: var(--accent); color: var(--on-accent); }
+/* what one jumped to: its row, or its picture in the grid, lights up twice (list.js, PULSE) */
+.file.pulse { content-visibility: visible; }
+.files:not(.grid) .pulse::after, .grid .pulse .pic::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: var(--accent); opacity: 0; pointer-events: none; animation: pulse 1.2s var(--since, 0s) both; }
+.grid .pulse .pic { animation: swell 1.2s var(--since, 0s) both; }
+@keyframes pulse { 0%, 50%, 100% { opacity: 0; animation-timing-function: ease-out; } 22%, 72% { opacity: .34; animation-timing-function: ease-in-out; } }
+@keyframes swell { 0%, 50%, 100% { scale: 1; animation-timing-function: ease-out; } 22%, 72% { scale: 1.05; animation-timing-function: ease-in-out; } }
+@keyframes fade { 0%, 40% { opacity: .34; } 100% { opacity: 0; } }
 @media (hover: hover) { .files:not(.grid) .file:not([aria-selected=true], .drop-on, .seen):hover, .file.plain:hover { background: var(--fill); } }
 .file.busy .fname::after { content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 8px; border-radius: 50%; border: 2px solid var(--ink-2); border-top-color: transparent; vertical-align: -1px; animation: spin .8s linear .2s infinite both; } /* loading */
 .grid .file { display: grid; grid-template: minmax(0, 1fr) 52px / minmax(0, 1fr) 40px; }
@@ -567,7 +574,7 @@ main.gate { border-radius: 0; } .gate { min-height: 100dvh; display: grid; place
   .dialog[open] { animation: rise 180ms ease-out; } .menu:popover-open { animation: appear 120ms ease-out; } .toast { animation: appear 160ms ease-out; }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } } @keyframes appear { from { opacity: 0; } }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .spinner, .working::after, .progress::after, .stage.waiting::after, .file.busy .fname::after { animation-duration: 2.4s; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .files:not(.grid) .pulse::after, .grid .pulse .pic::before { animation-name: fade; } .grid .pulse .pic { animation: none; } .spinner, .working::after, .progress::after, .stage.waiting::after, .file.busy .fname::after { animation-duration: 2.4s; } }
 @media (forced-colors: active) { .file[aria-selected=true], .nav a[aria-current], a.row[aria-current], .seg input:checked + span { forced-color-adjust: none; } .switch { border: 1px solid; } }
 /* ---- the window of the Windows app (frame.js): the page goes up to its top edge ---- */
 .own-frame { --caption: 138px; }

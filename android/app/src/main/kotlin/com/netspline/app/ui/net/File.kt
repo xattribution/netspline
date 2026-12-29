@@ -162,7 +162,7 @@ fun FileMenu(place: String, e: Entry, vm: FilesViewModel?, filled: Boolean = fal
             if (!e.dir && (!filled || away)) Item("Send", Ic.send) { runCatching { sendFiles(ctx, place, listOf(e)) }.onFailure { shell.say(said(it)) } }
             if (!e.dir && (!filled || previewOf(e).isNotEmpty())) Item("Open with", Ic.open) { runCatching { openWith(ctx, place, e) }.onFailure { shell.say(said(it)) } }
             if (conn != null) Item(if (e.fav) "Remove from favorites" else "Add to favorites", Ic.star) { run.go(p?.name) { conn.use { it.setFavorite(e.path, !e.fav) }; g.transfers.landed.tryEmit(place to e.path.parent()); shell.say(if (e.fav) "${e.name} isn’t a favorite any more" else "${e.name} is a favorite") } }
-            if (filled) Item("Show in its folder", Ic.files) { shell.folder(place, e.path.parent()) }
+            if (filled || vm == null) Item("Show in its folder", Ic.files) { shell.show(place, e.path) }
             if (e.dir && LocalRoom.current.two) Item("Open beside", Ic.open) { shell.open(BesidePane(Spot(place, e.path))) }
             Rule()
             Item("Copy to", Ic.copy) { shell.open(moveTo(g, shell, place, listOf(e), false, vm), on = filled) }

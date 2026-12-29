@@ -40,6 +40,11 @@ class FilesViewModel(val fs: PlaceFs) : ViewModel() {
     var viewChosen = false
     val message = MutableStateFlow<String?>(null)
 
+    /** What someone came to a folder for, once it is in the list: the screen goes to it and points at it, once. */
+    class Found(val dir: String, val paths: Set<String>) { internal var told = false }
+    val found = MutableStateFlow<Found?>(null)
+    private var wanted: Found? = null
+
     /** The phone's storage was opened before the app had access to all files. */
     val needsAccess = MutableStateFlow(false)
 
@@ -79,14 +84,38 @@ class FilesViewModel(val fs: PlaceFs) : ViewModel() {
         load("", show = true)
     }
 
+    /** Opens [dir] and points at [names] in it. One that isn't there any more is said, once the place itself has answered. */
+    fun show(dir: String, names: List<String>) {
+        val w = Found(dir, names.map { if (dir.isEmpty()) it else "$dir/$it" }.toSet()).takeIf { names.isNotEmpty() }
+        val now = _shown.value
+        wanted = w
+        if (now.path == dir && now.listing != null) land(dir, now.listing, read = false)
+        go(dir)
+    }
+
+    private fun land(dir: String, l: Listing, read: Boolean) {
+        val w = wanted?.takeIf { it.dir == dir } ?: return
+        val there = l.entries.map { it.path }.filter { it in w.paths }.toSet()
+        if (there.isNotEmpty() && !w.told) { w.told = true; found.value = Found(w.dir, there) }
+        if (!read) return
+        wanted = null
+        // also when the list from before still had it
+        if (there.isEmpty()) message.value = if (w.paths.size == 1) "${w.paths.first().substringAfterLast('/')} isn't in this folder any more" else "Those files aren't in this folder any more"
+    }
+
     fun open(p: String) {
+        wanted = null
+        go(p)
+    }
+
+    private fun go(p: String) {
         val from = _shown.value.path
         if (p == from && _shown.value.listing != null) return refresh()
         forward = p.length > from.length && (from.isEmpty() || p.startsWith("$from/"))
         // a folder opened afresh starts at its top; one returned to keeps its place
         if (forward) scroll.remove(p)
         val known = seen(p)
-        if (known != null) show(p, known)
+        if (known != null) show(p, known, read = false)
         load(p, show = known == null)
     }
 
@@ -105,7 +134,7 @@ class FilesViewModel(val fs: PlaceFs) : ViewModel() {
 
     fun refresh() = load(_shown.value.path, show = true)
 
-    private fun show(p: String, l: Listing) {
+    private fun show(p: String, l: Listing, read: Boolean) {
         if (p != _shown.value.path) picked.value = emptySet()
         else if (picked.value.isNotEmpty()) picked.value = picked.value intersect l.entries.map { it.path }.toSet()
         // folders of mostly photos open as a grid
@@ -115,6 +144,7 @@ class FilesViewModel(val fs: PlaceFs) : ViewModel() {
         else if (media == 0) grid.value = false
         _shown.value = Shown(p, l)
         _path.value = p
+        land(p, l, read)
     }
 
     /** Reads [p]. With [show] the pane switches to it when it arrives; without, a folder already on screen is only brought up to date. */
@@ -126,7 +156,7 @@ class FilesViewModel(val fs: PlaceFs) : ViewModel() {
                 needsAccess.value = false
                 val l = fs.ls(p)
                 synchronized(seen) { seen[p] = l }
-                if (show || _shown.value.path == p) show(p, l)
+                if (show || _shown.value.path == p) show(p, l, read = true)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (e is NoPhoneAccessException) needsAccess.value = true

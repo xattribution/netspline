@@ -160,7 +160,7 @@ struct LinkPage: View {
                 }
                 Section {
                     let there = s.place(device)
-                    Button { go(.folder(s.takes || s.dir ? Spot(device: there, path: s.path) : Spot(device: there, path: s.path).above)) } label: { Row("folder", "Show in Folder", s.from(model.name(there))) }.lineButton().disabled(s.outside || s.mode == "collection" || model.device(there)?.kind.hasFiles != true)
+                    Button { desk.show(there, [s.path], go) } label: { Row("folder", "Show in Folder", s.from(model.name(there))) }.lineButton().disabled(s.outside || s.mode == "collection" || model.device(there)?.kind.hasFiles != true)
                 }
                 let came = model.receives.first { $0.id == s.id && $0.device == device }?.transfers ?? []
                 if !came.isEmpty { Section("Transfers") { ForEach(came) { MovingRow(x: Moving($0, s, device, model)) } } }

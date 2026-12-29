@@ -6,7 +6,13 @@ enum Tabs: Hashable { case files, links, transfers, devices, search, activity, a
 /// A screen one can go to from anywhere.
 enum Stop: Hashable { case folder(Spot), link(String, String), device(String), deleted, activity, ais, handed(String, AIShare), settings, recovery, backup, albums }
 
-struct Wanted: Equatable { var tab: Tabs; var stop: Stop?; var sheet: Desk.Sheet? }
+struct Wanted: Equatable {
+    var tab: Tabs
+    var stop: Stop?
+    var sheet: Desk.Sheet?
+    /// Paths in the folder it goes to, to point at.
+    var show: [String] = []
+}
 
 /// What one window shows and does. An iPad can have several.
 @MainActor @Observable final class Desk {
@@ -52,6 +58,8 @@ struct Wanted: Equatable { var tab: Tabs; var stop: Stop?; var sheet: Desk.Sheet
     /// Taken by the place of the tab, once it is on screen.
     var next: Stop?
     var sheet: Sheet?
+    /// What the folder that comes on screen points at.
+    var jump: Jump?
     /// What is being fetched to be shown, and how much of it has come.
     private(set) var fetching: (id: String, done: Int64)?
     @ObservationIgnored private var work: Task<Void, Never>?
@@ -60,9 +68,14 @@ struct Wanted: Equatable { var tab: Tabs; var stop: Stop?; var sheet: Desk.Sheet
     #endif
 
     #if os(iOS)
-        func go(_ w: Wanted) { (tab, next, sheet) = (w.tab, w.stop, w.sheet) }
+        func go(_ w: Wanted) {
+            aim(w)
+            (tab, next, sheet) = (w.tab, w.stop, w.sheet)
+        }
     #else
         func go(_ w: Wanted) {
+            aim(w)
+            query = ""
             trail.visit(w.tab, w.stop)
             sheet = w.sheet
         }

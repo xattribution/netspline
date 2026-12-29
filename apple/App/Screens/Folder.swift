@@ -25,6 +25,10 @@ struct FolderView: View {
     @AppStorage("sort") private var sort = Sort.name
     @AppStorage("grid") private var grid = false
     @ScaledMetric private var cell = 150.0
+    @State private var landing = Landing()
+    /// Goes to the middle of the screen.
+    @State private var aim: String?
+    @AccessibilityFocusState private var spoken: String?
 
     enum Sort: String, CaseIterable, Sendable {
         case name = "Name", date = "Date", size = "Size", kind = "Kind"
@@ -50,19 +54,26 @@ struct FolderView: View {
                     ContentUnavailableView { Label("Can’t open this folder", systemImage: "folder.badge.questionmark") } description: { Text(why) } actions: { Button("Try Again") { Task { await read() } } }
                 } else if known, entries.isEmpty { if part.isEmpty { ContentUnavailableView("Empty", systemImage: "folder") } else { ContentUnavailableView.search(text: part) } }
             }
-            .navigationTitle(choosing && !chosen.isEmpty ? "\(chosen.count) Selected" : spot.name)
+            .navigationTitle(choosing && !chosen.isEmpty ? "\(chosen.count) Selected" : model.title(spot))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarVisibility(choosing ? .hidden : .automatic, for: .tabBar)
                 .navigationBarBackButtonHidden(choosing)
             #endif
                 .toolbar { tools }
-                .searchable(text: $part, placement: .navigationBarDrawer, prompt: "In \(spot.name)")
+                .searchable(text: $part, placement: .navigationBarDrawer, prompt: "In \(model.title(spot))")
                 .autocorrectionDisabled()
                 .refreshable { await read() }
                 .onAppear { if listing == nil, let l = model.seen[spot] { arrange(l) } }
                 .task(id: model.news) { await read() }
                 .task { await patience() }
+                .onChange(of: desk.jump, initial: true) {
+                    guard landing.take(desk, spot) else { return }
+                    (part, choosing, chosen) = ("", false, [])
+                    land()
+                    if listing != nil { Task { await read() } }
+                }
+                .onChange(of: entries) { land() }
                 .onChange(of: sort) { arrange() }
                 .onChange(of: part) { arrange() }
                 .dropDestination(for: URL.self) { urls, _ in if writable { Task { await model.send(urls, to: spot) } } }
@@ -80,14 +91,41 @@ struct FolderView: View {
 
     private var picked: [Entry] { entries.filter { chosen.contains($0.id) } }
 
-    @ViewBuilder private var content: some View {
+    private var content: some View {
+        ScrollViewReader { s in
+            list.opacity(aim == nil ? 1 : 0).task(id: aim) { // a long list is somewhere else at first
+                guard let aim else { return }
+                s.scrollTo(aim, anchor: .center)
+                try? await Task.sleep(for: .milliseconds(80)) // the rows above had only a guessed height
+                guard !Task.isCancelled else { return }
+                s.scrollTo(aim, anchor: .center)
+                self.aim = nil
+            }
+        }
+    }
+
+    /// Points at what someone came for, once it is in the list. A tap opens things here, so it isn't chosen.
+    private func land() {
+        guard known else { return }
+        let there = landing.found(entries)
+        guard let first = there.first else { return }
+        aim = first
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            landing.light(there)
+            spoken = first
+        }
+    }
+
+    @ViewBuilder private var list: some View {
         if grid {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 16, alignment: .top)], spacing: 20) {
                     ForEach(entries) { e in
-                        Button { choosing ? flip(e) : open(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil) }
+                        Button { choosing ? flip(e) : open(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil, lit: landing.lit.contains(e.id)) }
+                            .accessibilityFocused($spoken, equals: e.id)
                             .buttonStyle(.plain)
-                            .contextMenu { if !choosing { EntryMenu(device: spot.device, entries: [e], write: writable, link: links) } }
+                            .contextMenu { if !choosing { EntryMenu(device: spot.device, entries: [e], write: writable, link: links, top: spot.path.isEmpty) } }
                             .onDrag { carry(e) }
                     }
                 }
@@ -99,7 +137,9 @@ struct FolderView: View {
             List(selection: $chosen) {
                 ForEach(entries) { e in
                     EntryRow(device: spot.device, entry: e)
+                        .modifier(Lit(on: landing.lit.contains(e.id), row: true))
                         .tag(e.id)
+                        .accessibilityFocused($spoken, equals: e.id)
                         .swipeActions { if writable { Button("Delete", systemImage: "trash", role: .destructive) { delete([e]) } } }
                         .swipeActions(edge: .leading) { if links { Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, e) }.tint(.accentColor) } }
                         .onDrag { carry(e) }
@@ -110,7 +150,7 @@ struct FolderView: View {
             .listStyle(.plain)
             .contextMenu(forSelectionType: String.self) { ids in
                 let es = entries.filter { ids.contains($0.id) }
-                if !es.isEmpty { EntryMenu(device: spot.device, entries: es, write: writable, link: links) }
+                if !es.isEmpty { EntryMenu(device: spot.device, entries: es, write: writable, link: links, top: spot.path.isEmpty) }
             } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { open(e) } }
             .onKeyPress(.space) { picked.count == 1 ? (open(picked[0]), .handled).1 : .ignored }
             #if os(iOS)
@@ -158,7 +198,7 @@ struct FolderView: View {
                     #if os(iOS)
                         Button("Select", systemImage: "checkmark.circle") { (choosing, chosen) = (true, []) }.disabled(entries.isEmpty)
                     #endif
-                    if links { Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, Entry(path: spot.path, dir: true, mtime: .now)) } }
+                    if links, !spot.path.isEmpty { Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, Entry(path: spot.path, dir: true, mtime: .now)) } }
                     Divider()
                     Picker("View", selection: $grid) {
                         Label("Icons", systemImage: "square.grid.2x2").tag(true)
@@ -175,11 +215,12 @@ struct FolderView: View {
         do {
             let l = try await model.calls.list(spot.device, spot.path)
             if !why.isEmpty { why = "" }
+            if let s = landing.read(l.entries) { model.trouble = s }
             if l == listing, known { return }
             listing = l
             model.saw(spot, l)
             arrange(l)
-        } catch is CancellationError {} catch { if !known { why = error.localizedDescription } }
+        } catch is CancellationError {} catch { if !known { why = error.localizedDescription } else if let s = landing.old(model.name(spot.device)) { model.trouble = s } }
     }
 
     /// Says so when a device takes long, and goes on waiting for it.
@@ -324,11 +365,13 @@ struct GridCell: View {
     let entry: Entry
     /// Whether it is chosen, while one chooses.
     var chosen: Bool?
+    var lit = false
 
     var body: some View {
         VStack(spacing: 6) {
             Picture(device: device, entry: entry, large: true)
                 .aspectRatio(4 / 3, contentMode: .fit)
+                .modifier(Lit(on: lit))
                 .overlay { if chosen == true { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3) } }
                 .overlay(alignment: .bottomTrailing) {
                     if let chosen {
@@ -366,7 +409,7 @@ struct EntryMenu: View {
     let link: Bool
     /// A folder the device shares, which can't be renamed or deleted from here.
     var top = false
-    /// In a search the folder isn't on screen.
+    /// Outside its folder, as in a search.
     var reveal = false
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
@@ -377,7 +420,7 @@ struct EntryMenu: View {
         let e = entries.count == 1 ? entries.first : nil
         if let e {
             Button("Open", systemImage: e.dir ? "folder" : "eye") { e.dir ? go(.folder(Spot(device: device, path: e.path))) : desk.open(model, device, e) }
-            if reveal { Button("Show in Folder", systemImage: "folder") { go(.folder(Spot(device: device, path: e.path).above)) } }
+            if reveal { Button("Show in Folder", systemImage: "folder") { desk.show(device, [e.path], go) } }
             if link { Button("Share Link", systemImage: "link") { desk.sheet = .share(device, e) } }
         }
         #if os(macOS)
@@ -406,6 +449,7 @@ struct InfoSheet: View {
     let device: String
     let entry: Entry
     @Environment(\.model) private var model
+    @Environment(\.desk) private var desk
     @State private var holds: (items: Int64, bytes: Int64)?
 
     var body: some View {
@@ -419,7 +463,9 @@ struct InfoSheet: View {
                 }
                 Section {
                     LabeledContent("On", value: model.name(device))
-                    LabeledContent("Folder", value: entry.path.contains("/") ? Spot(device: device, path: entry.path).above.path.replacing("/", with: " / ") : entry.name)
+                    LabeledContent("Folder") {
+                        Button(entry.path.contains("/") ? Spot(device: device, path: entry.path).above.path.replacing("/", with: " / ") : entry.name) { desk.show(device, [entry.path]) }.buttonStyle(.borderless)
+                    }
                     LabeledContent("Changed", value: entry.mtime.plain.capped)
                     if entry.dir { LabeledContent("Holds", value: holds.map { "\($0.items.formatted()) items, \($0.bytes.bytes)" } ?? " ") } else { LabeledContent("Size", value: entry.size.bytes) }
                     if case let n = model.links(device, entry), n > 0 { LabeledContent("Links", value: n.formatted()) }

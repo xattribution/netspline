@@ -257,6 +257,9 @@ jobs:
           (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
           kill $P; exit $code
+      - name: Show in Folder
+        if: success() || failure()
+        run: apple/mac-tour.sh keep reveal
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port

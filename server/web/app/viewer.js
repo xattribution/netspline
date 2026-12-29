@@ -27,7 +27,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
   const back = document.activeElement;
   const stage = h('div', { class: 'stage' }), name = h('h2', { id: 'v-name' }), meta = h('span', { class: 'note num' });
   const prev = iconBtn('back', 'Previous', () => step(-1), { cls: 'nav-prev' }), next = iconBtn('chevron', 'Next', () => step(1), { cls: 'nav-next' });
-  const more = iconBtn('more', 'More actions', ev => fileMenu(cur().dev, cur().e, ev.currentTarget, { canWrite, canShare: true }), { cls: 'plain', 'aria-haspopup': 'menu' });
+  const more = iconBtn('more', 'More actions', ev => fileMenu(cur().dev, cur().e, ev.currentTarget, { canWrite, canShare: true, reveal: !at }), { cls: 'plain', 'aria-haspopup': 'menu' });
   const d = h('dialog', { class: 'viewer', tabindex: -1, 'aria-labelledby': 'v-name' },
     h('header', {}, iconBtn('x', 'Close', () => leave(), { cls: 'plain' }), h('div', { class: 'v-title' }, name, meta),
       btn('Share', () => shareSheet(cur().dev, cur().e), { ic: 'link', cls: 'shrink' }),
