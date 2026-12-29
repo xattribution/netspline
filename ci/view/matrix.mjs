@@ -36,6 +36,7 @@ const cpu = () => { const f = fs.readFileSync(`/proc/${server.pid}/stat`, 'utf8'
 const browser = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] });
 const cx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true });
 const p = await cx.newPage(), rows = [];
+p.on('pageerror', e => console.log('  the page: ' + (e.stack || e).slice(0, 400)));
 try {
   const home = `https://localhost:${port}/`;
   for (let i = 0; ; i++) { try { await p.goto(home); break; } catch (x) { if (i > 50) throw new Error(x.message + log); await wait(100); } }
@@ -63,7 +64,8 @@ try {
     if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await p.screenshot({ path: path.join(process.env.SHOTS, `list-${dir}.png`) }); }
     await p.setViewportSize({ width: 1280, height: 800 });
     for (const name of names) {
-      await p.goto(`${home}#/files/${dev}/${dir}`); await p.locator('.files .file').first().waitFor(); await wait(150);
+      await p.goto(`${home}#/files/${dev}/${dir}`); await p.locator('.viewer').waitFor({ state: 'detached' }); await p.locator('.files .file').first().waitFor(); await wait(150);
+      if (process.env.COLD) { await cdp.send('Network.clearBrowserCache'); await wait(50); }
       bytes = 0;
       const c0 = cpu(), t0 = Date.now();
       const r = await p.evaluate(async ({ name, hash }) => {
@@ -72,22 +74,23 @@ try {
         const drawn = v => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 20; };
         let first = 0;
         for (;;) {
-          const s = document.querySelector('.viewer .stage'), v = s?.querySelector('video, audio'), i = s?.querySelector('img.shot'), n = s?.querySelector('.none');
+          const s = document.querySelector('.viewer .stage'), v = s?.querySelector('video, audio'), i = s?.querySelector('img.shot[src]'), n = s?.querySelector('.none');
           if (i && i.complete && i.naturalWidth && !first) first = ms();
-          if (i && i.complete && i.naturalWidth && !i.closest('.soft')) return { kind: 'picture', first, ms: ms(), size: `${i.naturalWidth}x${i.naturalHeight}` };
+          if (i && i.complete && i.naturalWidth && !i.closest('.soft') && !(s.querySelector('.photo') && s.classList.contains('waiting'))) return { kind: 'picture', first, ms: ms(), size: `${i.naturalWidth}x${i.naturalHeight}` };
           if (v && v.readyState >= 2 && (v.videoWidth ? drawn(v) : v.tagName === 'AUDIO' || v.readyState >= 3)) {
             const out = { kind: v.tagName.toLowerCase(), ms: ms(), secs: Math.round(v.duration) || String(v.duration) };
             v.muted = false; await v.play().catch(() => {});
             await wait(1500);
+            if (!v.isConnected) continue; // it was taken away: a sentence stands there now
             const q = v.getVideoPlaybackQuality?.();
             Object.assign(out, { sound: v.webkitAudioDecodedByteCount > 0, picture: v.videoWidth ? `${v.videoWidth}x${v.videoHeight}` : '', plays: v.currentTime > .3, drop: q ? `${q.droppedVideoFrames}/${q.totalVideoFrames}` : '' });
             if (v.duration > 4 && isFinite(v.duration)) { const j = performance.now(); v.currentTime = v.duration * .7; await Promise.race([new Promise(ok => v.addEventListener('seeked', ok, { once: true })), wait(15000)]); for (let k = 0; k < 100 && v.readyState < 2; k++) await wait(50); out.seek = v.seeking || v.readyState < 2 ? 'never' : Math.round(performance.now() - j); }
-            out.said = [...s.querySelectorAll('.v-note')].map(x => x.innerText).join(' ');
+            out.said = [...s.querySelectorAll('.told span')].map(x => x.innerText).join(' ');
             return out;
           }
           if (n) return { kind: 'none', ms: ms(), said: n.querySelector('p').textContent, can: [...n.querySelectorAll('.btn')].map(b => b.innerText).join(', ') };
           const other = s?.firstElementChild;
-          if (other && !v && !i && !other.matches('.loading') && (other.tagName !== 'PRE' || other.textContent)) return { kind: other.tagName === 'IFRAME' ? 'pdf' : other.className || other.tagName.toLowerCase(), ms: ms(), said: other.innerText?.replace(/\s+/g, ' ').slice(0, 90) };
+          if (other && !v && !i && !other.matches('.loading, .photo, .film') && (other.tagName !== 'PRE' || other.textContent)) return { kind: other.tagName === 'IFRAME' ? 'pdf' : (other.offsetHeight ? '' : 'UNSEEN ') + (other.className.replace('v-', '') || other.tagName.toLowerCase()), ms: ms(), said: (other.innerText || '').replace(/\s+/g, ' ').slice(0, 90) };
           if (performance.now() - t > 25000) return { kind: 'nothing', ms: ms(), said: s ? s.outerHTML.slice(0, 200) : 'no viewer' };
           await wait(8);
         }
@@ -95,7 +98,7 @@ try {
       Object.assign(r, { name: `${dir}/${name}`, small: small.has(name), kb: Math.round(bytes / 1024), cpu: cpu() - c0 });
       if (process.env.SHOTS) { await wait(120); await p.screenshot({ path: path.join(process.env.SHOTS, `${dir}-${name}.png`) }); }
       rows.push(r);
-      console.log([r.name.padEnd(36), r.small ? 'small' : '  -  ', r.kind.padEnd(8), `${r.ms} ms`.padStart(9), `${r.kb} KB`.padStart(10), r.size || r.picture || '', r.sound === false ? 'NO SOUND' : '', r.plays === false ? 'STANDS' : '', r.seek != null ? `jump ${r.seek}` : '', r.drop || '', r.said || '', r.can || ''].join('  '));
+      console.log([r.name.padEnd(36), r.small ? 'small' : '  -  ', r.kind.padEnd(8), `${r.first && r.first < r.ms - 30 ? `${r.first}, ` : ''}${r.ms} ms`.padStart(14), `${r.kb} KB`.padStart(10), r.size || r.picture || '', r.sound === false ? 'NO SOUND' : '', r.plays === false ? 'STANDS' : '', r.seek != null ? `jump ${r.seek}` : '', r.drop || '', r.said || '', r.can || ''].join('  '));
     }
   }
   console.log(`the program used at most ${peak()} MB`);

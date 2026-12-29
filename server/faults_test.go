@@ -19,6 +19,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"netspline/internal/kept"
+	"netspline/internal/picture"
 )
 
 // Faults an audit found, each pinned by what a person or an attacker would have met.
@@ -37,7 +38,7 @@ func TestCraftedPhotoHeader(t *testing.T) {
 			b := []byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 0}
 			binary.BigEndian.PutUint16(b[4:], uint16(size))
 			b = append(append(b, "Exif\x00\x00"+order...), bytes.Repeat([]byte{0xFF}, 60)...)
-			exifOrientation(b)
+			picture.Turn(b)
 		}
 	}
 }

@@ -929,7 +929,7 @@ func peerFileCall(p string) bool {
 	}
 	first, more, deeper := strings.Cut(p, "/")
 	switch first {
-	case "ls", "search", "info", "raw", "thumb", "zip":
+	case "ls", "search", "info", "raw", "thumb", "media", "paper", "zip":
 		return !deeper
 	case "uploads", "send", "trash", "jobs", "shares", "receives":
 		return true

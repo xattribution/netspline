@@ -133,13 +133,13 @@ func (f *File) setup(r io.ReaderAt, p Pick) (b []byte, err error) {
 		add(1, videoScale, t, box(kind, u32(0), u16(0, 1), u32(0, 0, 0, 0), u16(t.W, t.H), u32(72<<16, 72<<16, 0), u16(1), make([]byte, 32), u16(24, 0xffff), conf))
 	}
 	if t := p.Audio; t != nil {
-		kind, conf, ch, rate := "mp4a", []byte(nil), t.Ch, t.Rate
+		kind, conf, ch, rate, depth := "mp4a", []byte(nil), t.Ch, t.Rate, 16
 		if p.Flac {
 			s, err := f.firstSound(r, t)
 			if err != nil {
 				return nil, err
 			}
-			kind, ch, rate = "fLaC", len(s.ch), s.rate
+			kind, ch, rate, depth = "fLaC", len(s.ch), s.rate, s.bits
 			conf = box("dfLa", flacInfo(flacMost, rate, ch, s.bits))
 		} else {
 			if !t.packs() {
@@ -154,6 +154,9 @@ func (f *File) setup(r io.ReaderAt, p Pick) (b []byte, err error) {
 				kind, conf = "Opus", box("dOps", t.config)
 			case "flac":
 				kind, conf = "fLaC", box("dfLa", t.config)
+				if len(t.config) >= 8+18 { // it says in its own setup how fine it is
+					depth = int(t.config[8+12]&1)<<4 | int(t.config[8+13]>>4) + 1
+				}
 			case "alac":
 				kind, conf = "alac", box("alac", u32(0), t.config)
 			case "ac3":
@@ -165,7 +168,7 @@ func (f *File) setup(r io.ReaderAt, p Pick) (b []byte, err error) {
 		if rate > 0xffff {
 			rate = 0
 		}
-		add(2, max(t.Rate, 1), t, box(kind, u32(0), u16(0, 1), u32(0, 0), u16(ch, 16, 0, 0), u32(rate<<16), conf))
+		add(2, max(t.Rate, 1), t, box(kind, u32(0), u16(0, 1), u32(0, 0), u16(ch, depth, 0, 0), u32(rate<<16), conf))
 	}
 	b = box("ftyp", []byte("iso6"), u32(0), []byte("iso6mp41"))
 	return append(b, box("moov", append(append([][]byte{box("mvhd", u32(0, 0, 0, 1000, 0, 1<<16), u16(0x100, 0), u32(0, 0), turned[0], make([]byte, 24), u32(3))}, traks...), box("mvex", trex...))...)...), nil

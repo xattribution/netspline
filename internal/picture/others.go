@@ -76,7 +76,7 @@ func black(m image.Image) bool {
 }
 
 func openStill(s media.Still, side int) (drawn, func(), error) {
-	most := budget / 6
+	most := alone / 6
 	switch s.Kind {
 	case "h264":
 		units, size := setupUnits(s)

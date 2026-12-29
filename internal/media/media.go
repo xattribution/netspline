@@ -22,6 +22,7 @@ import (
 var (
 	ErrFormat  = errors.New("not a film or sound this program can read")
 	ErrNothing = errors.New("there is nothing of it here")
+	ErrCut     = errors.New("the end of the file is missing, and with it the list of what is in it")
 )
 
 const (

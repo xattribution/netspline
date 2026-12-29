@@ -2,9 +2,10 @@
 // tens of thousands of files opens and scrolls like one with ten.
 import { h, icon, size, shortDate, iconBtn, peerURL } from './util.js';
 import { page } from './frame.js';
+import { hasSmall } from './show.js';
+import { still } from './film.js';
 
 const coarse = matchMedia('(pointer: coarse)');
-const THUMB = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
 const byName = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
 export const kindIcon = e => (e.dir ? 'folder' : { image: 'image', video: 'video', audio: 'audio', doc: 'doc', archive: 'archive', code: 'code', '3d': '3d' }[e.kind] || 'file');
 
@@ -13,10 +14,23 @@ export function sortEntries(es, { by, desc }) {
   return [...es].sort((a, b) => (b.dir - a.dir) || (desc ? -1 : 1) * f(a, b) || byName.compare(a.name, b.name));
 }
 
+// a picture of a film in AV1 or VP9: one of its own comes, and is drawn small. One at a time.
+const FILMS = /^(mp4|m4v|mov|mkv|webm)$/, made = new Map();
+let line = Promise.resolve();
+function drawn(dev, e) {
+  const k = `${dev}|${e.path}|${e.mtime}`;
+  if (!made.has(k)) {
+    if (made.size > 400) { const [old, u] = made.entries().next().value; made.delete(old); u.then(x => x && URL.revokeObjectURL(x)); }
+    made.set(k, line = line.catch(() => {}).then(async () => { const src = peerURL(dev, 'media', { path: e.path, t: e.mtime, what: 'still' }), r = await fetch(src); if (!r.ok) return null; const b = URL.createObjectURL(await r.blob()); try { return await still(b); } finally { URL.revokeObjectURL(b); } }).catch(() => null));
+  }
+  return made.get(k);
+}
 export function thumb(dev, e, cls = 'pic') {
   const box = h('span', { class: `${cls} k-${e.dir ? 'folder' : 'file'}` }, icon(kindIcon(e)), !e.dir && e.ext && h('span', { class: 'ext', 'aria-hidden': 'true' }, e.ext));
-  if (!e.dir && THUMB.has(e.ext)) {
-    const img = h('img', { alt: '', decoding: 'async', draggable: 'false', src: peerURL(dev, 'thumb', { path: e.path, v: e.mtime }), onload: () => box.classList.add('has'), onerror: () => img.remove() });
+  // the device makes most of them; what only this browser can decode is drawn here
+  const own = !e.dir && /^(avif|svg|ico)$/.test(e.ext) && e.size > 0 && e.size < 1.5e6;
+  if (own || !e.dir && hasSmall(e)) {
+    const img = h('img', { alt: '', decoding: 'async', draggable: 'false', src: own ? peerURL(dev, 'raw', { path: e.path }) : peerURL(dev, 'thumb', { path: e.path, v: e.mtime }), onload: () => box.classList.add('has'), onerror: () => { if (img.src.startsWith('blob:') || !FILMS.test(e.ext)) img.remove(); else drawn(dev, e).then(u => { if (u) img.src = u; else img.remove(); }); } });
     box.append(img);
   }
   return box;

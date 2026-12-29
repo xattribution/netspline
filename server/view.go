@@ -1,0 +1,507 @@
+package main
+
+// Looking at files: small pictures of them, films and sound in pieces a browser can play, and
+// what stands in documents. internal/picture, internal/media and internal/paper do the work;
+// here is who may ask, what is kept, and how much is done at one time.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"netspline/internal/media"
+	"netspline/internal/paper"
+	"netspline/internal/picture"
+)
+
+// lookAt is a file that someone looks at: one here, or one on a connected NAS.
+type lookAt struct {
+	name string
+	size int64
+	key  string // changes with the file
+	open func() (io.ReaderAt, func(), error)
+}
+
+func (a *App) lookHere(abs string, info os.FileInfo) lookAt {
+	return lookAt{info.Name(), info.Size(), fmt.Sprintf("%s|%d|%d", abs, info.Size(), info.ModTime().UnixNano()), func() (io.ReaderAt, func(), error) {
+		f, err := a.openNoFollow(abs)
+		if err != nil {
+			return nil, nil, err
+		}
+		return f, func() { f.Close() }, nil
+	}}
+}
+
+// lookThere is for a file on a connected NAS. The user's right to read it has been checked.
+func (a *App) lookThere(l *remoteLib, inner string, info os.FileInfo) lookAt {
+	return lookAt{info.Name(), info.Size(), fmt.Sprintf("remote|%d|%s|%d|%d", l.ID, inner, info.Size(), info.ModTime().UnixNano()), func() (io.ReaderAt, func(), error) {
+		var f io.ReadSeekCloser
+		err := l.do(func(c remoteFS) (err error) { f, _, err = c.Open(inner); return })
+		if err != nil {
+			return nil, nil, err
+		}
+		return &seekAt{f: f}, func() { f.Close() }, nil
+	}}
+}
+
+// lookFor finds the file a signed-in user asks for.
+func (a *App) lookFor(r *http.Request) (at lookAt, ok bool) {
+	u, p := userOf(r), r.URL.Query().Get("path")
+	if _, _, far := a.remoteOf(p); far {
+		l, rel, inner, info, err := a.remoteStat(u, p)
+		if err != nil || !u.can(rel, permRead) || info.IsDir() {
+			return at, false
+		}
+		return a.lookThere(l, inner, info), true
+	}
+	abs, _, err := a.resolveFor(u, p, permRead)
+	if err != nil {
+		return at, false
+	}
+	info, err := os.Stat(abs)
+	if err != nil || !info.Mode().IsRegular() {
+		return at, false
+	}
+	return a.lookHere(abs, info), true
+}
+
+// seekAt reads anywhere in something that only knows one place at a time.
+type seekAt struct {
+	mu sync.Mutex
+	f  io.ReadSeeker
+	at int64
+}
+
+func (s *seekAt) ReadAt(b []byte, off int64) (n int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.at != off {
+		if _, err := s.f.Seek(off, io.SeekStart); err != nil {
+			return 0, err
+		}
+	}
+	n, err = io.ReadFull(s.f, b)
+	s.at = off + int64(n)
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		err = io.EOF
+	}
+	if err != nil {
+		s.at = -1
+	}
+	return
+}
+
+// turn waits for one of few places, as long as whoever asked is still there.
+func turn(ctx context.Context, places chan struct{}) (func(), bool) {
+	select {
+	case places <- struct{}{}:
+		return func() { <-places }, true
+	case <-ctx.Done():
+		return nil, false
+	}
+}
+
+// ---- small pictures, and larger ones of what a browser can't show itself ----
+
+// pictureSide is how large a picture is asked for: small for lists, about as large as a
+// screen, or whole.
+func pictureSide(r *http.Request) int {
+	switch r.URL.Query().Get("size") {
+	case "screen":
+		return picture.Screen
+	case "whole":
+		return picture.Whole
+	}
+	return picture.Small
+}
+
+// thumbMade names how pictures are made. Another number makes all of them anew.
+const thumbMade = "2"
+
+func (a *App) servePicture(w http.ResponseWriter, r *http.Request, f lookAt) {
+	side := pictureSide(r)
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	if !picture.Exts[extOf(f.name)] {
+		http.NotFound(w, r)
+		return
+	}
+	key := sha(fmt.Sprintf("%s|%d|%s", thumbMade, side, f.key))
+	cache := filepath.Join(a.cfg.StateDir, "thumbs", key[:2], key+".jpg")
+	w.Header().Set("ETag", `"`+key[:32]+`"`)
+	if serveCachedThumb(w, r, cache) {
+		return
+	}
+	no := func() {
+		w.Header().Del("ETag")
+		http.NotFound(w, r)
+	}
+	if t, ok := a.noPicture.Load(key); ok && time.Since(t.(time.Time)) < time.Hour { // found out before
+		no()
+		return
+	}
+	done, ok := turn(r.Context(), a.thumbSem)
+	if !ok {
+		return
+	}
+	defer done()
+	if serveCachedThumb(w, r, cache) { // another request made it while this one waited
+		return
+	}
+	in, shut, err := f.open()
+	if err != nil {
+		no()
+		return
+	}
+	defer shut()
+	b, err := picture.Make(in, f.size, f.name, side)
+	if err != nil {
+		a.noPicture.Store(key, time.Now())
+		no()
+		return
+	}
+	if side != picture.Whole { // those are as large as the files themselves
+		a.saveThumb(cache, b)
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+	_, _ = w.Write(b)
+}
+
+// ---- films and sound ----
+
+// films are the ones looked through last: what is in a file is needed again for every piece
+// of it, and finding it out means reading its list of frames.
+type films struct {
+	mu  sync.Mutex
+	all []*film
+}
+
+type film struct {
+	key  string
+	once sync.Once
+	f    *media.File
+	err  error
+	used time.Time
+}
+
+const keepFilms = 6
+
+func (x *films) get(key string) *film {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	now := time.Now()
+	oldest := -1
+	keep := x.all[:0]
+	for _, f := range x.all {
+		if now.Sub(f.used) < 10*time.Minute || f.key == key {
+			keep = append(keep, f)
+		}
+	}
+	clear(x.all[len(keep):])
+	x.all = keep
+	for i, f := range x.all {
+		if f.key == key {
+			f.used = now
+			return f
+		}
+		if oldest < 0 || f.used.Before(x.all[oldest].used) {
+			oldest = i
+		}
+	}
+	f := &film{key: key, used: now}
+	if len(x.all) < keepFilms {
+		x.all = append(x.all, f)
+	} else {
+		x.all[oldest] = f
+	}
+	return f
+}
+
+// serveMedia answers what a player asks about a film or a sound: info (what is in it),
+// setup and piece (a part of it), lines (the subtitles of a part), list (all of it for a
+// player that takes HLS) and still (one picture, for whoever has a decoder for it).
+func (a *App) serveMedia(w http.ResponseWriter, r *http.Request, f lookAt) {
+	q := r.URL.Query()
+	fail := func(code int, what string) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": what, "code": "kind"})
+	}
+	if !media.Exts[extOf(f.name)] {
+		fail(http.StatusUnsupportedMediaType, "This kind of file can't be taken apart.")
+		return
+	}
+	done, ok := turn(r.Context(), a.mediaSem)
+	if !ok {
+		return
+	}
+	defer done()
+	in, shut, err := f.open()
+	if err != nil {
+		fail(http.StatusNotFound, "The file isn't there any more.")
+		return
+	}
+	defer shut()
+	m := a.films.get(f.key)
+	m.once.Do(func() { m.f, m.err = media.Open(in, f.size, f.name) })
+	if errors.Is(m.err, media.ErrCut) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnsupportedMediaType)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "The end of this file is missing.", "code": "cut"})
+		return
+	}
+	if m.err != nil {
+		fail(http.StatusUnsupportedMediaType, "This file can't be taken apart.")
+		return
+	}
+	num := func(k string) int { v, _ := strconv.Atoi(q.Get(k)); return v }
+	pick := media.Pick{Video: m.f.Track(num("v")), Audio: m.f.Track(num("a")), Flac: q.Get("flac") == "1"}
+	if pick.Video != nil && pick.Video.Kind != media.Video {
+		pick.Video = nil
+	}
+	if pick.Audio != nil && pick.Audio.Kind != media.Audio {
+		pick.Audio = nil
+	}
+	var out bytes.Buffer
+	kind := "video/mp4"
+	switch what := q.Get("what"); what {
+	case "", "info":
+		kind = "application/json"
+		err = json.NewEncoder(&out).Encode(m.f.Info)
+	case "setup", "piece":
+		if pick.Video == nil && pick.Audio == nil {
+			fail(http.StatusBadRequest, "Say which picture or sound.")
+			return
+		}
+		if pick.Video == nil {
+			kind = "audio/mp4"
+		}
+		if what == "setup" {
+			err = m.f.Setup(&out, in, pick)
+		} else {
+			err = m.f.Piece(&out, in, num("n"), pick)
+		}
+	case "lines":
+		t := m.f.Track(num("s"))
+		if t == nil || t.Kind != media.Text {
+			fail(http.StatusBadRequest, "Say which subtitles.")
+			return
+		}
+		kind = "application/json"
+		var l []media.Line
+		if l, err = m.f.Lines(in, num("n"), t); err == nil {
+			err = json.NewEncoder(&out).Encode(l)
+		}
+	case "still":
+		var s media.Still
+		if s, err = m.f.Still(in, .1); err == nil {
+			err = m.f.Film(&out, s)
+		}
+	case "list":
+		kind = "application/vnd.apple.mpegurl"
+		out.WriteString(m.f.Playlist(func(n int) string {
+			v := url.Values{}
+			for k := range q {
+				v.Set(k, q.Get(k))
+			}
+			if v.Set("what", "setup"); n >= 0 {
+				v.Set("what", "piece")
+				v.Set("n", strconv.Itoa(n))
+			}
+			return "?" + v.Encode()
+		}))
+	default:
+		fail(http.StatusBadRequest, "That can't be asked.")
+		return
+	}
+	if errors.Is(err, media.ErrNothing) { // past where a broken file ends
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err != nil {
+		fail(http.StatusUnsupportedMediaType, "This part of the file can't be read.")
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", kind)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "private, max-age=3600")
+	h.Set("ETag", `"`+sha(f.key + "|" + r.URL.RawQuery)[:32]+`"`)
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(out.Bytes()))
+}
+
+// ---- documents and archives ----
+
+func (a *App) servePaper(w http.ResponseWriter, r *http.Request, f lookAt) {
+	fail := func(code int, what, why string) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": what, "code": why})
+	}
+	if !paper.Exts[extOf(f.name)] {
+		fail(http.StatusUnsupportedMediaType, "This kind of document can't be shown here.", "kind")
+		return
+	}
+	done, ok := turn(r.Context(), a.paperSem)
+	if !ok {
+		return
+	}
+	defer done()
+	in, shut, err := f.open()
+	if err != nil {
+		fail(http.StatusNotFound, "The file isn't there any more.", "gone")
+		return
+	}
+	defer shut()
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "private, max-age=3600")
+	h.Set("ETag", `"`+sha(f.key + "|" + r.URL.RawQuery)[:32]+`"`)
+	if p := r.URL.Query().Get("part"); p != "" {
+		b, err := paper.Picture(in, f.size, p, 1600)
+		if err != nil {
+			h.Del("ETag")
+			fail(http.StatusNotFound, "There is no such picture.", "gone")
+			return
+		}
+		h.Set("Content-Type", "image/jpeg")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+		return
+	}
+	p, err := paper.Read(in, f.size, f.name)
+	if err != nil {
+		h.Del("ETag")
+		h.Set("Cache-Control", "no-store")
+		if errors.Is(err, paper.ErrLocked) {
+			fail(http.StatusUnsupportedMediaType, "This document is protected with a password.", "locked")
+		} else {
+			fail(http.StatusUnsupportedMediaType, "This document can't be read.", "kind")
+		}
+		return
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		fail(http.StatusInternalServerError, "This document can't be read.", "kind")
+		return
+	}
+	h.Set("Content-Type", "application/json")
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+}
+
+func (a *App) apiThumb(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.servePicture) }
+func (a *App) apiMedia(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.serveMedia) }
+func (a *App) apiPaper(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.servePaper) }
+
+func (a *App) looks(w http.ResponseWriter, r *http.Request, serve func(http.ResponseWriter, *http.Request, lookAt)) {
+	f, ok := a.lookFor(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	serve(w, r, f)
+}
+
+// ---- the same behind a link ----
+
+// lookMore are the questions behind a link that show more of a file than the small picture
+// in a list does. They count as the file itself does: gateDownload.
+func lookMore(action string, r *http.Request) bool {
+	return action == "media" || action == "paper" || action == "thumb" && pictureSide(r) != picture.Small
+}
+
+// serveLook answers them, for the file abs. It returns false for anything else.
+func (a *App) serveLook(w http.ResponseWriter, r *http.Request, s Share, sub, action, abs string, info os.FileInfo) bool {
+	if action != "thumb" && action != "media" && action != "paper" {
+		return false
+	}
+	if !info.Mode().IsRegular() {
+		http.NotFound(w, r)
+		return true
+	}
+	if lookMore(action, r) && !a.gateDownload(w, r, s, cleanRel(sub), false) {
+		return true
+	}
+	a.look(w, r, action, a.lookHere(abs, info))
+	return true
+}
+
+func (a *App) look(w http.ResponseWriter, r *http.Request, action string, f lookAt) {
+	map[string]func(http.ResponseWriter, *http.Request, lookAt){"thumb": a.servePicture, "media": a.serveMedia, "paper": a.servePaper}[action](w, r, f)
+}
+
+// lookKeys are what such a question may say, and nothing else of it goes on to a device.
+var lookKeys = []string{"size", "what", "n", "v", "a", "s", "flac", "part"}
+
+func lookQuery(r *http.Request) string {
+	out := url.Values{}
+	for _, k := range lookKeys {
+		if v := r.URL.Query().Get(k); v != "" && len(v) < 1000 {
+			out.Set(k, v)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "&" + out.Encode()
+}
+
+// lookNo is why a device can't show a file, or "" when it said something else.
+func lookNo(resp *peerResp) string {
+	switch resp.Status {
+	case http.StatusNoContent:
+		return "end"
+	case http.StatusUnsupportedMediaType, http.StatusBadRequest:
+		b, _ := readAllLimited(resp.Body, 4096)
+		var e struct{ Code string }
+		if _ = json.Unmarshal(b, &e); e.Code == "locked" || e.Code == "cut" {
+			return e.Code
+		}
+		return "kind"
+	}
+	return ""
+}
+
+// lookType is the type of an answer that came from a device, or "" for one that never comes.
+func lookType(s string) string {
+	t, _, _ := mime.ParseMediaType(s)
+	switch t {
+	case "video/mp4", "audio/mp4", "application/json", "image/jpeg", "application/vnd.apple.mpegurl":
+		return t
+	}
+	return ""
+}
+
+// ---- what kinds of files are ----
+
+// mediaTypes are the types browsers and players go by. The computer this runs on may have
+// other ideas or none: the container has no list at all, and Windows takes what some program
+// wrote into its registry.
+var mediaTypes = map[string]string{
+	"mp4": "video/mp4", "m4v": "video/mp4", "mov": "video/quicktime", "qt": "video/quicktime", "webm": "video/webm", "mkv": "video/x-matroska", "avi": "video/x-msvideo", "3gp": "video/3gpp", "3g2": "video/3gpp2",
+	"ts": "video/mp2t", "mts": "video/mp2t", "m2ts": "video/mp2t", "mpg": "video/mpeg", "mpeg": "video/mpeg", "ogv": "video/ogg", "wmv": "video/x-ms-wmv", "flv": "video/x-flv",
+	"mp3": "audio/mpeg", "m4a": "audio/mp4", "m4b": "audio/mp4", "aac": "audio/aac", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg", "wav": "audio/wav", "flac": "audio/flac", "weba": "audio/webm", "mka": "audio/x-matroska", "aif": "audio/aiff", "aiff": "audio/aiff", "ac3": "audio/ac3", "wma": "audio/x-ms-wma",
+	"jpg": "image/jpeg", "jpeg": "image/jpeg", "jfif": "image/jpeg", "png": "image/png", "apng": "image/apng", "gif": "image/gif", "webp": "image/webp", "avif": "image/avif", "bmp": "image/bmp", "ico": "image/x-icon", "svg": "image/svg+xml", "tif": "image/tiff", "tiff": "image/tiff", "heic": "image/heic", "heif": "image/heif", "jxl": "image/jxl",
+	"pdf": "application/pdf",
+}
+
+func typeOf(name string) string {
+	e := strings.ToLower(strings.TrimPrefix(path.Ext(name), "."))
+	if t := mediaTypes[e]; t != "" {
+		return t
+	}
+	return mime.TypeByExtension("." + e)
+}

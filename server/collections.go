@@ -301,8 +301,8 @@ func (a *App) handleCollection(w http.ResponseWriter, r *http.Request, s Share, 
 		}
 		a.serveFile(w, r, abs, info, action == "dl")
 		return
-	case "thumb":
-		a.serveThumb(w, r, abs, info)
+	case "thumb", "media", "paper":
+		a.serveLook(w, r, s, sub, action, abs, info)
 		return
 	case "zip":
 		if !info.IsDir() {

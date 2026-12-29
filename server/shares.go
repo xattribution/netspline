@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"netspline/internal/kept"
+	"netspline/internal/picture"
 	"netspline/internal/product"
 	"netspline/internal/receive"
 
@@ -744,7 +745,7 @@ func qrPNG(text string, size int) ([]byte, error) {
 // the files of the version before.
 func assetVersion() string { return version + "-" + strconv.FormatInt(startTime.Unix(), 36) }
 
-func hasThumb(e Entry) bool { return !e.IsDir && thumbExts[e.Ext] }
+func hasThumb(e Entry) bool { return !e.IsDir && picture.Exts[e.Ext] }
 
 // visitTmpl is the page behind a link, in the look every page for others has (internal/look).
 var visitTmpl = template.Must(template.New("").Funcs(template.FuncMap{
@@ -831,7 +832,7 @@ func (p sharePage) Above() []crumb { return p.Crumbs[:max(len(p.Crumbs)-1, 0)] }
 func (p sharePage) Tiles() bool {
 	n := 0
 	for _, e := range p.Entries {
-		if thumbExts[e.Ext] {
+		if e.Kind == "image" && picture.Exts[e.Ext] || e.Kind == "video" {
 			n++
 		}
 	}
@@ -1063,8 +1064,8 @@ func (a *App) handleShare(w http.ResponseWriter, r *http.Request) {
 		}
 		a.serveFile(w, r, abs, info, action == "dl")
 		return
-	case "thumb":
-		a.serveThumb(w, r, abs, info)
+	case "thumb", "media", "paper":
+		a.serveLook(w, r, s, sub, action, abs, info)
 		return
 	case "zip":
 		if !info.IsDir() {
@@ -1400,7 +1401,7 @@ func zipHeaders(w http.ResponseWriter, name string) {
 // safeContentType is the type to serve a file named name as. A shared HTML or
 // SVG file never runs script on our origin.
 func safeContentType(w http.ResponseWriter, name string) string {
-	ctype := mime.TypeByExtension(strings.ToLower(filepath.Ext(name)))
+	ctype := typeOf(name)
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}

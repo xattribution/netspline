@@ -19,6 +19,7 @@ import (
 	_ "image/png"
 	"io"
 	"path"
+	"runtime/debug"
 	"strings"
 	"sync"
 
@@ -40,7 +41,8 @@ const (
 	Screen = 2048 // as large as a screen shows it
 	Whole  = 0    // as it is
 
-	budget   = 384 << 20 // of memory for everything that is decoded at one time
+	budget   = 192 << 20 // of memory for everything that is decoded at one time
+	alone    = 336 << 20 // for one large picture with nothing beside it
 	maxFile  = 512 << 20
 	maxInner = 64 << 20 // of a picture inside another file
 )
@@ -71,11 +73,14 @@ type purse struct {
 
 var memory = func() *purse { p := &purse{left: budget}; p.c = sync.NewCond(&p.mu); return p }()
 
-// take waits until n bytes are free. What needs more than there is gets nothing.
+// take waits until n bytes are free. What needs more than there is gets nothing. After a
+// large picture the memory goes back at once: the next one may be for something else.
 func (p *purse) take(n int64) (func(), error) {
-	if n > budget {
+	if n > alone {
 		return nil, ErrLarge
 	}
+	large := n > 32<<20
+	n = min(n, budget)
 	p.mu.Lock()
 	for p.left < n {
 		p.c.Wait()
@@ -83,6 +88,9 @@ func (p *purse) take(n int64) (func(), error) {
 	p.left -= n
 	p.mu.Unlock()
 	return func() {
+		if large {
+			debug.FreeOSMemory()
+		}
 		p.mu.Lock()
 		p.left += n
 		p.c.Broadcast()
@@ -331,6 +339,9 @@ func readJPEGHead(r io.ReaderAt, size int64) (h jpegHead) {
 	return
 }
 
+// Turn is which way up a JPEG is, from the beginning of it: 1 to 8, as EXIF counts.
+func Turn(b []byte) int { return readJPEGHead(bytes.NewReader(b), int64(len(b))).turn }
+
 func openJPEG(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	h := readJPEGHead(r, size)
 	n, err := area(image.Config{Width: h.w, Height: h.h})
@@ -496,7 +507,7 @@ func openHEIC(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	if n, err := r.ReadAt(b, 0); int64(n) < size {
 		return drawn{}, nil, err
 	}
-	o := heic.Options{AutoRotate: true, FrameSizeLimit: budget / 6, Threads: 2}
+	o := heic.Options{AutoRotate: true, FrameSizeLimit: alone / 6, Threads: 2}
 	c, err := heic.DecodeConfig(bytes.NewReader(b))
 	if err != nil {
 		return drawn{}, nil, err

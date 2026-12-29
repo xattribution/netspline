@@ -206,7 +206,7 @@ func (s *appServer) save(w http.ResponseWriter, r *http.Request) {
 	s.saves.mu.Unlock()
 	u := userOf(r)
 	go func() {
-		err := s.fetchTo(u, in.Device, in.Path, in.Zip, dir, x)
+		err := s.fetchTo(context.Background(), u, in.Device, in.Path, in.Zip, dir, x)
 		s.saves.set(x, func() {
 			x.ended, x.State = time.Now(), "done"
 			if err != nil {
@@ -254,8 +254,8 @@ func cutRunes(s string, n int) string {
 	return s[:n]
 }
 
-func (s *appServer) fetchTo(u *User, device, p string, zip bool, dir string, x *saving) error {
-	ctx, cancel := context.WithCancel(context.Background())
+func (s *appServer) fetchTo(ctx context.Context, u *User, device, p string, zip bool, dir string, x *saving) error {
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	uri := "/api/raw?dl=1&path=" + url.QueryEscape(p)
 	if zip {
@@ -415,6 +415,16 @@ func (s *appServer) show(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, 404, "That's gone")
 		return
 	}
+	if err := s.start(p, sel); err != nil {
+		httpErr(w, 500, "The folder couldn't be opened")
+		return
+	}
+	ok(w)
+}
+
+// startPath hands a file or folder to the system: a folder to its file manager, a file to
+// the program it is opened with here. sel shows it in its folder instead.
+func startPath(p string, sel bool) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
@@ -430,9 +440,109 @@ func (s *appServer) show(w http.ResponseWriter, r *http.Request) {
 		cmd = exec.Command("xdg-open", p)
 	}
 	if err := cmd.Start(); err != nil {
-		httpErr(w, 500, "The folder couldn't be opened")
-		return
+		return err
 	}
 	go func() { _ = cmd.Wait() }()
-	ok(w)
+	return nil
+}
+
+func (s *appServer) start(p string, sel bool) error {
+	if s.startPath != nil {
+		return s.startPath(p, sel)
+	}
+	return startPath(p, sel)
+}
+
+// viewable says whether a file may be handed to the computer's own program for it. Nothing
+// that runs may: a click in a list must not start what lies on another device.
+func viewable(name string) bool {
+	switch kindOfFile(extOf(name), 0) {
+	case "image", "video", "audio", "doc", "archive", "3d":
+		switch extOf(name) {
+		case "svg", "dmg", "iso", "img": // a page with scripts, and disks with programs on them
+			return false
+		}
+		return true
+	}
+	switch extOf(name) {
+	case "log", "srt", "vtt", "ass", "json", "xml", "yaml", "yml", "psb", "ai", "eps", "ttf", "otf", "woff", "woff2", "dwg", "dxf", "vsdx", "msg", "eml", "ics", "vcf":
+		return true
+	}
+	return false
+}
+
+const viewKept = 24 * time.Hour // a copy that was made to look at a file
+
+// view opens a file in the computer's own program for it: the file itself when it is here,
+// the one in the drive when the drive is on, so that changes are kept, and else a copy.
+func (s *appServer) view(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Device, Path string }
+	if readJSON(r, &in) != nil || cleanRel(in.Path) == "" {
+		httpErr(w, 400, "bad request")
+		return
+	}
+	name := path.Base(cleanRel(in.Path))
+	if s.shell == nil {
+		httpErr(w, 404, "There is nothing here.")
+		return
+	}
+	if !viewable(name) {
+		httpErr(w, 400, "Files of this kind aren't opened from here. Download it instead.")
+		return
+	}
+	_, me, on := s.c.ready()
+	if in.Device == "this" || on && me.ID() == in.Device {
+		p, _, err := s.a.resolveFor(userOf(r), in.Path, permRead)
+		if err != nil {
+			httpErr(w, 404, "That's gone")
+			return
+		}
+		s.viewed(w, p, false)
+		return
+	}
+	if s.drive != nil {
+		if st := s.drive.Status(); st.On && st.Path != "" {
+			for dir, id := range (driveFS{s.c}).deviceDirs() {
+				p := filepath.Join(st.Path, dir, filepath.FromSlash(cleanRel(in.Path)))
+				if id != in.Device {
+					continue
+				}
+				if _, err := os.Stat(p); err == nil {
+					s.viewed(w, p, false)
+					return
+				}
+			}
+		}
+	}
+	root := filepath.Join(s.a.cfg.StateDir, "looking")
+	old, _ := os.ReadDir(root)
+	for _, d := range old {
+		if fi, err := d.Info(); err == nil && time.Since(fi.ModTime()) > viewKept {
+			_ = os.RemoveAll(filepath.Join(root, d.Name()))
+		}
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		httpErr(w, 500, "There is no room for the file here")
+		return
+	}
+	dir, err := os.MkdirTemp(root, "")
+	if err != nil {
+		httpErr(w, 500, "There is no room for the file here")
+		return
+	}
+	x := &saving{Name: saveName(name), Total: -1}
+	if err := s.fetchTo(r.Context(), userOf(r), in.Device, in.Path, false, dir, x); err != nil {
+		_ = os.RemoveAll(dir)
+		s.reply(w, err)
+		return
+	}
+	s.viewed(w, x.path, true)
+}
+
+func (s *appServer) viewed(w http.ResponseWriter, p string, copied bool) {
+	if err := s.start(p, false); err != nil {
+		httpErr(w, 500, "This computer has no program for it")
+		return
+	}
+	writeJSON(w, map[string]bool{"copy": copied})
 }

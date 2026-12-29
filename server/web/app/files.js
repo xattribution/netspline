@@ -48,7 +48,7 @@ export function filesScreen(main) {
     if (cur && cur.dev === dev && cur.path === path && view) { view.viewer?.(open); if (!open) view.see?.(r.q.get('see')); return; }
     const n = ++seq;
     const done = () => { bar.hidden = true; };
-    const place = v => { view?.leave?.(); view = v; cur = { dev, path }; done(); page.to(restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); };
+    const place = v => { closeViewer(true); view?.leave?.(); view = v; cur = { dev, path }; done(); page.to(restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); };
     if (!dev) { place(home(head, body)); return; }
     const d = device(dev);
     if (!d) { place(plain('Files', empty('That device isn\u2019t on your account any more', '', btn('Show all files', () => go(href('files')), { cls: 'primary' })))); return; }

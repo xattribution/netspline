@@ -631,11 +631,11 @@ func (a *App) serveKept(w http.ResponseWriter, r *http.Request, s Share, action,
 		var srcs []zipSource
 		k.each(at, path.Base(at), func(abs, name string) { srcs = append(srcs, zipSource{Abs: abs, Name: name}) })
 		a.streamZipMany(w, path.Base(at), srcs, nil)
-	case "thumb":
+	case "thumb", "media", "paper":
 		if fi.IsDir() {
 			return false
 		}
-		a.serveThumb(w, r, k.abs(at, fi), fi)
+		a.serveLook(w, r, s, sub, action, k.abs(at, fi), fi)
 	default:
 		if fi.IsDir() {
 			httpErr(w, 400, "use zip for folders")

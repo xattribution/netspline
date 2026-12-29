@@ -244,7 +244,7 @@ export function serve(w, port = 0) {
       if (KIND[x] === 'image') type = b[0] === 137 ? 'image/png' : 'image/jpeg';
       const h = { 'X-Frame-Options': 'SAMEORIGIN', 'Content-Type': type, 'Content-Disposition': u.searchParams.get('dl') ? `attachment; filename*=UTF-8''${encodeURIComponent(at.split('/').pop())}` : 'inline', 'Accept-Ranges': 'bytes' };
       const rg = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
-      if (rg) { const a = +rg[1], z = rg[2] ? +rg[2] : b.length - 1; r.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${z}/${b.length}`, 'Content-Length': z - a + 1 }); return r.end(b.subarray(a, z + 1)); }
+      if (rg) { const a = +rg[1], z = Math.min(rg[2] ? +rg[2] : Infinity, b.length - 1); r.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${z}/${b.length}`, 'Content-Length': z - a + 1 }); return r.end(b.subarray(a, z + 1)); }
       r.writeHead(200, { ...h, 'Content-Length': b.length }); return r.end(b);
     }
     if (c === 'zip') { r.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="folder.zip"' }); return r.end(Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'latin1')); }

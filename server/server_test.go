@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"netspline/internal/picture"
 )
 
 type tenv struct {
@@ -302,7 +304,7 @@ func TestMCP(t *testing.T) {
 }
 
 func TestExifOrientation(t *testing.T) {
-	if exifOrientation([]byte{0xFF, 0xD8, 0xFF, 0xDA}) != 1 {
+	if picture.Turn([]byte{0xFF, 0xD8, 0xFF, 0xDA}) != 1 {
 		t.Fatal("no exif should be 1")
 	}
 }

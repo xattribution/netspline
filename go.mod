@@ -6,12 +6,20 @@ require (
 	filippo.io/edwards25519 v1.2.0
 	github.com/cloudsoda/go-smb2 v0.0.0-20260918041005-0c5d69b69701
 	github.com/fsnotify/fsnotify v1.10.1
+	github.com/gen2brain/demux v0.1.0
+	github.com/gen2brain/h264 v0.1.3
+	github.com/gen2brain/h265 v0.3.4
+	github.com/gen2brain/jxl v0.2.3
+	github.com/gen2brain/mp3 v0.1.2
+	github.com/gen2brain/mpeg4 v0.2.1
 	github.com/go-git/go-billy/v5 v5.9.2
 	github.com/go-ole/go-ole v1.3.0
+	github.com/gravity-zero/ac3go v0.0.0-20261007223721-c900a36ba623
 	github.com/hanwen/go-fuse/v2 v2.12.1
 	github.com/hashicorp/yamux v0.1.2
 	github.com/saltosystems/winrt-go v0.0.0-20261016124014-b298124d7472
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/ulikunitz/xz v0.5.18
 	github.com/willscott/go-nfs v0.1.1
 	github.com/willscott/go-nfs-client v0.0.0-20261119163802-435f28074572
 	golang.org/x/crypto v0.59.0
@@ -37,12 +45,6 @@ require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.3 // indirect
 	github.com/gaissmai/bart v0.29.0 // indirect
-	github.com/gen2brain/demux v0.1.0 // indirect
-	github.com/gen2brain/h264 v0.1.3 // indirect
-	github.com/gen2brain/h265 v0.3.4 // indirect
-	github.com/gen2brain/jxl v0.2.3 // indirect
-	github.com/gen2brain/mp3 v0.1.2 // indirect
-	github.com/gen2brain/mpeg4 v0.2.1 // indirect
 	github.com/geoffgarside/ber v1.1.0 // indirect
 	github.com/go-json-experiment/json v0.0.0-20260820222146-c27c302e5fc3 // indirect
 	github.com/go4org/hashtriemap v0.0.0-20260925222741-44e5305f85d9 // indirect
@@ -51,7 +53,6 @@ require (
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/gravity-zero/ac3go v0.0.0-20261007223721-c900a36ba623 // indirect
 	github.com/hashicorp/go-uuid v1.0.3 // indirect
 	github.com/hdevalence/ed25519consensus v0.2.0 // indirect
 	github.com/huin/goupnp v1.3.0 // indirect
@@ -79,7 +80,6 @@ require (
 	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
 	github.com/tailscale/web-client-prebuilt v0.0.0-20260917222731-e0ed2d0d0fea // indirect
 	github.com/tailscale/wireguard-go v0.0.0-20261204003109-5d2f71d36889 // indirect
-	github.com/ulikunitz/xz v0.5.18 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go4.org/mem v0.0.0-20240501181205-ae6ca9944745 // indirect
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
