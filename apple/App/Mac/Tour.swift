@@ -434,6 +434,7 @@
                 await wait(2)
                 check(glows() == 0, "\(what): and it ends")
             }
+            let photos = Stop.folder(Spot(device: nas, path: "Photos"))
             let link = try await n.shares(nas).first { $0.path == "Photos/Canada 2026" }
             for grid in [false, true] {
                 let as_ = grid ? "icons" : "the list"
@@ -447,10 +448,10 @@
                 await wait(0.6)
                 // where the button is depends on what stands above it, so the pointer looks for it
                 if Hands.may {
-                    for y in stride(from: 40.0, to: 240, by: 24) where desk.trail.here.tab == .links { await Hands.tap(w.convertPoint(toScreen: NSPoint(x: 460, y: y))) }
-                    check(desk.trail.here.tab == .files, "\(as_): the pointer finds Show in Folder on the page of the link")
+                    for y in stride(from: 40.0, to: 240, by: 24) where desk.trail.here.stop != photos { await Hands.tap(w.convertPoint(toScreen: NSPoint(x: 460, y: y))) }
+                    check(desk.trail.here.stop == photos, "\(as_): the pointer finds Show in Folder on the page of the link")
                 } else { print("not tried: the button on the page of a link, because this Mac doesn't let a program move the pointer") }
-                if desk.trail.here.tab == .links { desk.show(nas, ["Photos/Canada 2026"]) }
+                if desk.trail.here.stop != photos { desk.show(nas, ["Photos/Canada 2026"]) }
                 await chosen("\(as_), from a link to a folder", "Photos/Canada 2026", "Photos", grid)
 
                 await wait(2)

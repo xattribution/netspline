@@ -40,7 +40,7 @@
         }
 
         func light(_ rows: [String: Int], _ t: NSTableView) {
-            glows.values.forEach { $0.removeFromSuperview() }
+            dark()
             glows = rows.mapValues { row in
                 let g = Glow(strong: t.rowView(atRow: row, makeIfNecessary: false)?.isEmphasized == true)
                 g.frame = t.rect(ofRow: row).insetBy(dx: 10, dy: 0)
@@ -53,6 +53,9 @@
                 mine.values.forEach { $0.removeFromSuperview() }
             }
         }
+
+        /// Something else was chosen meanwhile.
+        func dark() { glows.values.forEach { $0.removeFromSuperview() } }
 
         /// The list changed meanwhile.
         func follow(_ row: (String) -> Int?) {

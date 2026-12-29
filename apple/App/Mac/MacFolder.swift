@@ -104,7 +104,10 @@
                     try? await Task.sleep(for: .milliseconds(50))
                     focus = true
                 }
-                .onChange(of: chosen, initial: true) { tell() }
+                .onChange(of: chosen, initial: true) {
+                    tell()
+                    if !landing.lit.isEmpty, chosen.isDisjoint(with: landing.lit) { rows.dark() }
+                }
                 .onDisappear { if desk.clip?.spot == spot { desk.clip = nil } }
                 .onChange(of: entries) {
                     tell()
