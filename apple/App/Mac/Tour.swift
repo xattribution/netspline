@@ -367,6 +367,107 @@
             check(here?.path.hasSuffix("Documents/note.txt") == true, "this Mac's own file is opened where it is: \(here?.path ?? "nothing")")
         }
 
+        // MARK: links
+
+        /// Links to a file of this Mac, made in the sheet, and what someone without the account
+        /// gets from them. The server's address is one that nobody but curl finds.
+        private static func links(_ m: Model, _ desk: Desk, _ w: NSWindow, _ nas: String, _ mac: String) async throws {
+            let n = m.calls, env = ProcessInfo.processInfo.environment, path = "Documents/Shopping.txt", server = "https://atlas.example.com:48824/s/"
+            let want = try Data(contentsOf: URL(filePath: env["HOME"]! + "/" + path)), make = NSPoint(x: 407, y: 32)
+            func until(_ what: String, _ f: () async -> Bool) async {
+                for _ in 0..<24 { if await f() { return check(true, what) }; await wait(0.5) }
+                check(false, what)
+            }
+            func both(_ name: String) async throws {
+                for d in [false, true] {
+                    (look, NSApp.appearance) = (d ? "dark" : "light", NSAppearance(named: d ? .darkAqua : .aqua))
+                    await wait(1.5) // also for who takes pictures of the screen
+                    try await shot(name, w)
+                }
+                NSApp.appearance = nil
+            }
+            func curl(_ u: String) async -> Data? {
+                await Task.detached {
+                    let p = Process(), out = Pipe()
+                    (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/curl"), ["-sf", "--resolve", "atlas.example.com:48824:127.0.0.1", "--cacert", env["SSL_CERT_FILE"]!, u], out)
+                    guard (try? p.run()) != nil else { return nil }
+                    let d = out.fileHandleForReading.readDataToEndOfFile()
+                    p.waitUntilExit()
+                    return p.terminationStatus == 0 ? d : nil
+                }.value
+            }
+            func made() async -> Share? { try? await n.shares(nas, of: path, on: mac).first }
+            func sheet(_ s: Desk.Sheet) async -> NSWindow? {
+                desk.sheet = s
+                for _ in 0..<20 where w.attachedSheet == nil { await wait(0.3) }
+                await wait(2.5)
+                return w.attachedSheet
+            }
+            func close() async {
+                desk.sheet = nil
+                for _ in 0..<10 where w.attachedSheet != nil { await wait(0.3) }
+                await wait(0.5)
+            }
+            for _ in 0..<20 where (try? await n.list(mac, "Documents"))?.entries.isEmpty != false { await wait(0.5) }
+            let e = try await n.list(mac, "Documents").entries.first { $0.path == path }!
+            UserDefaults.standard.set(false, forKey: "grid")
+            try await n.rename(to: "MacBook") // the lines stand elsewhere under a long name
+            await m.refresh()
+
+            guard let s = await sheet(.share(mac, e)) else { return check(false, "the sheet opens") }
+            try await both("50-link-of-this-mac")
+            Hands.press(s, make)
+            await until("a link to a file of this Mac is made on the server") { await made() != nil }
+            await wait(2)
+            try await both("51-link-made")
+            guard let l = await made() else { return }
+            check(l.url.hasPrefix(server) && l.onDevice == mac, "it has the server's address: \(l.url)")
+            check(((try? await n.shares(mac, of: path)) ?? [l]).isEmpty, "and none was made on the Mac")
+            let got = await curl(l.url + "/raw")
+            check(got == want, "curl gets the file with it: \(got?.count ?? -1) of \(want.count) bytes")
+            await close()
+            desk.trail.visit(.files, .folder(Spot(device: mac, path: "Documents")))
+            await wait(2.5)
+            check(m.links(mac, e) == 1, "the file has the mark of a link")
+            try await both("52-file-with-link")
+            desk.trail.visit(.links)
+            await wait(3)
+            try await both("53-links")
+            desk.trail.visit(.links, .link(nas, l.id))
+            await wait(3)
+            try await both("54-link-page")
+            _ = await sheet(.share(mac, e))
+            check(await made()?.id == l.id, "the sheet makes no other one")
+            await close()
+            var c = ShareChange()
+            c.revoked = true
+            _ = try await n.change(nas, l.id, c)
+            check(await curl(l.url + "/raw") == nil, "turned off, it opens no more")
+            try await n.deleteLink(nas, l.id)
+
+            // one that an older version made on the Mac itself
+            c = ShareChange()
+            (c.expiresHours, c.maxDownloads, c.note) = (24, 5, "For the weekend")
+            let old = try await n.makeLink(mac, path, c)
+            check(old.opens != .anywhere, "a link of the Mac's own: \(old.url)")
+            _ = await sheet(.share(mac, e))
+            try await both("55-old-link")
+            if let s = w.attachedSheet { Hands.press(s, NSPoint(x: 134, y: s.frame.height - 234)) } // Make a Link That Opens Anywhere
+            await until("the sheet makes a better one") { await made() != nil }
+            await wait(2)
+            try await both("56-new-link")
+            let new = await made(), was = try await n.shares(mac).first { $0.id == old.id }
+            check(new?.expires == old.expires && new?.maxDownloads == 5 && new?.note == "For the weekend", "it ends as the old one would: \(new?.maxDownloads ?? -1)")
+            check(was?.on == false, "the old one is off")
+            if let new {
+                check(await curl(new.url + "/raw") == want, "curl gets the file with the new one")
+                try await n.deleteLink(nas, new.id)
+            }
+            await close()
+            try await n.deleteLink(mac, old.id)
+            await m.readFar()
+        }
+
         // MARK: with the mouse and the keys
 
         private static func hands(_ m: Model, _ end: Ending) async throws {
@@ -400,6 +501,10 @@
             func until(_ what: String, _ f: () async -> Bool) async {
                 for _ in 0..<16 { if await f() { return check(true, what) }; await wait(0.5) }
                 check(false, what)
+            }
+            if CommandLine.arguments.contains("links") {
+                let desk = Desk()
+                return try await links(m, desk, window(Root(desk: desk).environment(\.model, m)), nas, mac)
             }
             _ = try? await n.delete(nas, [home])
             try await n.makeFolder(nas, home)
@@ -630,6 +735,8 @@
                 QLPreviewPanel.shared().orderOut(nil)
                 await wait(1)
             }
+
+            try await links(m, desk, w, nas, mac)
 
             // a sheet can always be closed, and doesn't keep the app
             let gone = Entry(path: home + "/not there.txt", mtime: .now), make = NSPoint(x: 407, y: 32), cancel = NSPoint(x: 314, y: 32)

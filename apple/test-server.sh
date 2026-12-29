@@ -27,7 +27,7 @@ printf 'Day 1  To the lake\nDay 2  Back\n' > "$D/data/Photos/Canada 2026/Route.t
 printf 'income 12, rent 9\n' > "$D/data/Documents/Budget 2027.txt"
 printf 'candles\n' > "$D/data/Family/List.txt"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve -nodes -days 30 -subj /CN=localhost \
-  -addext subjectAltName=DNS:localhost,IP:127.0.0.1 -addext extendedKeyUsage=serverAuth \
+  -addext subjectAltName=DNS:localhost,DNS:atlas.example.com,IP:127.0.0.1 -addext extendedKeyUsage=serverAuth \
   -keyout "$D/key.pem" -out "$D/cert.pem" 2>/dev/null
 (cd "$HERE/.." && go build -o "$HERE/build/netspline" ./server)
 NETSPLINE_ADDR=127.0.0.1:48823 NETSPLINE_PUBLIC_ADDR=127.0.0.1:48824 NETSPLINE_DATA="$D/data" NETSPLINE_DROP="$D/drop" NETSPLINE_STATE="$D/state" \
@@ -45,7 +45,7 @@ S=https://localhost:48824
 api() { curl -sSk -b "$D/cookies" -X "$1" "$S$2" -H "Origin: $S" -H 'X-Netspline: 1' -H 'Content-Type: application/json' ${3:+-d "$3"}; }
 curl -sSfk -c "$D/cookies" $S/api/login -H "Origin: $S" -H 'X-Netspline: 1' -H 'Content-Type: application/json' -d '{"user":"mara","password":"correct horse battery"}' > /dev/null
 nohup python3 "$HERE/mail.py" 48827 "$D/mail" > "$D/mail-log" 2>&1 & echo $! >> "$D/pid"
-sleep 1
+for i in 1 2 3 4 5 6 7 8 9 10; do nc -z 127.0.0.1 48827 2> /dev/null && break; sleep 1; done
 api PUT /api/mail '{"host":"127.0.0.1","port":48827,"security":"none","from":"atlas@example.com"}' > /dev/null
 [ "${1:-start}" != start ] || exit 0
 mkdir -p "$D/data2/Drawings" "$D/drop2" "$D/state2"
@@ -77,6 +77,7 @@ api POST /api/shares '{"path":"Family/Christmas","mode":"receive","label":"Photo
 O=$(api POST /api/shares '{"path":"Documents/Budget 2027.txt","mode":"link"}' | field id)
 api PATCH "/api/shares/$O" '{"revoked":true}' > /dev/null
 curl -sk "$S/s/$L" > /dev/null; curl -sk "$S/s/$L/zip" > /dev/null
+api PUT /api/settings '{"public_url":"https://atlas.example.com:48824"}' > /dev/null # only curl --resolve finds it
 api POST /api/fs/delete '{"paths":["Documents/Old list.txt"]}' > /dev/null
 N=$(date +%s)
 printf '# The render\n' > "$D/state/aishare/00000000000000000000000000000001"; printf 'x' > "$D/state/aishare/00000000000000000000000000000002" # without them the share ends

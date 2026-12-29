@@ -345,6 +345,7 @@
     }
 
     private struct NameCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         @Binding var renaming: String?
@@ -355,7 +356,7 @@
                 Picture(device: device, entry: entry, small: true)
                 if renaming == entry.id { NameField(name: entry.name, dir: entry.dir, done: done) { renaming = nil } } else {
                     Text(entry.name).lineLimit(1).truncationMode(.middle)
-                    if entry.shared > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
+                    if model.links(device, entry) > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
                     Spacer(minLength: 0)
                     Coming(device: device, entry: entry).controlSize(.small)
                 }
@@ -398,6 +399,7 @@
     }
 
     private struct IconCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         let chosen: Bool
@@ -414,7 +416,7 @@
                 if renaming == entry.id { NameField(name: entry.name, dir: entry.dir, done: done) { renaming = nil } } else {
                     HStack(spacing: 4) {
                         Text(entry.name).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
-                        if entry.shared > 0 { Image(systemName: "link").font(.footnote).accessibilityLabel("Has a link") }
+                        if model.links(device, entry) > 0 { Image(systemName: "link").font(.footnote).accessibilityLabel("Has a link") }
                     }
                     .font(.callout)
                     .padding(.horizontal, 6).padding(.vertical, 2)

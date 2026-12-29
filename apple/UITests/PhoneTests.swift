@@ -196,5 +196,30 @@ import XCTest
         picture("14 links")
     }
 
+    /// Made on the server, for a file that is on another device of the account.
+    func test5LinkToAnotherDevice() async throws {
+        app.launch()
+        find("Drawings").tap()
+        see(row("Red roof.txt")).press(forDuration: 1.2)
+        see(app.buttons["Share Link"].firstMatch).tap()
+        let keep = app.switches["Keep a Copy on Atlas"].firstMatch
+        XCTAssertTrue(says(app, ["Atlas itself"]).waitForExistence(timeout: 20), "it doesn't say where the link will open") // the server of the tests is at localhost
+        for _ in 0..<3 where !keep.exists { app.swipeUp(velocity: .slow) }
+        _ = see(keep)
+        picture("15 a link to another device")
+        see(app.buttons["Make Link"].firstMatch).tap()
+        let at = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'localhost:48824/s/'")).firstMatch)
+        picture("16 the link")
+        let page = try await Person(server: server).look(URL(string: "https://" + at.label + "/raw")!)
+        XCTAssertEqual(page.code, 200)
+        XCTAssertEqual(page.page, "a house with a red roof\n")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(says(row("Red roof.txt"), ["Has a link"]).waitForExistence(timeout: 10))
+        picture("17 the file with a link")
+        app.buttons["Links"].firstMatch.tap()
+        _ = see(row("Red roof.txt"))
+        picture("18 links")
+    }
+
     func test6Start() { measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)]) { app.launch() } }
 }

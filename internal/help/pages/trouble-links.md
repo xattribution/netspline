@@ -18,6 +18,8 @@ Try it yourself on a phone with Wi-Fi turned off. That's what the other person s
 
 ## The link only opens at home, or on this device
 
+If your account is on [a server you run yourself](server-connect), new links have the server's address. Open the old link under **Links** and choose **Make a link that opens anywhere**.
+
 Links for people outside need a server that has a domain for links. The public one does. If you use [your own Connect server](own-connect), `NETSPLINE_CONNECT_LINKS_DOMAIN` has to be set, and the server can't be behind an HTTP proxy.
 
 If the server is set up for links and the message says that the link opens only on the device itself, that device has lost its connection to {connect}. Check its internet, then open the link's page again.

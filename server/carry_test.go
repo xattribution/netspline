@@ -209,10 +209,19 @@ func TestLinkToAnotherDevice(t *testing.T) {
 	if g := e.v.want(200, "GET", own.URL+"/raw", nil); g.body != "the plan of Tower" {
 		t.Error(g.body)
 	}
-	var can struct{ Devices bool }
+	// before a link is made, both say what its address would be
+	var can struct {
+		Devices bool
+		Address string
+	}
 	e.pc.do("GET", "/api/peer/"+e.nas()+"/api/shares/people", nil, 200, &can)
-	if !can.Devices {
-		t.Error("the server doesn't say that it can")
+	if !can.Devices || can.Address != shareURL {
+		t.Errorf("the server doesn't say that it can: %+v", can)
+	}
+	e.pc.do("POST", "/api/peer/this/api/shares", map[string]any{"path": "Docs/plan.txt", "mode": "link"}, 200, &own)
+	e.pc.do("GET", "/api/peer/this/api/shares/people", nil, 200, &can)
+	if can.Devices || can.Address == "" || !strings.HasPrefix(own.URL, can.Address+"/s/") {
+		t.Errorf("the computer says %+v and makes %s", can, own.URL)
 	}
 
 	// changed and off

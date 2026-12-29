@@ -538,6 +538,20 @@ await test('links: a server too old for other devices leaves them where they wer
   assert.equal(w.ds[1].shares[0].path, 'Documents/Project budget.xlsx'); assert.equal(w.ds[1].shares[0].on_device, undefined);
   assert.equal(await p.getByRole('switch', { name: /Keep a copy/ }).count(), 0);
 });
+await test('links: one that opens only on the computer is said to before, and replaced by the server\u2019s', { scene: 'nas', hash: '#/files/d-desk/Documents', before: w => { delete w.people.devices; w.people.address = 'http://127.0.0.1'; w.own = 'http://127.0.0.1'; } }, async ({ p, w, btn, act }) => {
+  await act('Project budget.xlsx', 'Share link');
+  await p.getByText('The link will only open on Studio PC itself, because it has no address other people can reach right now. Update Netspline on Atlas to make links there.').waitFor();
+  await p.getByRole('switch', { name: 'Message' }).click(); await p.getByLabel('Message', { exact: true }).last().fill('For Friday');
+  await btn('Make link').click(); await p.getByText('This link only opens on Studio PC itself.').waitFor();
+  assert.equal(await btn('Make a link that opens anywhere').count(), 0, 'nobody could make one');
+  // the server is new now
+  Object.assign(w.people, { devices: true, address: 'https://atlas.example.com' }); delete w.own;
+  const old = w.ds[1].shares[0];
+  await p.reload(); await act('Project budget.xlsx', 'Share link'); await btn('Make a link that opens anywhere').click();
+  await until(() => w.ds[0].shares[0]?.on_device === 'd-desk', 'made on the server');
+  await p.getByText('opens while Studio PC is on').waitFor();
+  const s = w.ds[0].shares[0]; assert.deepEqual([s.path, s.expires, s.note, old.revoked], [old.path, old.expires, 'For Friday', true]);
+});
 await test('links: make one with a tap, change it, turn it off, undo', { hash: '#/files/d-desk/Documents' }, async ({ p, w, btn, act }) => {
   await act('Budget.xlsx', 'Share link');
   await btn('Make link').waitFor();

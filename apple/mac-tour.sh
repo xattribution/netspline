@@ -1,8 +1,9 @@
 #!/bin/sh
 # Pictures of every screen of the Mac app, light and dark, in build/mac-tour, and a check of
 # what can be done with files. Works over SSH too. The app gets a home folder of its own.
-#   apple/mac-tour.sh [keep] [hands]     keep: stay signed in from the last time
+#   apple/mac-tour.sh [keep] [hands] [links]     keep: stay signed in from the last time
 #                                        hands: only dragging, pasting, Quick Look and sheets
+#                                        links: only links to files of this Mac
 set -eu
 export NETSPLINE_NO_BROWSER=1 # the tour signs in by itself
 export NETSPLINE_FOLDER_DRIVE=1 # the location in Finder has its own test, finder-test.sh
@@ -14,7 +15,7 @@ rm -f "$HERE/build/netspline-node" # one that trusts the server of the tests: th
 xcodebuild -quiet -project "$HERE/Netspline.xcodeproj" -scheme 'Netspline Mac' -derivedDataPath "$HERE/build/dd" -destination 'generic/platform=macOS' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= NETSPLINE_MAC_ID=com.netspline.desktop.tour build
 rm -rf "$OUT"; mkdir -p "$OUT"
 trap 'defaults delete com.netspline.desktop.tour 2> /dev/null || true' EXIT # the settings are the only thing that home doesn't hold
-HANDS=; case " $* " in *" hands "*) HANDS=hands ;; esac
+HANDS=; case " $* " in *" hands "*) HANDS=hands ;; *" links "*) HANDS="hands links" ;; esac
 if [ "${1:-}" != keep ]; then
   "$HERE/test-server.sh" scene
   rm -rf "$H"; mkdir -p "$H/Desktop" "$H/Documents/Taxes" "$H/Downloads" "$H/Pictures" "$H/Movies" "$H/Library"

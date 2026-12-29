@@ -91,14 +91,11 @@ func (a *App) linkWays() []string {
 	return a.with.on()
 }
 
-// apiLinkPeople says whether links here can be limited to people, also to the person's
-// other devices.
+// apiLinkPeople says what links here can do before one is made: whether they can be limited
+// to people or lead to the person's other devices, and the address they would begin with.
 func (a *App) apiLinkPeople(w http.ResponseWriter, r *http.Request) {
-	if a.with == nil {
-		httpErr(w, 404, "not found")
-		return
-	}
-	writeJSON(w, map[string]any{"providers": refs(a.linkWays()), "mail": a.mail.on(), "devices": a.carries()})
+	base := a.baseURL(r)
+	writeJSON(w, map[string]any{"providers": refs(a.linkWays()), "mail": a.with != nil && a.mail.on(), "devices": a.carries(), "address": base, "tailnet": a.tail.only(base)})
 }
 
 // cleanPeople is the list as it is kept and compared: lower case, each once.

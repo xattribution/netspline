@@ -248,7 +248,41 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
         try await getOn(n)
         try await tryFiles(n)
         #expect(try await n.call("GET", "/api/app/autostart", as: [String: Bool].self)["on"] == true)
+        try await linkToAFileHere(n)
         try await n.signOut()
+    }
+
+    /// A link to a file of this Mac is made on the server. curl, which knows nothing of the
+    /// account, gets the file from it, for as long as the link is on.
+    func linkToAFileHere(_ n: Netspline) async throws {
+        let dir = tmp.appending(path: "Work"), bytes = Data((0..<300_000).map { _ in UInt8.random(in: 0...255) })
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try bytes.write(to: dir.appending(path: "Film.bin"))
+        try await n.share(folder: dir)
+        let s = try await n.state(), mac = s.device.id, nas = try #require(s.devices.carrier).id
+        let there = try await n.linkPowers(nas), here = try await n.linkPowers(mac)
+        #expect(there.devices && there.address == server.absoluteString)
+        #expect(!here.devices && here.opens != .anywhere && !here.address.isEmpty)
+        let l = try await until("a link to a file of this Mac") { try? await n.makeLink(nas, "Work/Film.bin", on: mac) } // the server hears of the folder in a moment
+        #expect(l.url.hasPrefix(server.absoluteString + "/s/") && l.onDevice == mac && l.place(nas) == mac)
+        #expect(try await n.shares(nas, of: "Work/Film.bin", on: mac).map(\.id) == [l.id])
+        #expect(try await n.shares(mac, of: "Work/Film.bin").isEmpty)
+        func curl() throws -> (Int32, Data) {
+            let p = Process(), out = Pipe()
+            (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/curl"), ["-sf", "--cacert", env["NS_DIR"]! + "/cert.pem", l.url + "/dl"], out)
+            try p.run()
+            let d = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            return (p.terminationStatus, d)
+        }
+        let got = try curl()
+        #expect(got.0 == 0 && got.1 == bytes, "curl \(got.0), \(got.1.count) bytes")
+        #expect(try await n.events(nas, l.id).isEmpty == false)
+        var c = ShareChange()
+        c.revoked = true
+        #expect(try await n.change(nas, l.id, c).on == false)
+        #expect(try curl().0 != 0)
+        try await n.deleteLink(nas, l.id)
     }
 }
 

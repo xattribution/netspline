@@ -243,6 +243,7 @@ server-app | I saved them
 lost-devices | It's mine
 start-computer | Later
 ai-access | Make a key
+make-link | Make a link that opens anywhere
 recovery-code | Make a new code
 recovery-code | Make a new one
 server-app | Make another like this
@@ -368,6 +369,7 @@ upload | The dropped files couldn't be read.
 ai-access | The keys couldn't be read
 plan | The last payment didn't go through.
 manage-links | The link works again
+make-link | The new link works, but the old one couldn't be turned off. Turn it off under Links.
 server-app | The server didn't answer.
 server-app | The server doesn't answer.
 server-app | This couldn't be read
@@ -382,6 +384,7 @@ make-link | This link only opens on … itself. It has no address other people c
 recently-deleted | This list couldn't be opened
 transfers | Transfers couldn't be read
 server-app | Turned off
+make-link | Type a password for the new link.
 plan | Your plan ended ….
 plan | Your plan ended.
 trouble-reach | {app} stopped.

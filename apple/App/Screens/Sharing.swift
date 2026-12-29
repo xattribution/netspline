@@ -19,6 +19,8 @@ struct LinkOptions: Equatable {
     var note = ""
     var own = false
     var slug = ""
+    /// A copy on the server, for a link to another device.
+    var keep = false
 
     init() {}
     init(_ s: Share) {
@@ -30,7 +32,13 @@ struct LinkOptions: Equatable {
         password = s.hasPassword
         let n = s.takes ? s.maxBytes >> 30 : s.maxDownloads
         (limited, limit) = (n > 0, n > 0 ? String(n) : "")
-        (said, note) = (!s.note.isEmpty, s.note)
+        (said, note, keep) = (!s.note.isEmpty, s.note, s.keep)
+    }
+    /// For a link that takes the place of this one: it ends at the same time, after as many downloads.
+    init(like s: Share) {
+        self.init(s)
+        if let e = s.ends { (ends, date) = (.date, e) }
+        if s.maxDownloads > 0 { limit = String(max(1, s.maxDownloads - s.downloads)) }
     }
 
     func fill(_ c: inout ShareChange, takes: Bool) {
@@ -40,6 +48,7 @@ struct LinkOptions: Equatable {
         if limited, let n = Int64(limit), n > 0 { if takes { c.maxBytes = n << 30 } else { c.maxDownloads = n } }
         if said, !note.isEmpty { c.note = note }
         if own, !slug.isEmpty { c.slug = slug.trimmingCharacters(in: .whitespaces) }
+        if !takes { c.keep = keep } // left out again where the file is on the server
     }
 
     func end(_ c: inout ShareChange) {
@@ -65,6 +74,8 @@ struct LinkFields: View {
     var had = false
     /// What the device can do about links for certain people.
     var can: LinkPeople?
+    /// The server that can keep a copy.
+    var keeper: String?
     var save: ((ShareChange) -> Void)?
     @State private var wrong = ""
     @FocusState private var on: Field?
@@ -99,6 +110,7 @@ struct LinkFields: View {
                     Text(takes ? "GB" : "downloads").foregroundStyle(.secondary)
                 }
             }
+            if let keeper { Toggle("Keep a Copy on \(keeper)", isOn: Binding { o.keep } set: { v in o.keep = v; send { $0.keep = v } }) }
             toggle("Message", $o.said, .note) { $0.note = "" }
             if o.said { Blank(takes ? "All the ones from the lake, please" : "The photos from our week at the lake", text: $o.note, axis: .vertical).focused($on, equals: .note) }
             if new, !takes {
@@ -192,7 +204,11 @@ struct ShareSheet: View {
     let device: String
     let entry: Entry
     @Environment(\.model) private var model
+    /// The device the link is made on: the server, where it can lead to others.
+    @State private var at = ""
     @State private var link: Share?
+    /// The link the new one takes the place of.
+    @State private var old: Share?
     @State private var looked = false
     @State private var o = LinkOptions()
     @State private var why = ""
@@ -209,8 +225,10 @@ struct ShareSheet: View {
                             Text(([model.name(device)] + entry.path.split(separator: "/").dropLast().map(String.init)).joined(separator: " / ")).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                } footer: { if !why.isEmpty { Text(why).foregroundStyle(.red) } }
-                if let link { LinkSections(device: device, link: $link, share: link) { self.link = nil } } else { LinkFields(o: $o, takes: false, new: true, can: model.limits[device]).disabled(!looked) } // what is chosen now would be gone when a link is found
+                } footer: { if !why.isEmpty { Text(why).foregroundStyle(.red) } else if link == nil, looked, let s = before { Text(s) } }
+                if let link { LinkSections(device: at, link: $link, share: link, anew: anew) { (self.link, old) = (nil, nil); Task { await model.readFar() } } } else {
+                    LinkFields(o: $o, takes: false, new: true, can: model.limits(at), keeper: at.isEmpty || at == device ? nil : model.name(at)).disabled(!looked) // what is chosen now would be gone when a link is found
+                }
             }
             .formStyle(.grouped)
             .sheetTitle("Share Link")
@@ -220,16 +238,45 @@ struct ShareSheet: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Make Link", action: make).mainButton().disabled(busy || !looked || !o.complete) }
                 } else {
                     Closing(done: true)
-                    ToolbarItem(placement: .secondaryAction) { Button("Make Another Link", systemImage: "plus") { (link, o) = (nil, LinkOptions()) } }
+                    ToolbarItem(placement: .secondaryAction) { Button("Make Another Link", systemImage: "plus") { (link, old, why, o) = (nil, nil, "", fresh) } }
                 }
             }
         }
         .presentationDetents([.large])
         .task {
-            async let limits: Void = model.readLimits(device)
-            link = try? await model.calls.shares(device, of: entry.path).first { $0.mode == "link" && $0.on }
-            await limits
+            o = fresh
+            do { at = try await model.linkPlace(device) } catch {
+                at = device
+                why = error.localizedDescription
+            }
+            async let theirs = at == device ? [] : try? model.calls.shares(at, of: entry.path, on: device)
+            async let mine = try? model.calls.shares(device, of: entry.path)
+            let (far, near) = await (theirs ?? [], mine ?? [])
+            if let s = far.first(where: { !$0.pushed }) { link = s } else if let s = near.first(where: { $0.mode == "link" && $0.on && $0.onDevice.isEmpty }) { (link, at) = (s, device) }
             looked = true
+        }
+    }
+
+    /// A phone sleeps most of the time, so its links have a copy.
+    private var fresh: LinkOptions {
+        var o = LinkOptions()
+        o.keep = [.ios, .android].contains(model.device(device)?.kind)
+        return o
+    }
+
+    /// Where the link will open, said before it is made.
+    private var before: String? {
+        guard let p = model.powers[at] else { return nil }
+        let on = model.name(at), end = old == nil ? "" : " The old link stops working then."
+        let update = at == device && at != model.devices.carrier?.id ? model.devices.carrier.map { " Update Netspline on \($0.name) to make links there." } ?? "" : ""
+        switch p.opens {
+        case .device: return "The link will only open on \(on) itself, because it has no address other people can reach right now." + update
+        case .home: return "The link will only open on your own network." + update
+        case .tailnet: return "The link will only open in your Tailscale network."
+        case .anywhere:
+            guard at == model.devices.carrier?.id, !p.address.isEmpty else { return nil }
+            let begins = p.address.replacing(/^https?:\/\//, with: "")
+            return "The link is made on \(on) and begins with \(begins)." + end
         }
     }
 
@@ -238,8 +285,28 @@ struct ShareSheet: View {
         Task {
             var c = ShareChange()
             o.fill(&c, takes: false)
-            do { link = try await model.calls.makeLink(device, entry.path, c) } catch let e as NetsplineError where e.away { why = "\(model.name(device)) didn’t answer. Links are made on the device that has the file." } catch { why = error.localizedDescription }
+            if let l = old?.label, !l.isEmpty { c.label = l }
+            do {
+                at = try await model.linkPlace(device)
+                let new = try await model.calls.makeLink(at, entry.path, on: device, c)
+                if let was = old {
+                    var c = ShareChange()
+                    c.revoked = true
+                    do { _ = try await model.calls.change(device, was.id, c) } catch { why = "The new link works, but the old one couldn’t be turned off. Turn it off under Links." }
+                }
+                (link, old) = (new, nil)
+                await model.readFar()
+            } catch let e as NetsplineError where e.away { why = "\(model.name(model.device(at)?.online == false ? at : device)) didn’t answer." } catch { why = error.localizedDescription }
             busy = false
+        }
+    }
+
+    /// The same link on the server, in place of this one. Its password has to be typed again.
+    private func anew(_ s: Share) {
+        Task {
+            do { at = try await model.linkPlace(device) } catch { return why = error.localizedDescription }
+            (old, o, link, why) = (s, LinkOptions(like: s), nil, "")
+            if o.complete { make() }
         }
     }
 }
@@ -269,8 +336,8 @@ struct ReceiveSheet: View {
                             Text("By sender").tag("sender")
                             Text("By day").tag("day")
                         }
-                    } header: { Text("Save In") } footer: { if !why.isEmpty { Text(why).foregroundStyle(.red) } }
-                    LinkFields(o: $o, takes: true, new: true, can: to.flatMap { model.limits[$0.device] })
+                    } header: { Text("Save In") } footer: { if !why.isEmpty { Text(why).foregroundStyle(.red) } else if let s = before { Text(s) } }
+                    LinkFields(o: $o, takes: true, new: true, can: to.flatMap { model.limits($0.device) })
                 }
             }
             .formStyle(.grouped)
@@ -287,9 +354,22 @@ struct ReceiveSheet: View {
         .onAppear { if to == nil { to = start ?? Used.all().first { model.device($0.device)?.online == true } } }
     }
 
+    /// A code goes over the server of the account. A link with a password or for certain people
+    /// is a page of the device itself, and opens where its address does.
+    private var before: String? {
+        guard let to, o.password || o.only, let p = model.powers[to.device] else { return nil }
+        let on = model.name(to.device)
+        return switch p.opens {
+        case .device: "With a password the link will only open on \(on) itself, because it has no address other people can reach right now."
+        case .home: "With a password the link will only open on your own network."
+        case .tailnet: "The link will only open in your Tailscale network."
+        case .anywhere: nil
+        }
+    }
+
     private func make() {
         guard let to else { return }
-        if o.only, model.limits[to.device] == nil { return why = "Links on that device can’t be for certain people. Choose Anyone with the link, or another device." }
+        if o.only, model.limits(to.device) == nil { return why = "Links on that device can’t be for certain people. Choose Anyone with the link, or another device." }
         (busy, why) = (true, "")
         Task {
             var c = ShareChange()
@@ -311,6 +391,7 @@ struct LinkSections: View {
     let device: String
     @Binding var link: Share?
     let share: Share
+    let anew: ((Share) -> Void)?
     let off: () -> Void
     @Environment(\.model) private var model
     @State private var o: LinkOptions
@@ -318,8 +399,8 @@ struct LinkSections: View {
     @State private var why = ""
     @State private var turn: Task<Void, Never>?
 
-    init(device: String, link: Binding<Share?>, share: Share, off: @escaping () -> Void) {
-        (self.device, _link, self.share, self.off) = (device, link, share, off)
+    init(device: String, link: Binding<Share?>, share: Share, anew: ((Share) -> Void)? = nil, off: @escaping () -> Void) {
+        (self.device, _link, self.share, self.anew, self.off) = (device, link, share, anew, off)
         _o = State(initialValue: LinkOptions(share)) // from the start: a line that isn't on screen yet does nothing
     }
 
@@ -331,10 +412,11 @@ struct LinkSections: View {
             #else
                 HStack { buttons }
             #endif
+            if let anew, model.better(than: share, on: device) { Button("Make a Link That Opens Anywhere", systemImage: "link.badge.plus") { anew(share) } }
         } footer: {
             if !why.isEmpty { Text(why).foregroundStyle(.red) } else if let r = reach { Text(r) }
         }
-        LinkFields(o: $o, takes: share.takes, code: share.mode == "receive", had: share.hasPassword, can: model.limits[device]) { c in
+        LinkFields(o: $o, takes: share.takes, code: share.mode == "receive", had: share.hasPassword, can: model.limits(device), keeper: share.onDevice.isEmpty || share.pushed ? nil : model.name(device)) { c in
             turn = Task { [turn] in // one after the other, each has all of the list
                 await turn?.value
                 if await !save(c), c.people != nil || c.anyone != nil, let link { (o.only, o.people) = (link.limited, link.people) }
@@ -343,6 +425,7 @@ struct LinkSections: View {
         Section { Code(png: png).frame(maxWidth: .infinity) }
             .listRowBackground(Color.clear)
             .task(id: share.id) { png = try? await model.calls.qrCode(device, share.id) }
+            .task(id: "\(share.id) \(share.copy)") { await follow() }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -359,14 +442,30 @@ struct LinkSections: View {
 
     /// Links are only as good as the address the device could give them.
     private var reach: String? {
-        let on = model.name(device)
+        let on = model.name(device), place = share.place(device), there = model.name(place)
         if share.reach == "offline" { return "\(on) isn’t connected to the server right now, so the link doesn’t work yet." }
         if share.reach == "old" { return "The server \(on) connects through runs an older Netspline. Update the server to receive files there." }
-        guard let h = URL(string: share.url)?.host() else { return nil }
-        if h == "localhost" || h == "::1" || h.hasPrefix("127.") { return "This link only opens on \(on) itself. It has no address other people can reach right now." }
-        if h.hasPrefix("10.") || h.hasPrefix("192.168.") || h.contains(/^172\.(1[6-9]|2\d|3[01])\./) || h.contains(/^f[cde]/) && h.contains(":") { return "This link only opens on your own network." }
+        switch share.opens {
+        case .device: return "This link only opens on \(on) itself. It has no address other people can reach right now." + instead
+        case .home: return "This link only opens on your own network." + instead
+        case .tailnet: return "This link only opens in your Tailscale network." + instead
+        case .anywhere: break
+        }
         if share.limited, share.people.isEmpty { return "Nobody can open it yet." }
-        return model.device(device)?.kind == .nas ? nil : "\(share.takes ? "Takes files" : "Opens") while \(on) is on."
+        if share.waiting { return "Waits for \(there), and opens when \(there) is back." }
+        if share.copy == "failed" { return "The copy didn’t work: \(share.copyError.isEmpty ? "try again" : share.copyError)." }
+        if share.copy == "copying" { return "Being copied to \(on)." }
+        return model.device(place)?.kind == .nas || share.keep && share.copy.isEmpty ? nil : "\(share.takes ? "Takes files" : "Opens") while \(there) is on."
+    }
+
+    private var instead: String { anew != nil && model.better(than: share, on: device) ? " You can make one on \(model.devices.carrier?.name ?? "the server") that takes its place." : "" }
+
+    /// Asks what the server could do instead, and how far a copy is.
+    private func follow() async {
+        if let c = model.devices.carrier, model.powers[c.id] == nil { await model.readLimits(c.id) }
+        while share.copy == "copying", (try? await Task.sleep(for: .seconds(3))) != nil {
+            if let s = try? await model.calls.shares(device, of: share.path, on: share.onDevice).first(where: { $0.id == share.id }), s.copy != share.copy, link?.id == s.id { return link = s }
+        }
     }
 
     @discardableResult
