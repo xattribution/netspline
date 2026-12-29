@@ -65,7 +65,7 @@ Markdown and CSV files open as a page or a table. Choose **As text** to see what
 
 ### When a file can't be shown
 
-A sentence says why. In the desktop app, choose **Open** to open it in the program your computer uses for it. A file on another device is fetched first, and unless [the drive](drive) is on, you get a copy. {app} then says **Opened a copy of Plan.docx. Changes to it stay on this computer.** {app} doesn't open programs and scripts this way. In a browser, choose **Download**.
+A sentence says why. In the desktop app, a file you chose then opens in the program your computer uses for it. When you come to it with the arrows, nothing opens until you choose **Open**. A file on another device is fetched first, and unless [the drive](drive) is on, you get a copy. {app} then says **Opened a copy of Plan.docx. Changes to it stay on this computer.** {app} doesn't open programs and scripts this way. In a browser, choose **Download**.
 
 ## Download
 

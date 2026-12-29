@@ -498,6 +498,7 @@ phone-app | Files on this phone
 devices#find-a-faster-connection | Find a faster connection
 phone-app | Folders
 never: a filled-in value or an everyday word | From …
+phone-app#files | Full screen
 phone-app | Help
 start-android | I don't have any of my devices
 start-android | I don't have the code
@@ -513,6 +514,7 @@ phone-app | Last changes
 phone-app | Latest
 phone-app | Let this … join?
 phone-share | Links
+never: a filled-in value or an everyday word | Loading…
 phone-app | Make another like this
 phone-app | Make link
 phone-app | Make recovery code
@@ -584,7 +586,6 @@ phone-share | Share link
 phone-app | Show QR code
 phone-app | Show in its folder
 phone-app | Show its files
-phone-app | Show the PDF
 phone-app | Sign in
 ai-tools | Sign in first
 phone-app | Sign in in your browser
@@ -612,6 +613,7 @@ phone-app | This phone connects to …
 phone-app | This phone is already on an account
 phone-app | This phone isn't connected to it any more
 phone-app | This phone isn't on an account
+phone-app#files | This picture can't be shown. The file may be damaged.
 phone-app | This server has no way to sign in yet. Set one up on the server first.
 phone-app | Transfers
 phone-app | Try again
