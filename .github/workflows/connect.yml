@@ -260,6 +260,15 @@ jobs:
           (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
           kill $P; exit $code
+      - name: A file of every kind opens
+        if: success() || failure()
+        run: |
+          apple/test-server.sh stop
+          mkdir -p "$RUNNER_TEMP/See"; for d in media picture paper; do cp -R "internal/$d/testdata" "$RUNNER_TEMP/See/$d"; done
+          CHECK=1 apple/see.sh "$RUNNER_TEMP/See" mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: every-kind, path: apple/build/see/mac, if-no-files-found: ignore, retention-days: 2 }
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port
