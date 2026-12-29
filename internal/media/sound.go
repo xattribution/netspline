@@ -442,17 +442,33 @@ func flacInfo(n, rate, ch, depth int) []byte {
 	return append(w.b, make([]byte, 16)...)
 }
 
-// flacFrame packs samples. They come back exactly as they were.
-func flacFrame(s samples, num int) []byte {
+// appendNumber writes a number of up to 36 bits the way UTF-8 writes letters.
+func appendNumber(b []byte, v int64) []byte {
+	if v < 0x80 {
+		return append(b, byte(v))
+	}
+	n := 1 // bytes after the first
+	for n < 6 && v>>(6*n) >= 1<<(6-n) {
+		n++
+	}
+	b = append(b, byte(0xff<<(7-n))|byte(v>>(6*n)))
+	for n--; n >= 0; n-- {
+		b = append(b, 0x80|byte(v>>(6*n)&63))
+	}
+	return b
+}
+
+// flacFrame packs samples, the first of which is number at. They come back as they were.
+func flacFrame(s samples, at int64) []byte {
 	n := len(s.ch[0])
 	w := bitWriter{b: make([]byte, 0, n*len(s.ch)*s.bits/12+64)}
-	w.put(0xfff8, 16)
+	w.put(0xfff9, 16) // frames may differ in length
 	w.put(7, 4) // the number of samples follows in 16 bits
 	w.put(0, 4)
 	w.put(uint64(len(s.ch)-1), 4)
 	w.put(map[int]uint64{8: 1, 16: 4, 24: 6}[s.bits], 3)
 	w.put(0, 1)
-	w.b = append(w.b, string(rune(num&0xffff|0x10000))...) // counted as UTF-8 does
+	w.b = appendNumber(w.b, at)
 	w.put(uint64(n-1), 16)
 	c := byte(0)
 	for _, b := range w.b {

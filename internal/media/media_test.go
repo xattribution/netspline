@@ -278,7 +278,12 @@ func unflac(t *testing.T, b []byte) [][]int32 {
 	}
 	r := bitReader{b: b, at: 16 + 8}
 	ch, depth := int(r.take(4))+1, map[uint32]int{1: 8, 4: 16, 6: 24}[r.take(3)]
-	r.skip(1 + 32)
+	r.skip(1)
+	if c := r.take(8); c >= 0x80 { // the number of its first sample
+		for ; c&0x40 != 0; c <<= 1 {
+			r.skip(8)
+		}
+	}
 	n := int(r.take(16)) + 1
 	r.skip(8)
 	sign := func(v uint32, n int) int32 { return int32(v<<(32-n)) >> (32 - n) }
@@ -336,6 +341,17 @@ func unflac(t *testing.T, b []byte) [][]int32 {
 		t.Fatal("the frame ends too soon")
 	}
 	return out
+}
+
+func TestNumbers(t *testing.T) {
+	for _, v := range []int64{0, 0x7f, 0x80, 0x7ff, 0x800, 0xffff, 0x10000, 0x10ffff} {
+		if got := string(appendNumber(nil, v)); got != string(rune(v)) && v != 0xd800 {
+			t.Errorf("%x became %x", v, got)
+		}
+	}
+	if got := appendNumber(nil, 1<<36-1); len(got) != 7 || got[0] != 0xfe || got[6] != 0xbf {
+		t.Errorf("%x", got)
+	}
 }
 
 func TestSubtitles(t *testing.T) {

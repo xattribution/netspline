@@ -46,7 +46,7 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
     engine = play(el, { info, signal, type: `${v ? 'video' : 'audio'}/mp4; codecs="${[v?.codec, a && (flac || a.codec === 'flac' ? FLAC : a.codec)].filter(Boolean).join(',')}"`,
       ask: (what, more) => ask(what, { ...(v && { v: v.id }), ...(a && { a: a.id }), ...(flac && { flac: 1 }), ...more }), fail: x => {
         // a browser may say that it takes FLAC in MP4 and then not do it: the picture plays all the same
-        if (!flac || el.readyState || x.startsWith('The connection')) { fail(x); return; }
+        if (!flac || el.currentTime > 1 || x.startsWith('The connection')) { fail(x); return; }
         deaf = true;
         if (pieces()) silent(); else fail(why());
       } });
@@ -212,7 +212,9 @@ function play(el, { info, type, ask, fail, signal: whole }) {
         next = b ? n + 1 : last;
         // where a piece begins can be an estimate: the one before may be needed as well
         const now = el.currentTime, c = el.buffered;
-        if (!range(now) && c.length) {
+        const there = range(now);
+        if (there && there[0] > now) el.currentTime = there[0] + .001; // sound or picture begins a moment later: Safari would wait there
+        if (!there && c.length) {
           let near = -1;
           for (let i = 0; i < c.length; i++) if (c.start(i) > now && (near < 0 || c.start(i) < near)) near = c.start(i);
           if (near > now && info.loose && n > 0 && back++ < 2 && !have.has(n - 1)) next = n - 1;

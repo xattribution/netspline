@@ -412,7 +412,7 @@ func flacFragment(t *Track, fs []frame, later bool, warm int) (g fragment, err e
 	d := t.sounder()
 	g = fragment{id: 2, start: -1}
 	scale := int64(max(t.Rate, 1))
-	num, wrong := 0, 0
+	wrong := 0
 	at := int64(0)
 	for i, f := range fs {
 		s, err := d.decode(f.data)
@@ -437,8 +437,7 @@ func flacFragment(t *Track, fs []frame, later bool, warm int) (g fragment, err e
 			for c := range s.ch {
 				part.ch[c], s.ch[c] = s.ch[c][:n], s.ch[c][n:]
 			}
-			b := flacFrame(part, num)
-			num++
+			b := flacFrame(part, at&(1<<36-1))
 			at += int64(n)
 			g.run = append(g.run, u32(n, len(b), 0x02000000, 0)...)
 			g.data = append(g.data, b)
