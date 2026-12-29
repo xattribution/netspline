@@ -183,6 +183,18 @@ func TestFilesInFinder(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 
+	// a name the PC won't have: it says so once, and the system doesn't try it forever
+	app.call("POST", "take", "odd", &took)
+	var no struct{ Error, Code string }
+	app.call("POST", "create", map[string]any{"parent": docs.ID, "name": "new\nline.txt", "content": took.Content, "mtime": 1700000000123}, &no)
+	if no.Code != "refused" || no.Error != "“Study PC” can’t store something with this name." {
+		t.Errorf("%+v", no)
+	}
+	app.call("POST", "create", map[string]any{"parent": docs.ID, "name": "in\\out", "dir": true}, &no)
+	if no.Code != "refused" {
+		t.Errorf("a folder: %+v", no)
+	}
+
 	// moved on the PC: here it is the same file
 	time.Sleep(4 * changesEvery)
 	if err := os.Rename(filepath.Join(pc.dir, "Docs/a.txt"), filepath.Join(pc.dir, "Docs/Sub/z.txt")); err != nil {

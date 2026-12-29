@@ -46,7 +46,7 @@ func (w *world) reopen(f drive.FS) {
 
 func TestNamesFromAnEnemy(t *testing.T) {
 	w := newWorld(t, map[string]string{"Study/Docs/In/a.txt": "a"})
-	w.reopen(oddFS{w.fs, []string{"../../out.txt", "..", ".", "", "x/y", "nul\x00l", strings.Repeat("n", 256), "bad\xff", "a.txt", "._a.txt", ".DS_Store", "desktop.ini", "fine: name\n"}})
+	w.reopen(oddFS{w.fs, []string{"../../out.txt", "..", ".", "", "x/y", `x\y`, "nul\x00l", strings.Repeat("n", 256), "bad\xff", "a.txt", "._a.txt", ".DS_Store", "desktop.ini", "fine: name\n"}})
 	in := w.at("Study/Docs/In")
 	if got := names(w.ls(in.ID)); !slices.Equal(got, []string{"a.txt", "fine: name\n"}) {
 		t.Errorf("the system is told of %q", got)
@@ -187,5 +187,21 @@ func TestKilledWhileFilling(t *testing.T) {
 	w.write("Study/Docs/Doc.pages/one", "theirs, while this was off")
 	if into, other, err := w.s.Fill(ctx, p.ID, p.Version); err != nil || !other || into.ID == p.ID {
 		t.Errorf("theirs would be written over: %+v %v %v", into, other, err)
+	}
+}
+
+// The file became a folder over there while it was changed here.
+func TestFileThatBecameAFolder(t *testing.T) {
+	w := newWorld(t, map[string]string{"Study/Docs/h.txt": "first"})
+	h := w.at("Study/Docs/h.txt")
+	must(t, os.Remove(filepath.Join(w.dir, "Study/Docs/h.txt")))
+	w.write("Study/Docs/h.txt/in", "theirs")
+	i, other, err := w.s.Replace(ctx, h.ID, h.Version, w.take("mine"), mtime, nil)
+	must(t, err)
+	if i.ID != h.ID || i.Dir || i.Name != "h (from Laptop).txt" || other || w.onDisk("Study/Docs/h (from Laptop).txt") != "mine" {
+		t.Errorf("%+v %v", i, other)
+	}
+	if d := w.at("Study/Docs/h.txt"); !d.Dir || d.ID == h.ID {
+		t.Errorf("the system can't make a folder of a file: %+v", d)
 	}
 }

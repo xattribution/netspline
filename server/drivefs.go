@@ -102,6 +102,12 @@ func driveErr(err error) error {
 			return drive.ErrExist
 		case 507:
 			return drive.ErrNoSpace
+		case 400: // a name with a line break, say, or one its system can't have
+			for _, e := range []error{errBadName, errReserved, errHiddenName} {
+				if strings.EqualFold(es.Msg, e.Error()) {
+					return drive.ErrName
+				}
+			}
 		case 502, 503:
 			return drive.Offline(fmt.Errorf("it answered %d %s", es.Status, es.Msg))
 		}

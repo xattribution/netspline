@@ -36,7 +36,7 @@ awaynow() { app GET /api/app/state | python3 -c 'import json,sys; sys.exit(any(d
 
 F="$R/Atlas/Family" OF="$D/data/Family" W="$R/Studio/Drawings" OW="$D/data2/Drawings"
 gone() { [ ! -e "$1" ]; }
-alike() { t 120 diff -r "$1" "$2"; }
+alike() { local d; d=$(t 120 diff -r "$1" "$2" 2>&1) && [ -z "$d" ]; } # it says a file and a folder are different, and that all is well
 quiet() { [ "$(drive pending)" = 0 ] && sleep 2 && [ "$(drive pending)" = 0 ]; }
 there() { grep -rqF -- "$1" "$2"; }
 program() { pgrep -f "$APP/Contents/MacOS/netspline-node" | head -1; }
@@ -49,7 +49,21 @@ atlas() { # the server goes away and comes back
     NETSPLINE_LAN_URL=https://127.0.0.1:48823 NETSPLINE_CONNECT_GOOGLE_CLIENT_ID=nobody NETSPLINE_CONNECT_GOOGLE_CLIENT_SECRET=nothing NETSPLINE_CONNECT_STUN_ADDR=127.0.0.1:0 nohup "$HERE/build/netspline" >> "$D/log" 2>&1 &
   sed -i '' "1s/.*/$!/" "$D/pid"
 }
-onway() { app GET /api/app/drive/outbox | python3 -c 'import json,sys; sys.exit(not any(o["state"]=="sending" and o["sent"]>'"${1:-50000000}"' for o in json.load(sys.stdin)))'; }
+onway() { find "$D/data" -name '.burrow-part-*' -size +"${1:-200000}" | grep -q .; } # so many blocks of 512 bytes are over there
+slow() { # the way to the server and the other device is one of 40 MB/s, or full speed again
+  if [ "$1" = off ]; then sudo pfctl -q -F all -d; sudo dnctl -q flush; return; fi
+  sudo dnctl pipe 1 config bw 320Mbit/s; echo 'dummynet in quick proto tcp from any to any port { 48823 48824 48825 48826 } pipe 1' | sudo pfctl -q -ef -
+}
+tell() { # what each part of it knows, when something doesn't arrive
+  curl -sSk -b "$D/cookies" "$S/api/changes?limit=6" | head -c 900; echo; tail -4 "$HOME/Library/Caches/Netspline/netspline.log"; tail -3 "$D/log"
+  python3 - "$HOME/Library/Containers/$ID.files/Data/Library/Application Support/access.json" <<'X'
+import json, ssl, sys, urllib.request
+a = json.load(open(sys.argv[1])); c = ssl._create_unverified_context()
+def get(p): return json.load(urllib.request.urlopen(urllib.request.Request(a["address"] + p, headers={"Authorization": "Bearer " + a["secret"]}), context=c))
+for i in get("all")["items"][-12:]: print(i["id"], i["parent"], ascii(i["name"]), i.get("version"), i["mtime"])
+print(get("anchor"))
+X
+}
 one() { [ "$(ls "$2" | grep -c "$1")" = 1 ]; } # PATTERN FOLDER
 t 20 ls "$F" "$W" > /dev/null
 
@@ -66,7 +80,7 @@ if part over; then
 fi
 
 if part kill; then
-  head -c 1073741824 /dev/urandom > "$WORK/up.bin"
+  head -c 1073741824 /dev/urandom > "$WORK/up.bin"; slow on
   say "the program is killed while 1 GB is on its way"
   t 60 cp "$WORK/up.bin" "$F/up1.bin"; until_ 60 "it is being sent" onway; P=$(program); kill -9 "$P"
   other() { local n; n=$(program); [ -n "$n" ] && [ "$n" != "$P" ]; }
@@ -82,15 +96,15 @@ if part kill; then
   t 60 cp "$WORK/up.bin" "$F/up4.bin"; until_ 60 "it is being sent" onway; atlas off; sleep 20; atlas on
   until_ 400 "the 1 GB arrives" same "$WORK/up.bin" "$OF/up4.bin"; check "once" one up4 "$OF"
   say "the network swallows everything for 60 s"
-  t 60 cp "$WORK/up.bin" "$F/up5.bin"; until_ 60 "it is being sent" onway 20000000
-  echo 'block drop quick proto { tcp udp } from any to any port { 48823 48824 48825 48826 }' | sudo pfctl -q -ef - 2>> "$OUT/errors"; sleep 60; sudo pfctl -q -F all -d 2>> "$OUT/errors"
+  t 60 cp "$WORK/up.bin" "$F/up5.bin"; until_ 60 "it is being sent" onway
+  echo 'block drop quick proto { tcp udp } from any to any port { 48823 48824 48825 48826 }' | sudo pfctl -q -ef - 2>> "$OUT/errors"; sleep 60; slow on 2>> "$OUT/errors"
   until_ 500 "the 1 GB arrives" same "$WORK/up.bin" "$OF/up5.bin"; check "once" one up5 "$OF"
-  rm -f "$F"/up[1-5].bin
+  rm -f "$F"/up[1-5].bin; sleep 3
 
   say "the program is killed while 1 GB is fetched"
   (t 120 cat "$F/film.bin" > "$WORK/half" 2>> "$OUT/errors") & sleep 1; kill -9 "$(program)"; wait $!; say "       what was reading got $(stat -f %z "$WORK/half") bytes"
   [ ! -s "$WORK/half" ] || check "and none of them is wrong" cmp -n "$(stat -f %z "$WORK/half")" "$WORK/half" "$OF/film.bin"
-  until_ 200 "it can be fetched" same "$F/film.bin" "$OF/film.bin"; rm -f "$WORK/half"
+  until_ 200 "it can be fetched" same "$F/film.bin" "$OF/film.bin"; rm -f "$WORK/half"; slow off 2>> "$OUT/errors"
 
   say "a file that is written to while it is sent, with the program killed in between"
   : > "$F/log.txt"; for i in $(seq 400); do echo "line $i of a log" >> "$F/log.txt"; [ $((i % 130)) != 0 ] || kill -9 "$(program)"; sleep 0.05; done; seq -f 'line %g of a log' 400 > "$WORK/log.txt"
@@ -132,16 +146,16 @@ if part clash; then
   say "waiting: $(drive pending), failed: $(drive failed)"; app GET /api/app/drive/outbox; echo
 
   say "folders are renamed while Studio is off, with changes in them that weren't sent"
-  mkdir -p "$OW/P/Q"; echo 'first' > "$OW/P/Q/r.txt"; until_ 60 "it is here" same "$W/P/Q/r.txt" "$OW/P/Q/r.txt"
+  mkdir -p "$OW/P/Q"; echo 'first' > "$OW/P/Q/r.txt"; until_ 60 "it is here" same "$W/P/Q/r.txt" "$OW/P/Q/r.txt" || tell
   studio off; until_ 90 "Studio is off" awaynow
   echo 'edited while it was off' > "$W/P/Q/r.txt"; echo 'new while it was off' > "$W/P/Q/s.txt"; mv "$W/P/Q" "$W/P/Q2"; mv "$W/P" "$W/P2"; mkdir "$W/P"; echo 'the new P' > "$W/P/p.txt"
   mv "$W/P2/Q2/s.txt" "$W/P/s.txt"; echo 'edited again' >> "$W/P2/Q2/r.txt"; sleep 5; crash; back; studio on
   until_ 200 "all of it arrives" alike "$W" "$OW"; find "$OW/P" "$OW/P2" -type f; check "the last edit" there 'edited again' "$OW/P2/Q2"
 
   say "the same file from both sides, 30 times"
-  echo 0 > "$OF/race.txt"; until_ 40 "it is here" test -f "$F/race.txt"
+  echo 0 > "$OF/race.txt"; until_ 40 "it is here" test -f "$F/race.txt" || tell
   for i in $(seq 30); do echo "here $i" > "$F/race.txt"; echo "there number $i" > "$OF/race.txt"; sleep "0.$((RANDOM % 9))"; done
-  until_ 120 "it settles" quiet; until_ 120 "both sides are the same" alike "$F" "$OF"; ls "$OF" | grep -c race; check "the last of here" there 'here 30' "$OF"; check "the last of there" there 'there number 30' "$OF"
+  until_ 120 "it settles" quiet; until_ 120 "both sides are the same" alike "$F" "$OF" || { tell; diff -r "$F" "$OF"; }; ls "$OF" | grep -c race; check "the last of here" there 'here 30' "$OF"; check "the last of there" there 'there number 30' "$OF"
 fi
 
 if part names; then
@@ -168,13 +182,17 @@ os.mkdir(sys.argv[2])
 for n in os.listdir(sys.argv[1]):
     try: shutil.copyfile(os.path.join(sys.argv[1],n), os.path.join(sys.argv[2],n))
     except OSError as e: print("not copied:", ascii(n), e)' "$WORK/names" "$F/Odd here"
-  until_ 100 "odd names from here" names "$WORK/names" "$OF/Odd here"; names "$WORK/names" "$OF/Odd here"
-  cp -R "$WORK/names" "$OF/Odd there"; until_ 100 "odd names from there" names "$F/Odd there" "$WORK/names"; names "$F/Odd there" "$WORK/names"; t 10 open "$F/Odd there"; shot 20-names 4
-  t 60 mv "$F/Odd here" "$W/Odd here"; until_ 100 "all of them to the other device" names "$WORK/names" "$OW/Odd here"; names "$WORK/names" "$OW/Odd here"; until_ 30 "and gone from the first" gone "$OF/Odd here"
+  mkdir "$WORK/may"; python3 -c 'import shutil,sys,os
+for n in os.listdir(sys.argv[1]):
+    if not any(ord(c) < 32 or c == "\\" for c in n): shutil.copyfile(os.path.join(sys.argv[1],n), os.path.join(sys.argv[2],n))' "$WORK/names" "$WORK/may"
+  until_ 60 "odd names from here, without the four a device refuses" names "$WORK/may" "$OF/Odd here"; names "$WORK/may" "$OF/Odd here"
+  four() { [ "$(drive failed)" = 4 ]; }; until_ 30 "the app says that four couldn't be saved" four; app GET /api/app/drive/outbox; echo
+  cp -R "$WORK/names" "$OF/Odd there"; cp -R "$WORK/names" "$WORK/there"; rm "$WORK/there"/*\\*; until_ 100 "odd names from there, without the one with a backslash" names "$F/Odd there" "$WORK/there" || tell; names "$F/Odd there" "$WORK/there"; t 10 open "$F/Odd there"; shot 20-names 4
+  t 60 mv "$F/Odd here" "$W/Odd here"; until_ 100 "all of them to the other device" names "$WORK/may" "$OW/Odd here"; check "and the four are still here" names "$WORK/names" "$W/Odd here"; rm -r "$W/Odd here"; until_ 30 "and gone from the first" gone "$OF/Odd here"
   mkdir "$F/Case"; echo x > "$F/Case/readme.txt"; until_ 30 "a file" test -f "$OF/Case/readme.txt"
   mv "$F/Case/readme.txt" "$F/Case/README.txt"; upper() { [ "$(ls "$OF/Case")" = README.txt ]; }; until_ 40 "only its case changes" upper; ls "$F/Case" "$OF/Case"
-  mv "$OF/Case/README.txt" "$OF/Case/ReadMe.txt"; mixed() { [ "$(ls "$F/Case")" = ReadMe.txt ]; }; until_ 60 "and there" mixed; ls "$F/Case"
-  touch -t 196912310000 "$F/Case/old.txt"; echo o > "$F/Case/new.txt"; touch -t 210001010000 "$F/Case/new.txt"; until_ 60 "a file from 1969 and one from 2100" alike "$F/Case" "$OF/Case"; ls -lT "$F/Case" "$OF/Case"
+  mv "$OF/Case/README.txt" "$OF/Case/ReadMe.txt"; mixed() { [ "$(ls "$F/Case")" = ReadMe.txt ]; }; until_ 60 "and there" mixed || tell; ls "$F/Case"
+  touch -t 196912310000 "$F/Case/old.txt"; echo o > "$F/Case/new.txt"; touch -t 210001010000 "$F/Case/new.txt"; until_ 60 "a file from 1969 and one from 2100" alike "$F/Case" "$OF/Case" || tell; ls -lT "$F/Case" "$OF/Case"
   until_ 60 "nothing waits" quiet; app GET /api/app/drive/outbox; echo
 
   say "a document that is a folder, with the program killed in the middle"
@@ -183,10 +201,10 @@ for n in os.listdir(sys.argv[1]):
   t 60 cp -R "$WORK/Big.pages" "$F/Big.pages"; until_ 60 "the first 40 files of it" half; kill -9 "$(program)"
   until_ 200 "it arrives whole" alike "$WORK/Big.pages" "$OF/Big.pages"; check "once" one Big "$OF"; ls "$OF" | grep Big
   sleep 5; for i in $(seq 200); do head -c 600000 /dev/urandom > "$WORK/Big.pages/Data/$i.bin"; done; t 60 rsync -a "$WORK/Big.pages/" "$F/Big.pages/"
-  newer() { [ "$(find "$OF/Big.pages/Data" -newer "$WORK/Big.pages/Data/1.bin" -name '*.bin' | wc -l)" -gt 40 ] || onway 100000; }; until_ 60 "a new content is on its way" newer; sleep 1; kill -9 "$(program)"
+  newer() { [ "$(find "$OF/Big.pages/Data" -newer "$WORK/Big.pages/Data/1.bin" -name '*.bin' | wc -l)" -gt 40 ] || onway 100000; }; until_ 60 "a new content is on its way" newer || tell; sleep 1; kill -9 "$(program)"
   until_ 200 "it arrives whole" alike "$WORK/Big.pages" "$OF/Big.pages"; ls "$OF" | grep Big
   say "a folder on its way to the other device, with the program killed in the middle"
-  mkdir "$OF/Trip"; for i in $(seq 300); do head -c 1000000 /dev/urandom > "$OF/Trip/$i.bin"; done; cp -R "$OF/Trip" "$WORK/Trip"; until_ 60 "it is here" test -f "$F/Trip/300.bin"
+  mkdir "$OF/Trip"; for i in $(seq 300); do head -c 1000000 /dev/urandom > "$OF/Trip/$i.bin"; done; cp -R "$OF/Trip" "$WORK/Trip"; until_ 90 "it is here" test -f "$F/Trip/300.bin" || tell
   (t 300 mv "$F/Trip" "$W/Trip") & mid() { [ "$(ls "$OW/Trip" | wc -l)" -gt 40 ]; }; until_ 60 "the first 40" mid; kill -9 "$(program)"; wait $!
   until_ 300 "it arrives whole" alike "$WORK/Trip" "$OW/Trip"; until_ 60 "and is gone from the first" gone "$OF/Trip"; check "once" one Trip "$OW"; ls "$OW" "$OF" | grep Trip
 fi
@@ -233,10 +251,10 @@ X
   kept2() { there 'and changed' "$OF" || grep -rq 'and changed' "${E##* are in }"; }; check "also a change" kept2
 
   cat "$W/Red roof.txt" > /dev/null; say "it is turned off while 1 GB is on its way, with more that waits"
-  head -c 1073741824 /dev/urandom > "$WORK/up.bin"; studio off; until_ 90 "Studio is off" awaynow
+  head -c 1073741824 /dev/urandom > "$WORK/up.bin"; studio off; until_ 90 "Studio is off" awaynow; slow on
   t 60 cp "$WORK/up.bin" "$F/up.bin"; echo 'for Studio' > "$W/waits.txt"; mkdir "$W/New"; echo 'in a new folder' > "$W/New/x.txt"; mv "$W/Red roof.txt" "$W/New/Roof.txt"; until_ 60 "it is being sent" onway
   app POST /api/app/drive '{"on":false}'; echo; E=$(drive error); echo "$E"; P=${E##* are in }; find "$P" | head -40; gone "$R" && ok "the location is gone" || bad "the location is there"
-  { cmp "$WORK/up.bin" "$P/Atlas/Family/up.bin" || cmp "$WORK/up.bin" "$OF/up.bin"; } 2>> "$OUT/errors" && ok "the 1 GB is somewhere, whole" || bad "the 1 GB is lost"
+  slow off 2>> "$OUT/errors"; { cmp "$WORK/up.bin" "$P/Atlas/Family/up.bin" || cmp "$WORK/up.bin" "$OF/up.bin"; } 2>> "$OUT/errors" && ok "the 1 GB is somewhere, whole" || bad "the 1 GB is lost"
   check "the file for Studio is kept" grep -rq 'for Studio' "$P"; check "and the one in a new folder" grep -rq 'in a new folder' "$P"
   studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; t 20 ls "$R/Studio/Drawings" > /dev/null
   until_ 90 "and everything is as over there" alike "$F" "$OF"

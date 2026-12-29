@@ -51,7 +51,7 @@ finish() {
   kill $DOG 2> /dev/null
   say "ends"
   [ ! -f "$ST/app.json" ] || cp "$ST/../finder-app.log" "$OUT/" 2> /dev/null
-  cp "$HOME/Library/Caches/Netspline/netspline.log" "$OUT/program.log" 2> /dev/null
+  cp "$HOME/Library/Caches/Netspline/netspline.log" "$OUT/program.log" 2> /dev/null; cp "$D/log" "$OUT/atlas.log"; cp "$D/log2" "$OUT/studio.log"
   t 60 fileproviderctl dump "$ID.files" > "$OUT/dump.txt" 2>&1
   t 60 log show --last 40m --debug --style compact --predicate 'subsystem == "com.netspline.files"' > "$OUT/extension.log" 2>&1
   t 90 log show --last 40m --style compact --predicate 'subsystem == "com.apple.FileProvider" AND (messageType == error OR messageType == fault)' 2> /dev/null | grep -i "$ID" | tail -1500 > "$OUT/system.log"

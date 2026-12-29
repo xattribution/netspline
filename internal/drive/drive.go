@@ -194,9 +194,10 @@ func under(p, dir string) bool {
 }
 
 // goodName refuses what can't be one name in a path. Names come from other
-// devices, so they are checked before they are used anywhere.
+// devices, so they are checked before they are used anywhere. A device takes a backslash in a
+// path for a slash: "a\b" would be b in the folder a, and deleting one would delete the other.
 func goodName(n string) bool {
-	return n != "" && n != "." && n != ".." && len(n) <= 255 && !strings.ContainsAny(n, "/\x00") && utf8.ValidString(n)
+	return n != "" && n != "." && n != ".." && len(n) <= 255 && !strings.ContainsAny(n, "/\\\x00") && utf8.ValidString(n)
 }
 
 // goodPath reports whether every part of p is a good name. "" is the top.

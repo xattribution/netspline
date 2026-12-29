@@ -550,11 +550,18 @@ func (s *Store) Replace(ctx context.Context, id, base string, u *Upload, mtime i
 		item, err = s.put(r.id, r.parent, i)
 		return item, false, err
 	}
-	if _, err := s.put(0, r.parent, i); err != nil {
+	cur, err := s.stat(ctx, p)
+	if errors.Is(err, drive.ErrNotExist) || err == nil && cur.Dir {
+		// Theirs went, or is a folder now. A file can't become one, so this item is ours, under
+		// its new name, and what they have is another item.
+		go func() { _ = s.look(s.ctx, r.parent) }()
+		item, err = s.put(r.id, r.parent, i)
+		return item, false, err
+	}
+	if err != nil {
 		return Item{}, false, err
 	}
-	cur, err := s.stat(ctx, p)
-	if err != nil {
+	if _, err := s.put(0, r.parent, i); err != nil {
 		return Item{}, false, err
 	}
 	cur.Name = r.name
