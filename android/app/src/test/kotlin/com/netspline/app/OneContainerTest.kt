@@ -227,7 +227,8 @@ class OneContainerTest {
             for (ms in listOf(0L, 270L, 330L, 270L, 320L)) { compose.mainClock.advanceTimeBy(ms); s.settle(); com.github.takahirom.roborazzi.captureScreenRoboImage("$SHOTS/net-where-$name-${at + ms}.png"); at += ms }
             at = 0
         }
-        for (grid in listOf(false, true)) {
+        for ((grid, still) in listOf(false to false, true to false, true to true)) {
+            android.provider.Settings.Global.putFloat(s.app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, if (still) 0f else 1f)
             s.onShell { it.open(com.netspline.app.ui.net.FilePane(atlas, com.netspline.app.core.Entry(path = "Books/Book 1${if (grid) 611 else 455}.txt", name = "Book", dir = false))) }
             s.pressIcon("More for Book")
             compose.mainClock.autoAdvance = false
@@ -236,7 +237,7 @@ class OneContainerTest {
             val n = compose.onAllNodes(lit, useUnmergedTree = true).fetchSemanticsNodes().single()
             val middle = n.boundsInRoot.center.y / compose.onAllNodes(androidx.compose.ui.test.isRoot())[0].fetchSemanticsNode().size.height
             assertTrue("in the middle: $middle", middle in .3f..0.75f)
-            moments(if (grid) "grid" else "list")
+            moments((if (grid) "grid" else "list") + if (still) "-still" else "")
             compose.mainClock.autoAdvance = true
             s.until { compose.onAllNodes(lit, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
             s.back()
