@@ -363,6 +363,12 @@
             await until("the drive is there") { await m.refresh(); return m.state?.drive?.path.isEmpty == false && m.state?.drive?.on == true }
             let there = await m.real(nas, note)
             check(there.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "note", "with the drive another device's file is opened in it: \(there?.path ?? "nothing")")
+            if let film = try await n.list(nas, "Films").entries.first(where: { Film.plays($0) }) {
+                let desk = Desk()
+                desk.open(m, nas, film)
+                await until("a film of another device plays in the app, also with the drive on") { desk.look.screen.on }
+                desk.look.screen.close()
+            } else { check(false, "there is a film") }
             await m.run { try await $0.setDrive(false) }
             let here = await m.real(mac, note)
             check(here?.path.hasSuffix("Documents/note.txt") == true, "this Mac's own file is opened where it is: \(here?.path ?? "nothing")")
