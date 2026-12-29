@@ -463,7 +463,7 @@ func flacFrame(s samples, at int64) []byte {
 	n := len(s.ch[0])
 	w := bitWriter{b: make([]byte, 0, n*len(s.ch)*s.bits/12+64)}
 	w.put(0xfff9, 16) // frames may differ in length
-	w.put(7, 4) // the number of samples follows in 16 bits
+	w.put(7, 4)       // the number of samples follows in 16 bits
 	w.put(0, 4)
 	w.put(uint64(len(s.ch)-1), 4)
 	w.put(map[int]uint64{8: 1, 16: 4, 24: 6}[s.bits], 3)
