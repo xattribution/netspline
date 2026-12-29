@@ -391,6 +391,7 @@
             Hands.watch()
             guard let nas = try await signedIn(m) else { return check(false, "there is Atlas") }
             let n = m.calls
+            print("  Reduce Motion is", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "on, so it only fades" : "off, so it lights up twice")
             try await n.makeFolder(nas, "Documents/Jump")
             UserDefaults.standard.set(true, forKey: "setup")
             UserDefaults.standard.set(false, forKey: "beside")
@@ -433,15 +434,6 @@
                 await wait(2)
                 check(glows() == 0, "\(what): and it ends")
             }
-            // SwiftUI's buttons, found the way VoiceOver finds them
-            func press(_ label: String) -> Bool {
-                func look(_ x: Any, _ depth: Int) -> Bool {
-                    guard depth < 60, let e = x as? any NSAccessibilityProtocol else { return false }
-                    if e.accessibilityRole() == .button, (e.accessibilityLabel() ?? "").contains(label) || (e.accessibilityTitle() ?? "").contains(label), e.accessibilityPerformPress() { return true }
-                    return (e.accessibilityChildren() ?? []).contains { look($0, depth + 1) }
-                }
-                return look(w, 0)
-            }
             let link = try await n.shares(nas).first { $0.path == "Photos/Canada 2026" }
             for grid in [false, true] {
                 let as_ = grid ? "icons" : "the list"
@@ -453,8 +445,12 @@
                 await wait(1)
                 film("61-from-link-\(grid ? "icons" : "list")")
                 await wait(0.6)
-                let pressed = press("Show in Folder")
-                if !pressed { print("not tried: the button of a link, which can't be pressed from here"); desk.show(nas, ["Photos/Canada 2026"]) }
+                // where the button is depends on what stands above it, so the pointer looks for it
+                if Hands.may {
+                    for y in stride(from: 40.0, to: 240, by: 24) where desk.trail.here.tab == .links { await Hands.tap(w.convertPoint(toScreen: NSPoint(x: 460, y: y))) }
+                    check(desk.trail.here.tab == .files, "\(as_): the pointer finds Show in Folder on the page of the link")
+                } else { print("not tried: the button on the page of a link, because this Mac doesn't let a program move the pointer") }
+                if desk.trail.here.tab == .links { desk.show(nas, ["Photos/Canada 2026"]) }
                 await chosen("\(as_), from a link to a folder", "Photos/Canada 2026", "Photos", grid)
 
                 await wait(2)

@@ -44,7 +44,7 @@ On an unfolded phone a file, a link or a form opens beside the list. **Open besi
 
 ## Files
 
-Tap a file to open it. For a PDF, tap **Show the PDF**. **Open with** hands a file to another app. Its menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. From a search, **Show in its folder** goes to where it is. Touch and hold to choose several.
+Tap a file to open it. For a PDF, tap **Show the PDF**. **Open with** hands a file to another app. Its menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. **Show in its folder** goes to where a file is, also from a search and from the page of a link. The list scrolls there and the file lights up twice. Touch and hold to choose several.
 
 What you delete can be put back at once, or later under **Recently deleted** with **Put back**. **Delete for good** can't be undone, so **Delete … for good?** asks first.
 
