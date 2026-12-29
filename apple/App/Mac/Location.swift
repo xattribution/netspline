@@ -3,6 +3,9 @@
     import FileProvider
     import NetsplineFiles
     import NetsplineKit
+    import os
+
+    private let log = Logger(subsystem: "com.netspline.files", category: "app")
 
     /// Netspline under Locations in Finder. The system keeps the files and asks the extension
     /// about them; this adds the location, takes it away, and tells the extension where the
@@ -30,12 +33,19 @@
         /// Right after the app was installed the system may not know the extension yet.
         private func known<T: Sendable>(_ f: @MainActor () async throws -> T) async throws -> T {
             for n in 0..<60 {
-                do { return try await f() } catch let e as NSFileProviderError where [.providerNotFound, .applicationExtensionNotFound].contains(e.code) {
-                    if n == 4, let x = Bundle.main.builtInPlugInsURL?.appending(path: "NetsplineFiles.appex") { _ = try? Process.run(URL(filePath: "/usr/bin/pluginkit"), arguments: ["-a", x.path]) }
+                do { return try await f() } catch where Self.unknown(error) {
+                    if n == 4 { register() }
                     try await Task.sleep(for: .milliseconds(500))
                 }
             }
             return try await f()
+        }
+
+        private static func unknown(_ e: any Error) -> Bool { (e as? NSFileProviderError).map { [.providerNotFound, .applicationExtensionNotFound].contains($0.code) } ?? false }
+
+        private func register() {
+            guard let x = Bundle.main.builtInPlugInsURL?.appending(path: "NetsplineFiles.appex") else { return }
+            _ = try? Process.run(URL(filePath: "/usr/bin/pluginkit"), arguments: ["-a", x.path])
         }
 
         func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer { on ? try await add(l) : try await remove() }
@@ -51,7 +61,7 @@
                 }
                 try await known { try await NSFileProviderManager.add(domain) }
                 let m = NSFileProviderManager(for: domain)!
-                try await hand(m, l)
+                try await hand(l, new: !had)
                 try? await m.reconnect()
                 path = try await m.getUserVisibleURL(for: .rootContainer)
                 UserDefaults.standard.set(l.list, forKey: Self.list)
@@ -79,11 +89,13 @@
         }
 
         /// The extension may have to be started for this, which takes a moment after it was installed.
-        private func hand(_ m: NSFileProviderManager, _ l: LocationAsk) async throws {
+        /// The system can also lose sight of a new one for longer, although it took the location. Then
+        /// it is told of it again, and a location that has no files yet is made once more.
+        private func hand(_ l: LocationAsk, new: Bool) async throws {
             var last: any Error = NetsplineError("The extension didn’t answer")
-            for _ in 0..<20 {
+            for n in 0..<80 {
                 do {
-                    guard let s = try await m.service(named: handService, for: .rootContainer) else { throw last }
+                    guard let m = NSFileProviderManager(for: domain), let s = try await m.service(named: handService, for: .rootContainer) else { throw last }
                     let c = try await s.fileProviderConnection()
                     if let r = Team.requirement((Bundle.main.bundleIdentifier ?? "") + ".files") { c.setCodeSigningRequirement(r) }
                     c.remoteObjectInterface = NSXPCInterface(with: Hand.self)
@@ -96,6 +108,14 @@
                     }
                 } catch {
                     last = error
+                    let unknown = Self.unknown(error)
+                    if n >= 20, !unknown { throw error }
+                    if unknown, n == 8 || n == 40 { register() }
+                    if unknown, n == 24, new {
+                        log.error("the extension isn't known, so the location is made again")
+                        _ = try? await NSFileProviderManager.remove(domain, mode: .removeAll)
+                        try? await NSFileProviderManager.add(domain)
+                    }
                     try await Task.sleep(for: .milliseconds(500))
                 }
             }

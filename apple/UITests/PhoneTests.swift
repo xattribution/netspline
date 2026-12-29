@@ -55,6 +55,7 @@ import XCTest
         picture("1 sign in")
         tap(app.buttons["Use my own server"].firstMatch)
         let f = see(app.textFields["Server address"])
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 10) { f.tap() } // it has the keys by itself, a moment later on a slow Mac
         f.typeText("127.0.0.1:1\n") // nobody there
         _ = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No server found at 127.0.0.1:1.'")).firstMatch, 10)
         XCTAssertFalse(app.webViews.firstMatch.exists)
@@ -116,7 +117,7 @@ import XCTest
         find("Family").tap()
         see(app.buttons["New"]).tap()
         see(app.buttons["Upload Photos"]).tap()
-        let photo = see(app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS 'Photo'")).firstMatch, 30)
+        let photo = see(app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS 'Photo'")).firstMatch, 150) // the system's own list is slow to come the first time on a new simulator
         photo.tap()
         picture("7 choosing")
         see(app.buttons["Add"].firstMatch).tap()
