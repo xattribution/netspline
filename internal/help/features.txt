@@ -376,7 +376,6 @@ plan | The last payment didn't go through.
 manage-links | The link works again
 server-app | The server didn't answer.
 server-app | The server doesn't answer.
-open-files | This browser can't play the moving part of this photo.
 server-app | This couldn't be read
 join-code | This device is already on an account. The code is for another device.
 open-files | This folder couldn't be opened

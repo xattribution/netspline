@@ -16,10 +16,12 @@ function speed() {
   const es = performance.getEntriesByType('resource').filter(r => r.encodedBodySize > 1e5 && r.duration > 0 && /\/api\/peer\//.test(r.name)).slice(-5).map(r => r.encodedBodySize / (r.responseEnd - r.responseStart || 1)).sort((a, b) => a - b);
   return es.length ? es[es.length >> 1] : 0;
 }
+// the server's page under an address of its own on the internet: the files come from there
+const OUTSIDE = !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[|.*\.(local|lan|home|internal)$)/.test(location.hostname);
 function sources(dev, e) {
   const raw = peerURL(dev, 'raw', { path: e.path }), small = hasSmall(e) ? picture(dev, e) : '';
   if (needsMade(e)) return { small, main: picture(dev, e, 'screen'), whole: picture(dev, e, 'whole'), spare: raw };
-  const v = speed(), far = navigator.connection?.saveData || (v ? e.size / v > 500 : !device(dev)?.this && device(dev)?.link !== 'home');
+  const v = speed(), far = navigator.connection?.saveData || (v ? e.size / v > 500 : OUTSIDE && S.state?.host || !device(dev)?.this && device(dev)?.link !== 'home');
   if (/^(jpe?g|jfif|png|webp|bmp)$/.test(e.ext) && (e.size > 24e6 || e.size > 1.5e6 && far)) return { small, main: picture(dev, e, 'screen'), whole: raw, spare: raw };
   return { small, main: raw };
 }
@@ -54,6 +56,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
       canWrite && btn('Delete', drop, { ic: 'trash', cls: 'shrink only-wide' }), more),
     stage, prev, next);
   const cur = () => items[i];
+  const here = t => (S.state?.shell ? t.replace('his browser', 'his app') : t); // the app's window is a browser, and nobody knows
   let ctl, done = false, pic = null, player = null, media = null, kind = '', ahead = [];
 
   async function drop() {
@@ -134,7 +137,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
     const stem = e.name.replace(/\.[^.]*$/, ''), sidecars = film_ ? items.filter(y => y.dev === dev && /^(srt|vtt|ass)$/.test(y.e.ext) && y.e.size < 5e6 && y.e.name.startsWith(stem + '.') && y.e.path.slice(0, -y.e.name.length) === e.path.slice(0, -e.name.length)).map(y => { const l = y.e.name.slice(stem.length + 1).split('.').slice(0, -1).join(' '); return { src: peerURL(dev, 'raw', { path: y.e.path }), label: l && names([{ lang: l }])[0] !== 'Track 1' ? safe(l) : 'Subtitles', lang: /^[a-z]{2,3}(-\w+)?$/i.test(l) ? l : '' }; }) : [];
     const mine = ctl.signal;
     player = film(el, { raw: src, ext: e.ext, size: e.size, sidecars, ask: (what, more) => peerURL(dev, 'media', { path: e.path, t: e.mtime, what, ...more }),
-      failed: why => { player = media = null; cant(why.startsWith('The connection') ? `${why} Close it and open it again to go on.` : why); }, told: t => { if (!mine.aborted) told(t); }, ready: () => { if (!mine.aborted) tracks(); } });
+      failed: why => { player = media = null; cant(here(why.startsWith('The connection') ? `${why} Close it and open it again to go on.` : why)); }, told: t => { if (!mine.aborted) told(here(t)); }, ready: () => { if (!mine.aborted) tracks(); } });
     const was = placeOf(key);
     el.addEventListener('loadedmetadata', () => {
       if (was && el.duration > 300 && was < el.duration - 60 && el.currentTime < 5) { el.currentTime = was; told(`Going on at ${clock(was)}.`, 'Start over', () => { el.currentTime = 0; keepPlace(key, 0); }); }
@@ -164,8 +167,8 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
       el.style.position = 'absolute';
       ctl.signal.addEventListener('abort', end);
       for (const k of ['ended', 'pause']) el.addEventListener(k, end);
-      el.addEventListener('error', () => { end(); toast('This browser can\u2019t play the moving part of this photo.'); });
-      el.addEventListener('loadeddata', () => { if (!el.videoWidth) { end(); toast('This browser can\u2019t play the moving part of this photo.'); } else { stage.append(el); el.play().catch(end); } });
+      el.addEventListener('error', () => { end(); toast(here('This browser can\u2019t play the moving part of this photo.')); });
+      el.addEventListener('loadeddata', () => { if (!el.videoWidth) { end(); toast(here('This browser can\u2019t play the moving part of this photo.')); } else { stage.append(el); el.play().catch(end); } });
     }, { ic: 'video', cls: 'shrink' }));
   }
 

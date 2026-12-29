@@ -6,7 +6,7 @@
 //
 // FOLDER has the files in it and is added to the app here. The app has to be running, and
 // before it started this has to be in the registry (Wails takes the variable for it away):
-//   reg add "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "*" /d --remote-debugging-port=9222 /f
+//   reg add "HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" /v "*" /d --remote-debugging-port=9222 /f
 // EXPECT=1 fails when something that has to work there doesn't.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,7 +35,7 @@ for (const { e } of items) {
   await p.evaluate(async () => (await import('/app/viewer.js')).closeViewer(true)); await wait(100);
   const r = rows[e.name] = await p.evaluate(seen, { name: e.name, items });
   console.log([e.name.padEnd(24), r.kind.padEnd(8), `${r.ms} ms`.padStart(8), r.size || r.picture || '', r.sound === false ? 'NO SOUND' : '', r.plays === false ? 'STANDS' : '', r.seek != null ? `jump ${r.seek}` : '', r.drop || '', r.said || '', r.can || ''].join('  '));
-  await wait(150);
+  await wait(/pdf$/.test(e.name) ? 2500 : 150);
   if (/^(film\.mkv|phone-turned|old-divx|plan\.(docx|pdf)|costs\.xlsx|part\.stl|hevc)/.test(e.name)) await p.screenshot({ path: path.join(out, `webview-${e.name}.png`), timeout: 15000 }).catch(x => console.log('no picture: ' + x.message.split('\n')[0]));
 }
 const got = await api('/api/app/view', { device: 'this', path: `${root}/a note.log` });

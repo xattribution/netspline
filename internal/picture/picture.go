@@ -42,7 +42,7 @@ const (
 	Whole  = 0    // as it is
 
 	budget   = 192 << 20 // of memory for everything that is decoded at one time
-	alone    = 336 << 20 // for one large picture with nothing beside it
+	alone    = 400 << 20 // for one large picture with nothing beside it
 	maxFile  = 512 << 20
 	maxInner = 64 << 20 // of a picture inside another file
 )
@@ -507,7 +507,7 @@ func openHEIC(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	if n, err := r.ReadAt(b, 0); int64(n) < size {
 		return drawn{}, nil, err
 	}
-	o := heic.Options{AutoRotate: true, FrameSizeLimit: alone / 6, Threads: 2}
+	o := heic.Options{AutoRotate: true, FrameSizeLimit: alone / 8, Threads: 2}
 	c, err := heic.DecodeConfig(bytes.NewReader(b))
 	if err != nil {
 		return drawn{}, nil, err
@@ -526,7 +526,7 @@ func openHEIC(r io.ReaderAt, size int64, side int) (drawn, func(), error) {
 	if err != nil {
 		return drawn{}, nil, err
 	}
-	free, err := memory.take(n * 6)
+	free, err := memory.take(n * 8)
 	if err != nil {
 		return drawn{}, nil, err
 	}
@@ -575,7 +575,7 @@ func openJXL(r io.ReaderAt, size int64) (drawn, func(), error) {
 	if err != nil {
 		return drawn{}, nil, err
 	}
-	free, err := memory.take(n * 16)
+	free, err := memory.take(n * 30)
 	if err != nil {
 		return drawn{}, nil, err
 	}
@@ -620,8 +620,12 @@ func scale(m image.Image, side int) *image.RGBA {
 		tw, th = max(1, (w*side+long/2)/long), max(1, (h*side+long/2)/long)
 	}
 	k := 1
-	if side > 0 {
-		k = max(1, max(w, h)/(2*max(tw, th)))
+	if long := max(w, h); side > 0 {
+		k = max(1, long/(2*max(tw, th)))
+		// for a screen a few pixels more or less don't matter, and half the time is saved
+		if n := (long + side/2) / side; side >= Screen && n > 1 && long/n > side*85/100 && long/n < side*115/100 {
+			k, tw, th = n, max(w/n, 1), max(h/n, 1)
+		}
 	}
 	var src image.Image
 	switch m := m.(type) {

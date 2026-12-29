@@ -12,7 +12,8 @@ const Source = globalThis.ManagedMediaSource || globalThis.MediaSource;
 const AHEAD = 30, KEEP = 40; // seconds that are fetched before they are needed, and kept behind
 const DIRECT = new Set(['mp4', 'm4v', 'mov', 'webm', 'mp3', 'm4a', 'm4b', 'ogg', 'oga', 'opus', 'wav', 'flac', 'aac', 'ogv', '3gp', '3g2', 'weba']);
 const KINDS = { mpg: 'MPEG-2', mpeg: 'MPEG-2', vob: 'MPEG-2', wmv: 'Windows Media', wma: 'Windows Media', ape: 'Monkey\u2019s Audio', wv: 'WavPack', amr: 'AMR', dts: 'DTS' };
-const can = (kind, codecs) => { try { return !!Source?.isTypeSupported(`${kind}/mp4; codecs="${codecs}"`); } catch { return false; } };
+const can = (kind, codecs) => { try { return !!codecs && !!Source?.isTypeSupported(`${kind}/mp4; codecs="${codecs}"`); } catch { return false; } };
+const FLAC = ['flac', 'fLaC'].find(n => can('audio', n)) || 'flac'; // Safari knows it by the second name
 const tongue = l => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l); } catch { return l; } };
 const wait = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); no(new DOMException('', 'AbortError')); }, { once: true }); });
 
@@ -31,7 +32,7 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
 
   const picture = () => info?.tracks.find(t => t.kind === 'video' && t.default) || info?.tracks.find(t => t.kind === 'video');
   const sounds = () => info?.tracks.filter(t => t.kind === 'audio') || [];
-  const plays = t => (t.codec && can('audio', t.codec) ? 'as' : t.as && can('audio', t.as) ? t.as : '');
+  const plays = t => (can('audio', t.codec === 'flac' ? FLAC : t.codec) ? 'as' : t.as && can('audio', FLAC) ? 'flac' : '');
   // the sound to begin with: the file's own first choice, or the first one that can be heard
   const choose = () => { const s = sounds(), d = s.find(t => t.default) || s[0]; return d && !plays(d) ? s.find(plays) || d : d; };
 
@@ -42,7 +43,7 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
     if (!v && !a || video && !v) return false;
     const flac = a && plays(a) === 'flac';
     engine?.stop();
-    engine = play(el, { info, signal, type: `${v ? 'video' : 'audio'}/mp4; codecs="${[v?.codec, a && (flac ? 'flac' : a.codec)].filter(Boolean).join(',')}"`,
+    engine = play(el, { info, signal, type: `${v ? 'video' : 'audio'}/mp4; codecs="${[v?.codec, a && (flac || a.codec === 'flac' ? FLAC : a.codec)].filter(Boolean).join(',')}"`,
       ask: (what, more) => ask(what, { ...(v && { v: v.id }), ...(a && { a: a.id }), ...(flac && { flac: 1 }), ...more }), fail });
     return true;
   }
