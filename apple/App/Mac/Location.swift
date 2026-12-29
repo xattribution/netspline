@@ -51,12 +51,12 @@
         func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer { on ? try await add(l) : try await remove() }
 
         private func add(_ l: LocationAsk) async throws -> LocationAnswer {
-            var had = true
+            var had = true, left: String?
             do {
                 had = try await known { try await there() != nil }
                 if had, UserDefaults.standard.string(forKey: Self.list) != l.list {
                     // what the system knows of the files is of no use without the program's list
-                    _ = try await remove()
+                    left = try await remove().path
                     had = false
                 }
                 // Adding one that is there makes the system open its list again while it still has it
@@ -76,12 +76,12 @@
                 watch()
                 for c in [NSFileProviderError.serverUnreachable, .insufficientQuota, .cannotSynchronize] { try? await m.signalErrorResolved(NSFileProviderError(c)) }
                 try? await m.signalEnumerator(for: .workingSet)
-                return LocationAnswer(path: path?.path(percentEncoded: false))
+                return LocationAnswer(path: path?.path(percentEncoded: false), left: left)
             } catch {
                 let why = Self.why(error)
                 if had { throw NetsplineError("Finder can’t show Netspline right now. \(why)") } // it stays, with what is in it
                 if (try? await there()) != nil { _ = try? await remove() }
-                return LocationAnswer(unable: true, why: why)
+                return LocationAnswer(left: left, unable: true, why: why)
             }
         }
 

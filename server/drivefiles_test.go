@@ -237,7 +237,20 @@ func TestFilesInFinder(t *testing.T) {
 	if s := d.Status(); s.On || s.Error != "The Mac said no" {
 		t.Errorf("%+v", s)
 	}
-	app.answer, app.fails = map[string]any{"path": "/x"}, ""
+	// the location can be there from before, and turning it off takes it away then too
+	app.answer, app.fails, app.on = nil, "", true
+	mac.do("POST", "/api/app/drive", map[string]bool{"on": false}, 200, nil)
+	if s := d.Status(); s.Error != "" || app.on {
+		t.Errorf("it stays in Finder: %+v", s)
+	}
+	// the list of files was lost, and the app had to make the location again
+	app.answer = map[string]any{"path": "/x", "left": "/y/Netspline (date)"}
+	mac.do("POST", "/api/app/drive", map[string]bool{"on": true}, 200, nil)
+	if s := d.Status(); !s.On || !strings.HasSuffix(s.Error, "They are in /y/Netspline (date)") {
+		t.Errorf("nobody says where the changes are: %+v", s)
+	}
+	mac.do("POST", "/api/app/drive", map[string]bool{"on": false}, 200, nil)
+	app.answer = map[string]any{"path": "/x"}
 
 	// another device takes this one off the account
 	mac.do("POST", "/api/app/drive", map[string]bool{"on": true}, 200, nil)

@@ -52,6 +52,25 @@ func (s *Store) look(ctx context.Context, ids ...int64) error {
 	return first
 }
 
+// list is what an owner says is in a folder, without what has no place here. Names come from
+// other devices, so one that can't be a name, or comes twice, isn't believed: a "../x" would be
+// written outside of its folder. odd counts those. What systems leave everywhere is left out
+// too, because this system makes its own.
+func (s *Store) list(ctx context.Context, p string) (l []drive.Info, odd int, err error) {
+	all, err := s.fs.List(ctx, p)
+	have := make(map[string]bool, len(all))
+	for _, i := range all {
+		switch {
+		case !drive.GoodName(i.Name) || have[i.Name]:
+			odd++
+		case !drive.JunkName(i.Name):
+			have[i.Name] = true
+			l = append(l, i)
+		}
+	}
+	return l, odd, err
+}
+
 // ask lists folders, a few at a time. Those that aren't where they were are in absent, with
 // that place. One that can't be listed for another reason is left out, and the first such
 // reason is returned.
@@ -83,7 +102,7 @@ func (s *Store) ask(ctx context.Context, ids []int64) (got []seen, absent map[in
 		slots <- struct{}{}
 		go func() {
 			defer func() { <-slots; wg.Done() }()
-			l, err := s.fs.List(ctx, p)
+			l, _, err := s.list(ctx, p)
 			mu.Lock()
 			defer mu.Unlock()
 			if errors.Is(err, drive.ErrNotExist) && p != "" {

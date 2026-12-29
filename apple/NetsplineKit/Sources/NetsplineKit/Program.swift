@@ -18,10 +18,12 @@
     public struct LocationAnswer: Encodable, Sendable {
         /// Where it is; when it was taken away, where the changes are that hadn't been sent.
         public var path: String?
+        /// When an earlier one had to be taken away first: where its changes are that hadn't been sent.
+        public var left: String?
         /// This Mac can't have one, and why, in a sentence.
         public var unable: Bool?
         public var why: String?
-        public init(path: String? = nil, unable: Bool? = nil, why: String? = nil) { (self.path, self.unable, self.why) = (path, unable, why) }
+        public init(path: String? = nil, left: String? = nil, unable: Bool? = nil, why: String? = nil) { (self.path, self.left, self.unable, self.why) = (path, left, unable, why) }
     }
 
     /// The program next to the app, which has the folders and the drive in Finder. The app

@@ -89,6 +89,7 @@ type Store struct {
 	ticket  int64            // counts the looks at folders
 	looked  map[int64]int64  // by folder: the ticket of the latest that was written down
 	filling map[int64]string // packages that are being written, and the version they had
+	broke   map[int64]string // of those, the ones an earlier run didn't finish, and how they were then
 	moving  map[int64]string // copies to another device that didn't finish
 	ups     map[int64]*Upload
 	nextUp  int64
@@ -115,7 +116,7 @@ func Open(f drive.FS, opt Options) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the list of files can't be opened: %w", err)
 	}
-	s := &Store{fs: f, opt: opt, db: db, q: db, gens: map[int64]int{}, working: map[string]int{}, looked: map[int64]int64{}, moving: map[int64]string{}, filling: map[int64]string{}, ups: map[int64]*Upload{}, news: make(chan string, 256)}
+	s := &Store{fs: f, opt: opt, db: db, q: db, gens: map[int64]int{}, working: map[string]int{}, looked: map[int64]int64{}, moving: map[int64]string{}, filling: map[int64]string{}, broke: map[int64]string{}, ups: map[int64]*Upload{}, news: make(chan string, 256)}
 	s.wait.now, s.wait.errs = map[string]progress{}, map[string]string{}
 	if err := s.load(); err != nil {
 		db.Close()

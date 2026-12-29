@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,6 +32,18 @@ func limited[T any](s *Store, ctx context.Context, p string, first, stall time.D
 
 func (s *Store) stat(ctx context.Context, p string) (drive.Info, error) {
 	return limited(s, ctx, p, opLimit, opLimit, func(ctx context.Context) (drive.Info, error) { return s.fs.Stat(ctx, p) })
+}
+
+// listed is list with a limit on how long it takes.
+func (s *Store) listed(ctx context.Context, p string) (l []drive.Info, odd int, err error) {
+	l, err = limited(s, ctx, p, opLimit, opLimit, func(ctx context.Context) ([]drive.Info, error) {
+		l, n, err := s.list(ctx, p)
+		if err == nil {
+			odd = n
+		}
+		return l, err
+	})
+	return l, odd, err
 }
 
 // begin says that paths are being changed from here: what a look at their folders finds
@@ -106,6 +120,8 @@ func (s *Store) into(parent string) (int64, string, error) {
 	p, err := s.path(n)
 	return n, p, err
 }
+
+var errOdd = errors.New("something in this folder has a name that can't be used on another device, so it can only be moved on its own device")
 
 // ErrNoParent says that the folder something should go in is gone.
 var ErrNoParent = errors.New("the folder this belongs in is gone")
@@ -634,11 +650,11 @@ func (s *Store) Remove(ctx context.Context, id, base string, all bool) error {
 		}
 	}
 	if r.dir && !all {
-		l, err := limited(s, ctx, p, opLimit, opLimit, func(ctx context.Context) ([]drive.Info, error) { return s.fs.List(ctx, p) })
+		l, odd, err := s.listed(ctx, p)
 		if err != nil && !errors.Is(err, drive.ErrNotExist) {
 			return err
 		}
-		if len(l) > 0 {
+		if len(l)+odd > 0 {
 			return drive.ErrNotEmpty
 		}
 	}
@@ -658,12 +674,12 @@ func (s *Store) Remove(ctx context.Context, id, base string, all bool) error {
 func (s *Store) carry(ctx context.Context, r row, from, to string, show func(sent, size int64)) (drive.Info, error) {
 	s.mu.Lock()
 	resumed := s.moving[r.id] == to
-	s.moving[r.id] = to
+	s.note(s.moving, "move", r.id, to)
 	s.mu.Unlock()
 	if !resumed {
 		if _, err := s.stat(ctx, to); err == nil {
 			s.mu.Lock()
-			delete(s.moving, r.id)
+			s.note(s.moving, "move", r.id, "")
 			s.mu.Unlock()
 			return drive.Info{}, drive.ErrExist
 		} else if !errors.Is(err, drive.ErrNotExist) {
@@ -684,15 +700,18 @@ func (s *Store) carry(ctx context.Context, r row, from, to string, show func(sen
 		return i, err
 	}
 	s.mu.Lock()
-	delete(s.moving, r.id)
+	s.note(s.moving, "move", r.id, "")
 	s.mu.Unlock()
 	return i, nil
 }
 
 func (s *Store) carryDir(ctx context.Context, from, to string) (drive.Info, error) {
-	l, err := limited(s, ctx, from, opLimit, opLimit, func(ctx context.Context) ([]drive.Info, error) { return s.fs.List(ctx, from) })
+	l, odd, err := s.listed(ctx, from)
 	if err != nil {
 		return drive.Info{}, err
+	}
+	if odd > 0 { // it would be left behind, and deleted with the folder
+		return drive.Info{}, errOdd
 	}
 	i, err := limited(s, ctx, to, opLimit, opLimit, func(ctx context.Context) (drive.Info, error) { return s.fs.Mkdir(ctx, to) })
 	if errors.Is(err, drive.ErrExist) {
@@ -701,11 +720,30 @@ func (s *Store) carryDir(ctx context.Context, from, to string) (drive.Info, erro
 	if err != nil {
 		return drive.Info{}, err
 	}
+	// Two names that differ in case only can't both be in a folder of every device.
+	slices.SortFunc(l, func(a, b drive.Info) int { return strings.Compare(a.Name, b.Name) })
+	taken := make(map[string]bool, len(l))
 	for _, x := range l {
-		if x.Dir {
-			_, err = s.carryDir(ctx, join(from, x.Name), join(to, x.Name))
-		} else {
-			_, err = s.carryFile(ctx, join(from, x.Name), join(to, x.Name), x.Version(), nil)
+		taken[x.Name] = true
+	}
+	folds := make(map[string]bool, len(l))
+	for _, x := range l {
+		for as, k := x.Name, 2; ; k++ {
+			if !folds[fold(as)] {
+				folds[fold(as)] = true
+				if x.Dir {
+					_, err = s.carryDir(ctx, join(from, x.Name), join(to, as))
+				} else {
+					_, err = s.carryFile(ctx, join(from, x.Name), join(to, as), x.Version(), nil)
+				}
+				// an earlier try can have left another version of it there
+				if !errors.Is(err, drive.ErrExist) || k > 100 {
+					break
+				}
+			}
+			for as = numbered(x.Name, k); taken[as]; k++ {
+				as = numbered(x.Name, k+1)
+			}
 		}
 		if err != nil {
 			return drive.Info{}, err

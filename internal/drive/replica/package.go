@@ -66,18 +66,22 @@ func (s *Store) Seal(ctx context.Context, id string) (Item, error) {
 
 // weigh works out the version of a package from its rows. s.mu is held.
 func (s *Store) weigh(tx querier, id int64) error {
-	h := sha256.New()
-	size, err := s.sum(tx, h, id, "")
+	tree, size, err := s.state(tx, id)
 	if err != nil {
 		return err
 	}
-	tree := "p" + hex.EncodeToString(h.Sum(nil))[:40]
 	r, err := s.any(id)
 	if err != nil || r.tree == tree && r.size == size {
 		return err
 	}
 	r.tree, r.size, r.seq = tree, size, s.next()
 	return r.save(tx)
+}
+
+func (s *Store) state(tx querier, id int64) (tree string, size int64, err error) {
+	h := sha256.New()
+	size, err = s.sum(tx, h, id, "")
+	return "p" + hex.EncodeToString(h.Sum(nil))[:40], size, err
 }
 
 func (s *Store) sum(tx querier, h hash.Hash, id int64, at string) (size int64, err error) {
@@ -161,7 +165,7 @@ func (s *Store) Make(ctx context.Context, parent, name string) (Item, error) {
 			if i, err = s.put(0, dir, m); err == nil {
 				n, _ := parseID(i.ID)
 				s.mu.Lock()
-				s.filling[n] = "new" // and the system isn't told before all of it is there
+				s.note(s.filling, "fill", n, "new") // and the system isn't told before all of it is there
 				_, err = s.db.Exec(`UPDATE items SET pkg=1 WHERE id=?`, n)
 				s.mu.Unlock()
 			}
@@ -191,9 +195,15 @@ func (s *Store) Fill(ctx context.Context, id, base string) (into Item, other boo
 	if err != nil {
 		return Item{}, false, err
 	}
+	s.mu.Lock()
+	if was, ok := s.broke[n]; ok && was != i.Version {
+		again = false // it isn't as the last run left it, so someone else was there too
+	}
+	s.mu.Unlock()
 	if again || i.Version == base {
 		s.mu.Lock()
-		s.filling[n] = base
+		s.note(s.filling, "fill", n, base)
+		delete(s.broke, n)
 		s.mu.Unlock()
 		return i, false, nil
 	}
@@ -206,7 +216,8 @@ func (s *Store) Filled(ctx context.Context, id string) (Item, error) {
 	i, err := s.Seal(ctx, id)
 	if n, ok := parseID(id); ok && err == nil {
 		s.mu.Lock()
-		delete(s.filling, n)
+		s.note(s.filling, "fill", n, "")
+		delete(s.broke, n)
 		s.mu.Unlock()
 	}
 	return i, err

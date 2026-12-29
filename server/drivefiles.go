@@ -72,6 +72,7 @@ func (d *driveFiles) Status() driveStatus {
 // located is what the app answers about the location.
 type located struct {
 	path   string // where it is, or where changes went that weren't sent
+	left   string // where the changes went of one that had to be taken away first
 	unable bool   // this Mac or this copy of the app can't have one
 	why    string
 }
@@ -82,6 +83,7 @@ func (d *driveFiles) ask(extra map[string]any) (located, error) {
 	m, _ := v.(map[string]any)
 	l := located{}
 	l.path, _ = m["path"].(string)
+	l.left, _ = m["left"].(string)
 	l.why, _ = m["why"].(string)
 	l.unable, _ = m["unable"].(bool)
 	return l, err
@@ -141,6 +143,9 @@ func (d *driveFiles) on() error {
 		}
 		d.mu.Lock()
 		d.err = "Netspline can't stand under Locations on this Mac, so the drive is a folder. " + l.why
+		if l.left != "" {
+			d.err += " " + unsentIn(l.left)
+		}
 		d.mu.Unlock()
 		return nil
 	}
@@ -155,6 +160,9 @@ func (d *driveFiles) on() error {
 	ctx, stop := context.WithCancel(context.Background())
 	d.mu.Lock()
 	d.store, d.srv, d.path, d.err, d.stop = st, srv, l.path, "", stop
+	if l.left != "" { // its list is lost, so nobody can say which of them their devices have
+		d.err = "Netspline had to make the drive again. " + unsentIn(l.left)
+	}
 	d.mu.Unlock()
 	go d.moveOver(ctx)
 	go d.watch(ctx)
@@ -177,6 +185,10 @@ func ownCert() (c tls.Certificate, pin string, err error) {
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, hex.EncodeToString(h[:]), nil
 }
 
+func unsentIn(dir string) string {
+	return fmt.Sprintf("Some changes hadn't been sent. They are in %s", dir)
+}
+
 func (d *driveFiles) off() error {
 	if d.old.Status().On {
 		err := d.old.Set(false)
@@ -188,8 +200,8 @@ func (d *driveFiles) off() error {
 	d.mu.Lock()
 	is := d.store != nil
 	d.mu.Unlock()
-	if !is {
-		return nil
+	if !is { // one can be there all the same: it didn't come back when Netspline started
+		return d.sweep()
 	}
 	l, err := d.ask(map[string]any{"on": false})
 	if err != nil {
@@ -209,7 +221,7 @@ func (d *driveFiles) off() error {
 	d.mu.Lock()
 	d.path, d.err = "", ""
 	if l.path != "" {
-		d.err = fmt.Sprintf("Some changes hadn't been sent. They are in %s", l.path)
+		d.err = unsentIn(l.path)
 	} else if es, _ := filepath.Glob(filepath.Join(d.old.dir, "outbox", "*.data")); len(es) > 0 {
 		d.err = "Some changes from the earlier drive couldn't be sent. They are kept, and sent when the drive is on again"
 	}
@@ -225,13 +237,17 @@ func (d *driveFiles) clear() {
 	if p := d.a.acct.phaseNow(); p != phaseWelcome && p != phaseRemoved && p != phaseReady {
 		return // on its way back
 	}
+	_ = d.sweep()
+}
+
+func (d *driveFiles) sweep() error {
 	if _, err := os.Stat(d.dir); err != nil {
-		return
+		return nil
 	}
 	l, err := d.ask(map[string]any{"on": false})
 	if err != nil {
 		log.Printf("drive: the location in Finder couldn't be removed: %v", err)
-		return
+		return err
 	}
 	if l.path != "" {
 		if st, err := replica.Open(nowhereFS{}, replica.Options{File: filepath.Join(d.dir, "files.db"), Spool: filepath.Join(d.dir, "sending")}); err == nil {
@@ -242,12 +258,14 @@ func (d *driveFiles) clear() {
 		}
 	}
 	_ = os.RemoveAll(d.dir)
+	d.mu.Lock()
+	d.err = ""
 	if l.path != "" {
-		d.mu.Lock()
-		d.err = fmt.Sprintf("Some changes hadn't been sent. They are in %s", l.path)
-		d.mu.Unlock()
+		d.err = unsentIn(l.path)
 	}
+	d.mu.Unlock()
 	d.a.acct.changed()
+	return nil
 }
 
 // finderFS is the same files for a list that is quick to look at every folder again.

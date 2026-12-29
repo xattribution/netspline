@@ -49,6 +49,7 @@ func openDB(file string) (*sql.DB, error) {
 			`CREATE INDEX IF NOT EXISTS items_seq ON items(seq)`,
 			`CREATE INDEX IF NOT EXISTS items_fid ON items(fid) WHERE fid<>''`,
 			`CREATE TABLE IF NOT EXISTS sending (path TEXT PRIMARY KEY, sum TEXT NOT NULL, note TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID`,
+			`CREATE TABLE IF NOT EXISTS unfinished (kind TEXT NOT NULL, id INTEGER NOT NULL, what TEXT NOT NULL, PRIMARY KEY(kind,id)) WITHOUT ROWID`,
 			`INSERT OR IGNORE INTO items(id,parent,name,shown,dir,size,mtime,ro,fid,key,seq,gone,listed,stale) VALUES(1,0,'','',1,0,0,1,'','',0,0,0,0)`,
 		} {
 			if _, err := db.Exec(q); err != nil {
@@ -91,7 +92,50 @@ func (s *Store) load() error {
 	}
 	s.seq = max(s.seq, s.floor()) // the last change may have been one that is forgotten
 	s.told = s.seq
+	if err := s.unfinished(); err != nil {
+		return err
+	}
 	return s.forgetGone()
+}
+
+// unfinished reads what an earlier run was in the middle of.
+func (s *Store) unfinished() error {
+	rs, err := s.db.Query(`SELECT kind,id,what FROM unfinished`)
+	if err != nil {
+		return err
+	}
+	for rs.Next() {
+		var kind, what string
+		var id int64
+		if err = rs.Scan(&kind, &id, &what); err != nil {
+			break
+		}
+		if kind == "move" {
+			s.moving[id] = what
+		} else {
+			s.filling[id] = what
+		}
+	}
+	err = errOr(err, rs.Err())
+	rs.Close() // there is only one connection
+	for id, what := range s.filling {
+		if err == nil && what != "new" {
+			s.broke[id], _, err = s.state(s.db, id)
+		}
+	}
+	return err
+}
+
+// note keeps in m, and through a restart, that something was begun with an item; "" ends that.
+// s.mu is held.
+func (s *Store) note(m map[int64]string, kind string, id int64, what string) {
+	if what == "" {
+		delete(m, id)
+		_, _ = s.db.Exec(`DELETE FROM unfinished WHERE kind=? AND id=?`, kind, id)
+		return
+	}
+	m[id] = what
+	_, _ = s.db.Exec(`INSERT OR REPLACE INTO unfinished(kind,id,what) VALUES(?,?,?)`, kind, id, what)
 }
 
 const keepGone = 20000 // of what is gone, this many are remembered
