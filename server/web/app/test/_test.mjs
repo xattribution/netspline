@@ -447,7 +447,17 @@ await test('viewer: what can\u2019t be shown is opened in the computer\u2019s ow
   await v.getByRole('button', { name: 'Open', exact: true }).click();
   await until(() => w.viewed?.path === 'Documents/Plan.dwg' && w.viewed.device === 'd-desk', 'the program is asked to open it'); await p.getByText('Opened Plan.dwg', { exact: true }).waitFor();
   await go('#/files/d-nas/Documents?open=Old.docx'); await v.getByText('can\u2019t show this kind of file yet. Update the app there.').waitFor();
-  await v.getByRole('button', { name: 'Open', exact: true }).click(); await p.getByText('Opened a copy of Old.docx').waitFor();
+  await v.getByRole('button', { name: 'Open', exact: true }).click(); await p.getByText('Opened a copy of Old.docx').first().waitFor();
+});
+await test('viewer: in the app\u2019s window a file that can\u2019t be shown goes to its program by itself, once, and only when it was chosen', { size: [700, 800], hash: '#/files/d-desk/Documents', before: w => { w.shell = true; const d = w.ds.find(d => d.id === 'd-desk'); d.tree.set('Documents', { dir: true, size: 0, mtime: 1.79e9 }); for (const n of ['Plan.dwg', 'Plan 2.dwg']) d.tree.set(`Documents/${n}`, { dir: false, size: 900, mtime: 1.79e9 }); } }, async ({ p, w }) => {
+  const v = p.locator('.viewer');
+  await p.locator('main').getByText('Plan.dwg', { exact: true }).first().click();
+  await until(() => w.viewed?.path === 'Documents/Plan.dwg', 'the program gets it');
+  await p.getByText('Opened Plan.dwg', { exact: true }).first().waitFor();
+  w.viewed = null;
+  await v.locator('.nav-prev:enabled, .nav-next:enabled').first().click();
+  await p.locator('#v-name', { hasText: 'Plan 2.dwg' }).waitFor(); await v.getByText('There\u2019s no preview for this kind of file').waitFor();
+  await p.waitForTimeout(400); assert.equal(w.viewed, null, 'nothing opens on the way through a folder');
 });
 await test('viewer: a form takes its place, never a second dialog on top', { hash: '#/files/d-desk/Documents?open=export.js' }, async ({ p, w, btn }) => {
   const v = p.locator('.viewer'), n = () => p.locator('dialog[open]').count();

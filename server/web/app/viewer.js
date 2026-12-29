@@ -57,6 +57,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
     stage, prev, next);
   const cur = () => items[i];
   const here = t => (S.state?.shell ? t.replace('his browser', 'his app') : t); // the app's window is a browser, and nobody knows
+  let handed = ''; // the file that was given to the computer's own program last
   let ctl, done = false, pic = null, player = null, media = null, kind = '', ahead = [];
 
   async function drop() {
@@ -98,7 +99,16 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
     const ready = () => { clearTimeout(wait); stage.classList.remove('waiting'); };
     token.addEventListener('abort', ready);
     const swap = el => { if (!token.aborted) { ready(); put(stage, el); if (way && el.classList?.contains('photo')) el.classList.add(way > 0 ? 'from-right' : 'from-left'); } };
-    const cant = (why, ...rest) => swap(none(dev, e, why, ...rest));
+    const cant = (why, ...rest) => {
+      const n = none(dev, e, why, ...rest);
+      swap(n);
+      // in the app's window the computer's own program gets it without another question, if someone
+      // chose this very file: not on the way through a folder, and not when the app starts with it
+      const b = n.querySelector('.none-do .primary');
+      if (token.aborted || way || !S.state?.shell || !b || handed === spot(dev, e) || why === lost || !navigator.userActivation?.hasBeenActive) return;
+      handed = spot(dev, e);
+      if (b.classList.contains('hand')) openOutside(dev, e, b);
+    };
     const lost = `${nameOf(dev)} didn\u2019t send this file, or it\u2019s damaged.`;
     const try_ = fn => fn().then(el => (el ? swap(el) : cant('')), x => { if (x.name !== 'AbortError' && !token.aborted) cant(x.said || (x.message === 'gone' ? `${nameOf(dev)} didn\u2019t send this file.` : 'This file is damaged, or it\u2019s of another kind than its name says.')); });
     wake();
@@ -206,7 +216,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
   const none = (dev, e, why) => {
     const mine = !!S.state?.shell, small = hasSmall(e) && kind !== 'image';
     return h('div', { class: 'none' }, small ? h('img', { class: 'none-pic', alt: '', src: picture(dev, e, 'screen'), onerror: ev => ev.target.replaceWith(icon(kindIcon(e))) }) : icon(kindIcon(e)), h('h3', {}, e.name), h('p', {}, why || 'There\u2019s no preview for this kind of file.'), h('p', { class: 'note' }, `${size(e.size)}, changed ${when(e.mtime)}`),
-      h('div', { class: 'none-do' }, mine && e.size > 0 && btn('Open', ev => openOutside(dev, e, ev.currentTarget), { ic: 'open', cls: 'primary' }), btn('Download', () => download(dev, [e]), { ic: 'download', cls: mine ? '' : 'primary' })));
+      h('div', { class: 'none-do' }, mine && e.size > 0 && btn('Open', ev => openOutside(dev, e, ev.currentTarget), { ic: 'open', cls: 'primary hand' }), btn('Download', () => download(dev, [e]), { ic: 'download', cls: mine ? '' : 'primary' })));
   };
   // one line over the file, with at most one thing to do
   function told(what, action, fn) {
