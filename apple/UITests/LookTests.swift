@@ -80,8 +80,10 @@ import XCTest
         }
         func lands(_ name: String, _ folder: String) {
             XCTAssertTrue(app.navigationBars[folder].waitForExistence(timeout: 10), "\(folder) opens")
-            let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND identifier != 'BackButton' AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
-            XCTAssertTrue(e.waitForExistence(timeout: 10) && e.isHittable && e.frame.minY > 90 && e.frame.maxY < app.frame.maxY - 60, "\(name) is in view: \(e.exists ? "\(e.frame)" : "not there")")
+            let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue))
+            _ = all.firstMatch.waitForExistence(timeout: 10)
+            let places = all.allElementsBoundByIndex.filter(\.isHittable).map(\.frame) // the way back can have the same name
+            XCTAssertTrue(places.contains { $0.minY > 90 && $0.maxY < app.frame.maxY - 60 }, "\(name) is in view: \(places)")
         }
         for look in ["Icons", "List"] {
             app.launch() // the keyboard of the search lies over the bar

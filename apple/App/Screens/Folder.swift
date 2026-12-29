@@ -137,8 +137,8 @@ struct FolderView: View {
             List(selection: $chosen) {
                 ForEach(entries) { e in
                     EntryRow(device: spot.device, entry: e)
+                        .modifier(Lit(on: landing.lit.contains(e.id), row: true))
                         .tag(e.id)
-                        .listRowBackground(landing.lit.contains(e.id) ? LitRow() : nil)
                         .accessibilityFocused($spoken, equals: e.id)
                         .swipeActions { if writable { Button("Delete", systemImage: "trash", role: .destructive) { delete([e]) } } }
                         .swipeActions(edge: .leading) { if links { Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, e) }.tint(.accentColor) } }

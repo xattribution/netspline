@@ -102,31 +102,23 @@ enum Pulse {
     }
 }
 
-/// The picture of a file in the icons: it lights up and swells a little.
+/// Something lights up: the picture of a file in the icons, which also swells a little, or a row
+/// of a list. The background a list has for its rows shows no animation, so it is in the row.
 struct Lit: ViewModifier {
     let on: Bool
     var radius = 12.0
+    /// A row, lit as far as its edges and not swelling.
+    var row = false
     @State private var glow = 0.0
     @Environment(\.accessibilityReduceMotion) private var still
 
     func body(content: Content) -> some View {
         content
-            .overlay { if on { RoundedRectangle(cornerRadius: radius).fill(.tint).opacity(glow * Pulse.strength).allowsHitTesting(false) } }
-            .scaleEffect(still ? 1 : 1 + 0.05 * glow)
+            .overlay { if on { RoundedRectangle(cornerRadius: radius).fill(.tint).opacity(glow * Pulse.strength).padding(.horizontal, row ? -12 : 0).padding(.vertical, row ? -8 : 0).allowsHitTesting(false) } }
+            .scaleEffect(still || row ? 1 : 1 + 0.05 * glow)
             .task(id: on) { if on { await Pulse.run(still: still) { glow = $0 } } }
     }
 }
-
-#if os(iOS)
-/// Behind a row that lights up.
-struct LitRow: View {
-    @State private var glow = 0.0
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        Rectangle().fill(.tint).opacity(glow * Pulse.strength).task { await Pulse.run(still: still) { glow = $0 } }
-    }
-}
-#endif
 
 extension Model {
     func title(_ s: Spot) -> String { s.path.isEmpty ? name(s.device) : s.name }
