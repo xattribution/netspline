@@ -247,6 +247,14 @@ function place(box, at, gap = 4) {
 
 // menu opens a list of actions: [label, icon, fn, {danger, checked, sep}]. On a phone it is a bottom sheet.
 export function menu(at, items, title) {
+  // Where the right button opens a menu when it goes down (Linux, Mac), letting go of it would
+  // count as a click beside the menu and close it. So it opens once the button is up.
+  const ev = window.event;
+  if (ev?.type === 'contextmenu' && ev.buttons) {
+    const up = new AbortController();
+    for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { up.abort(); setTimeout(() => menu(at, items, title)); }, { capture: true, signal: up.signal });
+    return;
+  }
   $('.menu')?.hidePopover?.();
   const back = document.activeElement;
   const m = h('div', { class: 'menu', role: 'menu', popover: 'auto', 'aria-label': title || 'Actions' },
