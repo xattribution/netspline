@@ -334,7 +334,7 @@ func (a *App) handleCollection(w http.ResponseWriter, r *http.Request, s Share, 
 	} else {
 		e := entryFromInfo(sub, info)
 		pg.File = &e
-		pg.Preview = previewKind(e)
+		pg.Preview = showKind(e)
 		if dir := cleanRel(path.Dir(sub)); dir == "" {
 			var all []Entry
 			for _, c := range a.sources(s, owner) {

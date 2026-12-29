@@ -550,12 +550,12 @@ func TestEditToolsKeepToTheirFolders(t *testing.T) {
 
 func TestSharePageShowsWhatItCan(t *testing.T) {
 	e := setup(t)
-	for _, n := range []string{"trip.heic", "trip.jpg"} {
+	for _, n := range []string{"trip.heic", "trip.jpg", "trip.avif"} {
 		_ = os.WriteFile(filepath.Join(e.data, "PROJECTS/lamp", n), []byte("x"), 0o644)
 	}
 	s := e.share(map[string]any{"path": "PROJECTS/lamp"})
 	_, b := publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID)
-	if page := string(b); !strings.Contains(page, "thumb?p=trip.jpg") || strings.Contains(page, "thumb?p=trip.heic") {
+	if page := string(b); !strings.Contains(page, "thumb?p=trip.jpg") || !strings.Contains(page, "thumb?p=trip.heic") || strings.Contains(page, "thumb?p=trip.avif") {
 		t.Error("a picture there is no small version of is asked for all the same")
 	}
 	if _, b = publicGet(t, http.DefaultClient, e.srv.URL+"/s/"+s.ID+"?p=sub/inner.txt"); !strings.Contains(string(b), `data-text="/s/`+s.ID+`/raw?p=sub`) {

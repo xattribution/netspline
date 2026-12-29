@@ -1,0 +1,428 @@
+package media
+
+import (
+	"bytes"
+	"encoding/binary"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func load(t testing.TB, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func openTest(t testing.TB, name string) (*File, *bytes.Reader) {
+	t.Helper()
+	b := load(t, name)
+	r := bytes.NewReader(b)
+	f, err := Open(r, int64(len(b)), name)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return f, r
+}
+
+// run is what one track's part of a piece says.
+type run struct {
+	start     uint64
+	total     uint64
+	count     int
+	bytes     int
+	key       bool
+	low, high int64 // of the times things are shown at
+}
+
+func readPiece(t *testing.T, b []byte) map[uint32]run {
+	t.Helper()
+	out := map[uint32]run{}
+	var mdat int
+	at := 0
+	boxes(b, func(k string, x []byte) bool {
+		if k == "moof" {
+			at = 8 + len(x)
+		}
+		if k == "mdat" {
+			mdat = len(x)
+		}
+		return false
+	})
+	sum := 0
+	boxes(b, func(k string, x []byte) bool {
+		if k != "moof" {
+			return false
+		}
+		boxes(x, func(k string, x []byte) bool {
+			if k != "traf" {
+				return false
+			}
+			var id uint32
+			var r run
+			boxes(x, func(k string, x []byte) bool {
+				switch k {
+				case "tfhd":
+					id = binary.BigEndian.Uint32(x[4:])
+				case "tfdt":
+					r.start = binary.BigEndian.Uint64(x[4:])
+				case "trun":
+					n := int(binary.BigEndian.Uint32(x[4:]))
+					if off := int(binary.BigEndian.Uint32(x[8:])); off != at+8+sum {
+						t.Errorf("track %d begins at %d, its data at %d", id, off, at+8+sum)
+					}
+					r.count, r.low = n, 1<<62
+					when := int64(r.start)
+					for i := range n {
+						s := x[12+16*i:]
+						d, size, flags, shift := binary.BigEndian.Uint32(s), binary.BigEndian.Uint32(s[4:]), binary.BigEndian.Uint32(s[8:]), int32(binary.BigEndian.Uint32(s[12:]))
+						if i == 0 {
+							r.key = flags&0x10000 == 0
+						}
+						r.low, r.high = min(r.low, when+int64(shift)), max(r.high, when+int64(shift))
+						r.total, r.bytes, when = r.total+uint64(d), r.bytes+int(size), when+int64(d)
+					}
+					sum += r.bytes
+				}
+				return false
+			})
+			out[id] = r
+			return false
+		})
+		return false
+	})
+	if sum != mdat {
+		t.Errorf("%d bytes are listed and %d are there", sum, mdat)
+	}
+	return out
+}
+
+func TestPieces(t *testing.T) {
+	for _, c := range []struct {
+		name, box string
+		kinds     string // of its tracks
+		video     string // the codec as a browser asks for it
+		pictures  int
+		samples   int // of sound; within one frame
+	}{
+		{"film.mkv", "Matroska", "h264 ac3 aac utf8 utf8", "avc1.", 90, 9 * 48000},
+		{"camera.mts", "MPEG transport stream", "h264 ac3", "avc1.", 90, 9 * 48000},
+		{"h264-mp3.avi", "AVI", "h264 mp3", "avc1.", 90, 9 * 48000},
+		{"old-divx.avi", "AVI", "mpeg4 mp3", "", 0, 9 * 48000},
+		{"hevc-10bit.mov", "QuickTime", "hevc aac", "hvc1.2.4.", 90, 9 * 48000},
+		{"vp9-opus.webm", "WebM", "vp9 opus", "vp09.00.", 90, 9 * 48000},
+		{"flash.flv", "Flash video", "h264 aac", "avc1.", 90, 9 * 44100},
+		{"h264-aac.mp4", "MP4", "h264 aac", "avc1.", 90, 9 * 48000},
+		{"lossless-alac.m4a", "MP4", "alac", "", 0, 3 * 44100},
+		{"film.ac3", "Dolby Digital", "ac3", "", 0, 3 * 44100},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f, r := openTest(t, c.name)
+			var kinds []string
+			for _, x := range f.Tracks {
+				k := x.kind
+				if k == "adts" {
+					k = "aac"
+				}
+				kinds = append(kinds, k)
+			}
+			if f.Box != c.box || strings.Join(kinds, " ") != c.kinds {
+				t.Errorf("%s with %v", f.Box, kinds)
+			}
+			p := Pick{Video: f.first(Video), Audio: f.first(Audio)}
+			if p.Video != nil && !strings.HasPrefix(p.Video.Codec, c.video) || c.video == "" && p.Video != nil && p.Video.Codec != "" {
+				t.Errorf("video %q", p.Video.Codec)
+			}
+			if c.pictures == 0 {
+				p.Video = nil
+			}
+			p.Flac = p.Audio.As != ""
+			var b bytes.Buffer
+			if err := f.Setup(&b, r, p); err != nil {
+				t.Fatal(err)
+			}
+			pictures, samples, last := 0, 0, map[uint32]uint64{}
+			for n := range f.Pieces {
+				b.Reset()
+				if err := f.Piece(&b, r, n, p); err != nil {
+					t.Fatal(n, err)
+				}
+				got := readPiece(t, b.Bytes())
+				if v, ok := got[1]; p.Video != nil && (!ok || !v.key) {
+					t.Errorf("piece %d doesn't begin with a whole picture", n)
+				}
+				for id, x := range got { // one ends where the next begins
+					slack := uint64(videoScale / 5)
+					if id == 2 {
+						slack = 1600
+					}
+					if n > 0 && (x.start+slack < last[id] || x.start > last[id]+slack) {
+						t.Errorf("piece %d of track %d begins at %d, the one before ended at %d", n, id, x.start, last[id])
+					}
+					last[id] = x.start + x.total
+				}
+				pictures += got[1].count
+				samples += int(got[2].total)
+			}
+			if pictures != c.pictures {
+				t.Errorf("%d pictures, not %d", pictures, c.pictures)
+			}
+			if d := samples - c.samples; d < -3200 || d > 4096 {
+				t.Errorf("%d samples of sound, not %d", samples, c.samples)
+			}
+		})
+	}
+}
+
+// Sound that is decoded here comes back whole: nothing is lost where two pieces meet, and
+// lossless sound stays what it was.
+func TestSoundIsWhole(t *testing.T) {
+	f, r := openTest(t, "lossless-alac.m4a")
+	got := decodeAll(t, f, r)
+	// the same tone the sample was made of, one channel copied to both
+	if len(got) != 2 || !slices.Equal(got[0], got[1]) {
+		t.Fatal("two channels that differ")
+	}
+	peak := int32(0)
+	for _, v := range got[0] {
+		peak = max(peak, v, -v)
+	}
+	if peak < 1000 || peak > 32767 {
+		t.Error("the loudest sample is", peak)
+	}
+	// one frame alone against the same frame out of the run
+	d := f.first(Audio).sounder()
+	i := 0
+	for n := range f.Pieces {
+		_ = f.c.each(r, n, func(*Track) bool { return true }, func(x frame) error {
+			s, err := d.decode(x.data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(s.ch[0], got[0][i:i+len(s.ch[0])]) {
+				t.Fatal("packed and unpacked differ at", i)
+			}
+			i += len(s.ch[0])
+			return nil
+		}, func() bool { return false })
+	}
+	if i != len(got[0]) {
+		t.Error(i, "samples went in and", len(got[0]), "came out")
+	}
+	// AC-3 decoded piece by piece is AC-3 decoded in one go
+	f, r = openTest(t, "film.mkv")
+	got = decodeAll(t, f, r)
+	d, i = f.first(Audio).sounder(), 0
+	for n := range f.Pieces {
+		_ = f.c.each(r, n, func(x *Track) bool { return x == f.first(Audio) }, func(x frame) error {
+			s, err := d.decode(x.data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for c := range s.ch {
+				if !slices.Equal(s.ch[c], got[c][i:i+len(s.ch[c])]) {
+					t.Fatalf("piece %d: a click at sample %d", n, i)
+				}
+			}
+			i += len(s.ch[0])
+			return nil
+		}, func() bool { return false })
+	}
+}
+
+func decodeAll(t *testing.T, f *File, r *bytes.Reader) (out [][]int32) {
+	a := f.first(Audio)
+	for n := range f.Pieces {
+		var fs []frame
+		past, after := false, 0
+		_ = f.c.each(r, n, func(x *Track) bool { return x == a }, func(x frame) error {
+			if past {
+				after++
+			}
+			fs = append(fs, x)
+			return nil
+		}, func() bool { past = true; return after < a.warm() })
+		g, err := flacFragment(a, fs, n > 0, a.warm())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range g.data {
+			s := unflac(t, b)
+			if out == nil {
+				out = make([][]int32, len(s))
+			}
+			for c := range s {
+				out[c] = append(out[c], s[c]...)
+			}
+		}
+	}
+	return
+}
+
+// unflac reads the frames flacFrame writes, by FLAC's own description.
+func unflac(t *testing.T, b []byte) [][]int32 {
+	t.Helper()
+	d := uint16(0)
+	for _, x := range b[:len(b)-2] {
+		d = d<<8 ^ crc16[byte(d>>8)^x]
+	}
+	if d != binary.BigEndian.Uint16(b[len(b)-2:]) {
+		t.Fatal("the check sum is wrong")
+	}
+	r := bitReader{b: b, at: 16 + 8}
+	ch, depth := int(r.take(4))+1, map[uint32]int{1: 8, 4: 16, 6: 24}[r.take(3)]
+	r.skip(1 + 32)
+	n := int(r.take(16)) + 1
+	r.skip(8)
+	sign := func(v uint32, n int) int32 { return int32(v<<(32-n)) >> (32 - n) }
+	out := make([][]int32, ch)
+	for c := range out {
+		x := make([]int32, n)
+		kind := r.take(8) >> 1
+		switch {
+		case kind == 0:
+			v := sign(r.take(depth), depth)
+			for i := range x {
+				x[i] = v
+			}
+		case kind == 1:
+			for i := range x {
+				x[i] = sign(r.take(depth), depth)
+			}
+		default:
+			order := int(kind) - 8
+			for i := range order {
+				x[i] = sign(r.take(depth), depth)
+			}
+			r.skip(2)
+			parts := r.take(4)
+			size := n >> parts
+			for p := range 1 << parts {
+				k := int(r.take(5))
+				for i := p * size; i < (p+1)*size; i++ {
+					if i < order {
+						continue
+					}
+					q := uint32(0)
+					for r.take(1) == 0 && !r.bad {
+						q++
+					}
+					u := q<<k | r.take(k)
+					e := int32(u>>1) ^ -int32(u&1)
+					switch order {
+					case 1:
+						e += x[i-1]
+					case 2:
+						e += 2*x[i-1] - x[i-2]
+					case 3:
+						e += 3*x[i-1] - 3*x[i-2] + x[i-3]
+					case 4:
+						e += 4*x[i-1] - 6*x[i-2] + 4*x[i-3] - x[i-4]
+					}
+					x[i] = e
+				}
+			}
+		}
+		out[c] = x
+	}
+	if r.bad {
+		t.Fatal("the frame ends too soon")
+	}
+	return out
+}
+
+func TestSubtitles(t *testing.T) {
+	f, r := openTest(t, "film.mkv")
+	var all []Line
+	for n := range f.Pieces {
+		l, err := f.Lines(r, n, f.Tracks[4])
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, l...)
+	}
+	if len(all) != 5 && len(all) != 6 || all[1].Text != "Line 2 auf Deutsch, für alle" || all[1].From != 2 || all[1].Secs != 1.8 {
+		t.Errorf("%+v", all)
+	}
+	for in, want := range map[string]string{"<i>Hello</i>\r\n<font color=\"red\">you</font>": "Hello\nyou", "3 < 4": "3 < 4", "a &amp; b": "a & b", "<b": "<b"} {
+		if got := Words(in); got != want {
+			t.Errorf("%q became %q", in, got)
+		}
+	}
+	if got := unASS(`{\an8}One\NTwo{\b1} three`); got != "One\nTwo three" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestCovers(t *testing.T) {
+	for _, n := range []string{"cover.mp3", "cover.flac", "cover.m4a"} {
+		b := load(t, n)
+		if c := Cover(bytes.NewReader(b), int64(len(b))); !bytes.HasPrefix(c, []byte("\xff\xd8\xff")) {
+			t.Errorf("%s: %.10q", n, c)
+		}
+	}
+}
+
+func TestBrokenOff(t *testing.T) {
+	whole := load(t, "film.mkv")
+	b := whole[:len(whole)/2] // without the list at the end
+	r := bytes.NewReader(b)
+	f, err := Open(r, int64(len(b)), "film.mkv")
+	if err != nil || len(f.Pieces) == 0 {
+		t.Fatal(err)
+	}
+	var w bytes.Buffer
+	if err := f.Piece(&w, r, 0, Pick{Video: f.first(Video)}); err != nil || readPiece(t, w.Bytes())[1].count < 20 {
+		t.Error("the first half of it doesn't play", err)
+	}
+	b = load(t, "hevc-10bit.mov")
+	if _, err := Open(bytes.NewReader(b[:len(b)/2]), int64(len(b)/2), "x.mp4"); err != ErrCut {
+		t.Error("an MP4 without its end:", err)
+	}
+}
+
+// Whatever is in a file, reading it ends, soon and with an error at worst.
+func TestDamagedFiles(t *testing.T) {
+	all, _ := filepath.Glob("testdata/*")
+	rnd := rand.New(rand.NewSource(1))
+	for _, p := range all {
+		whole := load(t, filepath.Base(p))
+		began := time.Now()
+		for i := range 60 {
+			b := bytes.Clone(whole)
+			for range 1 + rnd.Intn(30) {
+				at := rnd.Intn(len(b))
+				if i%2 == 0 {
+					at = rnd.Intn(min(len(b), 2000)) // where most of the numbers are
+				}
+				b[at] = byte(rnd.Intn(256))
+			}
+			if i%5 == 0 {
+				b = b[:rnd.Intn(len(b))]
+			}
+			r := bytes.NewReader(b)
+			_ = Cover(r, int64(len(b)))
+			f, err := Open(r, int64(len(b)), p)
+			if err != nil {
+				continue
+			}
+			pick := Pick{Video: f.first(Video), Audio: f.first(Audio)}
+			pick.Flac = pick.Audio != nil && pick.Audio.As != ""
+			_ = f.Setup(new(bytes.Buffer), r, pick)
+			for n := range min(len(f.Pieces), 3) {
+				_ = f.Piece(new(bytes.Buffer), r, n, pick)
+			}
+			_, _ = f.Still(r, .5)
+		}
+		if d := time.Since(began); d > 40*time.Second {
+			t.Errorf("%s: %v", p, d)
+		}
+	}
+}

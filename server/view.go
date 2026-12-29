@@ -443,6 +443,35 @@ func (a *App) look(w http.ResponseWriter, r *http.Request, action string, f look
 	map[string]func(http.ResponseWriter, *http.Request, lookAt){"thumb": a.servePicture, "media": a.serveMedia, "paper": a.servePaper}[action](w, r, f)
 }
 
+// showKind is how the page behind a link shows a file: the kinds of web/app/show.js, except
+// that a picture no browser shows itself is "made", for it needs one made here.
+func showKind(e Entry) string {
+	in := func(l string) bool { return strings.Contains(" "+l+" ", " "+e.Ext+" ") }
+	switch {
+	case picture.Plain[e.Ext]:
+		return "image"
+	case e.Kind == "image" && picture.Exts[e.Ext]:
+		return "made"
+	case e.Kind == "video":
+		return "video"
+	case e.Kind == "audio":
+		return "audio"
+	case e.Ext == "pdf":
+		return "pdf"
+	case paper.Exts[e.Ext] && !in("gz bz2 xz") || strings.HasSuffix(strings.ToLower(strings.TrimSuffix(e.Name, "."+e.Ext)), ".tar"):
+		return "paper"
+	case in("pages numbers key"):
+		return "cover"
+	case in("ttf otf woff woff2"):
+		return "font"
+	case in("stl obj 3mf") && e.Size < 200<<20:
+		return "model"
+	case e.Kind == "code" || in("txt md csv tsv log srt vtt ass"):
+		return "text"
+	}
+	return ""
+}
+
 // lookKeys are what such a question may say, and nothing else of it goes on to a device.
 var lookKeys = []string{"size", "what", "n", "v", "a", "s", "flac", "part"}
 

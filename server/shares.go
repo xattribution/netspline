@@ -19,6 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -800,7 +801,7 @@ type sharePage struct {
 	Crumbs    []crumb
 	Entries   []Entry
 	File      *Entry
-	Preview   string // image | video | audio | pdf | text | ""
+	Preview   string // showKind
 	State     string
 	NeedPW    bool
 	PWError   bool
@@ -821,6 +822,15 @@ func (p sharePage) At(sub, action string) string {
 		u += "?p=" + url.QueryEscape(sub)
 	}
 	return u
+}
+
+// With is At with one more thing to say.
+func (p sharePage) With(sub, action, more string) string {
+	if u := p.At(sub, action); sub != "" {
+		return u + "&" + more
+	} else {
+		return u + "?" + more
+	}
 }
 
 func (p sharePage) Here() string { return path.Base(p.Sub) }
@@ -980,7 +990,7 @@ func (a *App) handleShare(w http.ResponseWriter, r *http.Request) {
 	s.State = a.shareStateFor(&s, owner)
 	// A browser that was already counted for a file may keep fetching it after the
 	// limit is reached (resuming, seeking in a video).
-	resuming := s.State == "used-up" && (action == "dl" || action == "raw") && a.resumeOK(r, s, cleanRel(r.URL.Query().Get("p")))
+	resuming := s.State == "used-up" && slices.Contains([]string{"dl", "raw", "thumb", "media", "paper"}, action) && a.resumeOK(r, s, cleanRel(r.URL.Query().Get("p")))
 	if s.State != "active" && !resuming {
 		a.renderShare(w, http.StatusGone, sharePage{S: s, State: s.State, Title: s.Label})
 		return
@@ -1108,7 +1118,7 @@ func (a *App) pageOf(s Share, sub string, p linkPage) sharePage {
 	if p.Entry.IsDir {
 		pg.Entries = p.Entries
 	} else {
-		pg.File, pg.Preview = &p.Entry, previewKind(p.Entry)
+		pg.File, pg.Preview = &p.Entry, showKind(p.Entry)
 		pg.beside(p.Entries)
 	}
 	return pg
@@ -1212,6 +1222,7 @@ func (a *App) countDownload(s Share) bool {
 	return n == 1
 }
 
+// previewKind is what the phone apps go by. The pages here show more: showKind.
 func previewKind(e Entry) string {
 	switch e.Kind {
 	case "image":
@@ -1242,7 +1253,7 @@ func previewKind(e Entry) string {
 func (a *App) renderShare(w http.ResponseWriter, code int, pg sharePage) {
 	pg.MaxUpload = a.maxUploadBytes()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'")
 	w.WriteHeader(code)
 	if err := visitTmpl.ExecuteTemplate(w, "visit.html", pg); err != nil {
 		log.Printf("share template: %v", err)

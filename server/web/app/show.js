@@ -127,7 +127,8 @@ export function photo({ srcs, alt, ready = () => {}, failed = () => {}, step, ta
 // ---- text ----
 
 const CHUNK = 128 << 10, OVER = 16 << 10, LIVE = 12; // bytes of a part, of its last line, and parts that stay
-// text shows a file of any length: only the parts near the screen are fetched and kept.
+// text shows a file of any length: only the parts near the screen are fetched and kept,
+// and not those someone only scrolls past.
 export async function text(src, bytes, { signal, label }) {
   const part = async (a, z) => { const r = await fetch(src, { signal, headers: { Range: `bytes=${a}-${z - 1}` } }); if (!r.ok) throw new Error('gone'); const b = new Uint8Array(await r.arrayBuffer()); return r.status === 206 || !a ? b.subarray(0, z - a) : b.subarray(a, z); };
   const first = await part(0, Math.min(CHUNK + OVER, Math.max(bytes, 1)));
@@ -149,19 +150,19 @@ export async function text(src, bytes, { signal, label }) {
     const k = t.indexOf('\n');
     return (s + (k < 0 ? '' : t.slice(0, k + 1))).replace(/\r\n?/g, '\n');
   };
-  let tall = 0;
-  const near = new Set(), watch = new IntersectionObserver(es => { for (const e of es) { const i = parts.indexOf(e.target); if (e.isIntersecting) { near.add(i); fill(i); } else near.delete(i); } tidy(); }, { root: box, rootMargin: '1200px' });
+  const near = new Set(), watch = new IntersectionObserver(es => { for (const e of es) { const i = parts.indexOf(e.target); if (e.isIntersecting) { near.add(i); setTimeout(() => near.has(i) && fill(i), 90); } else near.delete(i); } tidy(); }, { root: box, rootMargin: '1200px' });
   async function fill(i) {
     const p = parts[i];
     if (p.dataset.on) return;
     p.dataset.on = 1;
-    try { p.textContent = await lines(i); p.style.height = ''; if (!i) { tall = p.offsetHeight; for (const q of parts) if (!q.dataset.on) q.style.height = `${tall}px`; } } catch (x) { delete p.dataset.on; if (!signal.aborted) p.textContent = 'This part didn\u2019t arrive. Scroll away and back to try again.'; }
+    try { p.textContent = await lines(i); p.style.height = ''; } catch (x) { delete p.dataset.on; if (!signal.aborted) p.textContent = 'This part didn\u2019t arrive. Scroll away and back to try again.'; }
   }
   function tidy() { const on = parts.flatMap((p, i) => (p.dataset.on && !near.has(i) ? [i] : [])); if (on.length <= LIVE || !near.size) return; const c = [...near][0]; on.sort((a, b) => Math.abs(b - c) - Math.abs(a - c)); for (const i of on.slice(0, on.length - LIVE)) { const p = parts[i]; p.style.height = `${p.offsetHeight}px`; p.textContent = ''; delete p.dataset.on; } }
   for (let i = 0; i < n; i++) parts.push(el('pre', {}));
   box.append(...parts);
   await fill(0);
-  requestAnimationFrame(() => parts.forEach(p => watch.observe(p)));
+  // it is on the page by then: the others are taken to be as tall as the first until they are there
+  requestAnimationFrame(() => { const tall = parts[0].offsetHeight; for (const p of parts) { if (!p.dataset.on) p.style.height = `${tall}px`; watch.observe(p); } });
   signal.addEventListener('abort', () => watch.disconnect(), { once: true });
   return box;
 }
@@ -246,7 +247,7 @@ export function paper(d, { pic, mark = () => null }) {
   }
   const slides = d.kind === 'slides';
   return el('div', { class: slides ? 'v-paper slides' : 'v-paper', tabindex: 0, role: 'document' },
-    !slides && d.title && !parts[0]?.blocks?.some(b => b.k === 'h' && b.n === 1 && b.t?.map(r => r.s).join('').trim() === d.title) && el('header', {}, el('h1', {}, d.title), d.by && el('p', { class: 'note' }, d.by)),
+    !slides && d.title && !parts[0]?.blocks?.some(b => b.k === 'h' && b.n === 1 && b.t?.map(r => r.s).join('').trim() === d.title) && el('div', { class: 'front' }, el('h1', {}, d.title), d.by && el('p', { class: 'note' }, d.by)),
     parts.map(p => el('section', {}, slides && el('p', { class: 'note num' }, `Slide ${p.name}`), (p.blocks || []).map(block))),
     d.more && el('p', { class: 'note' }, 'The document goes on. Open it in its own program to see all of it.'),
     el('p', { class: 'note end' }, slides ? 'These are the words and pictures of the slides. Their design isn\u2019t shown.' : 'This is the text and the pictures. Pages and fonts of the original aren\u2019t shown.'));

@@ -515,7 +515,7 @@ func column(at string) int {
 // numeral writes a number the way its cell asks for, as far as that is simple.
 func numeral(s string, id int, code string, from1904 bool) string {
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsInf(v, 0) || v != v {
+	if err != nil || v != v || math.Abs(v) > 1e15 {
 		return s
 	}
 	code, _, _ = strings.Cut(code, ";")
@@ -570,7 +570,7 @@ func numeral(s string, id int, code string, from1904 bool) string {
 	case 10:
 		places, share = 2, true
 	}
-	if low != "" && strings.ContainsAny(low, "0#") && !strings.ContainsAny(low, "e?/") {
+	if low != "" && strings.ContainsAny(low, "0#") && !strings.ContainsAny(unquote(low), "e?/") {
 		u := unquote(low)
 		places, share, group = 0, strings.Contains(u, "%"), strings.Contains(u, "#,") || strings.Contains(u, "0,")
 		if i := strings.LastIndexByte(u, '.'); i >= 0 {

@@ -22,7 +22,7 @@ export function names(tracks) {
   return out.map((n, i) => (out.indexOf(n) !== out.lastIndexOf(n) ? `${n} (${out.slice(0, i + 1).filter(x => x === n).length})` : n));
 }
 
-export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () => {}, told = () => {}, ready = () => {} }) {
+export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () => {}, told = () => {}, ready = () => {}, first = false }) {
   const life = new AbortController(), { signal } = life, video = el.tagName === 'VIDEO';
   let cut = false, info = null, engine = null, over = false, sound = null, asked = null;
   const on = (k, fn, o) => el.addEventListener(k, fn, { signal, ...o });
@@ -74,18 +74,22 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
 
   async function begin() {
     const known = DIRECT.has(ext);
-    if (known) direct();
+    if (known && !(first && ask)) direct();
     try { asked = learn(); info = await asked; } catch { info = null; }
     if (signal.aborted) return;
+    if (info) sound = choose();
+    if (known && !el.src && (!info || whole())) direct(); // first: one question after the other
     if (!info) { // an older device, or a file that isn't what it says
       if (!known && /^mk[va]$/.test(ext)) direct(); else if (!known || el.error) fail(why());
       return;
     }
-    sound = choose();
     texts();
     if (known && !el.error && whole()) { ready(info); return; }
     if (/^mk[va]$/.test(ext) && (picture()?.name === 'VP8' || sound?.name === 'Vorbis')) direct(); // browsers take these only from here
-    else if (!pieces() && !(known && !el.error)) { fail(why()); return; }
+    else if (!pieces()) {
+      if (!known || el.error) { fail(why()); return; }
+      if (!el.src) direct();
+    }
     silent(); ready(info);
   }
   on('error', () => {
