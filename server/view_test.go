@@ -90,6 +90,9 @@ func TestViewFiles(t *testing.T) {
 	}
 	wide(e.do("GET", "/api/paper?path=PROJECTS/see/plan.docx&part=word/media/image1.jpg", nil, 200))
 	e.do("GET", "/api/paper?path=PROJECTS/see/plan.docx&part=word/document.xml", nil, 404)
+	if b := e.do("GET", "/api/paper?path=PROJECTS/see/plan.docx&as=page", nil, 200); !strings.HasPrefix(string(b), "<!doctype html>") || !strings.Contains(string(b), "data:image/jpeg;base64,") {
+		t.Errorf("as a page: %.200s", b)
+	}
 	if b := e.do("GET", "/api/paper?path=PROJECTS/see/things.7z", nil, 200); !strings.Contains(string(b), "garden/readme.txt") {
 		t.Errorf("%s", b)
 	}
@@ -152,8 +155,13 @@ func TestViewCountsBehindALink(t *testing.T) {
 			}
 		}
 	}
+	// the page the apps get is never served from the address of links
+	s := e.share(map[string]any{"path": "PROJECTS/see/plan.docx", "mode": "link"})
+	if r, err := visitorOf().Get(e.srv.URL + "/s/" + s.ID + "/paper?as=page"); err != nil || r.Header.Get("Content-Type") != "application/json" {
+		t.Error("a page behind a link:", r.Header.Get("Content-Type"), err)
+	}
 	// a page says how the file is to be shown
-	s := e.share(map[string]any{"path": "PROJECTS/see", "mode": "link"})
+	s = e.share(map[string]any{"path": "PROJECTS/see", "mode": "link"})
 	for file, kind := range map[string]string{"phone.heic": "made", "film.mkv": "video", "plan.docx": "paper"} {
 		r, err := visitorOf().Get(e.srv.URL + "/s/" + s.ID + "?p=" + file)
 		if err != nil {

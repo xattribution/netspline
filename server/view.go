@@ -346,65 +346,117 @@ func (a *App) serveMedia(w http.ResponseWriter, r *http.Request, f lookAt) {
 
 // ---- documents and archives ----
 
-func (a *App) servePaper(w http.ResponseWriter, r *http.Request, f lookAt) {
-	fail := func(code int, what, why string) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": what, "code": why})
-	}
+// openPaper opens a document that is to be read and waits for its turn, or says why it can't.
+func (a *App) openPaper(w http.ResponseWriter, r *http.Request, f lookAt) (in io.ReaderAt, done func(), ok bool) {
 	if !paper.Exts[extOf(f.name)] {
-		fail(http.StatusUnsupportedMediaType, "This kind of document can't be shown here.", "kind")
-		return
+		paperNo(w, http.StatusUnsupportedMediaType, "This kind of document can't be shown here.", "kind")
+		return nil, nil, false
 	}
-	done, ok := turn(r.Context(), a.paperSem)
+	free, ok := turn(r.Context(), a.paperSem)
 	if !ok {
-		return
+		return nil, nil, false
 	}
-	defer done()
 	in, shut, err := f.open()
 	if err != nil {
-		fail(http.StatusNotFound, "The file isn't there any more.", "gone")
-		return
+		free()
+		paperNo(w, http.StatusNotFound, "The file isn't there any more.", "gone")
+		return nil, nil, false
 	}
-	defer shut()
+	return in, func() { shut(); free() }, true
+}
+
+func paperNo(w http.ResponseWriter, code int, what, why string) {
+	w.Header().Del("ETag")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": what, "code": why})
+}
+
+func (a *App) paperHead(w http.ResponseWriter, r *http.Request, f lookAt) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, max-age=3600")
 	h.Set("ETag", `"`+sha(f.key + "|" + r.URL.RawQuery)[:32]+`"`)
+}
+
+func readPaper(w http.ResponseWriter, in io.ReaderAt, f lookAt) *paper.Paper {
+	p, err := paper.Read(in, f.size, f.name)
+	if errors.Is(err, paper.ErrLocked) {
+		paperNo(w, http.StatusUnsupportedMediaType, "This document is protected with a password.", "locked")
+	} else if err != nil {
+		paperNo(w, http.StatusUnsupportedMediaType, "This document can't be read.", "kind")
+	} else {
+		return p
+	}
+	return nil
+}
+
+func (a *App) servePaper(w http.ResponseWriter, r *http.Request, f lookAt) {
+	in, done, ok := a.openPaper(w, r, f)
+	if !ok {
+		return
+	}
+	defer done()
+	a.paperHead(w, r, f)
 	if p := r.URL.Query().Get("part"); p != "" {
 		b, err := paper.Picture(in, f.size, p, 1600)
 		if err != nil {
-			h.Del("ETag")
-			fail(http.StatusNotFound, "There is no such picture.", "gone")
+			paperNo(w, http.StatusNotFound, "There is no such picture.", "gone")
 			return
 		}
-		h.Set("Content-Type", "image/jpeg")
+		w.Header().Set("Content-Type", "image/jpeg")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 		return
 	}
-	p, err := paper.Read(in, f.size, f.name)
-	if err != nil {
-		h.Del("ETag")
-		h.Set("Cache-Control", "no-store")
-		if errors.Is(err, paper.ErrLocked) {
-			fail(http.StatusUnsupportedMediaType, "This document is protected with a password.", "locked")
-		} else {
-			fail(http.StatusUnsupportedMediaType, "This document can't be read.", "kind")
-		}
+	p := readPaper(w, in, f)
+	if p == nil {
 		return
 	}
 	b, err := json.Marshal(p)
 	if err != nil {
-		fail(http.StatusInternalServerError, "This document can't be read.", "kind")
+		paperNo(w, http.StatusInternalServerError, "This document can't be read.", "kind")
 		return
 	}
-	h.Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/json")
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+}
+
+// servePage is the same as one HTML file with its pictures in it, for the apps on phones and
+// on the Mac. They keep it as a file and let the system show it. A browser that is led here
+// gets it in a sandbox, where it can't do anything as this site.
+func (a *App) servePage(w http.ResponseWriter, r *http.Request, f lookAt) {
+	in, done, ok := a.openPaper(w, r, f)
+	if !ok {
+		return
+	}
+	defer done()
+	a.paperHead(w, r, f)
+	p := readPaper(w, in, f)
+	if p == nil {
+		return
+	}
+	b := paper.Page(p, func(src string) []byte {
+		if r.Context().Err() != nil {
+			return nil
+		}
+		d, _ := paper.Picture(in, f.size, src, 1200)
+		return d
+	})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'")
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
 }
 
 func (a *App) apiThumb(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.servePicture) }
 func (a *App) apiMedia(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.serveMedia) }
-func (a *App) apiPaper(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.servePaper) }
+func (a *App) apiPaper(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("as") == "page" { // only for the account's own apps, never behind a link
+		a.looks(w, r, a.servePage)
+		return
+	}
+	a.looks(w, r, a.servePaper)
+}
 
 func (a *App) looks(w http.ResponseWriter, r *http.Request, serve func(http.ResponseWriter, *http.Request, lookAt)) {
 	f, ok := a.lookFor(r)
