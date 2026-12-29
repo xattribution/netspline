@@ -1088,6 +1088,7 @@ never: programs tell each other this, people see something else | that address i
 never: programs tell each other this, people see something else | that agent was removed
 never: only an AI gets to see it, with what to do next | that base64 is damaged. Encode the part again
 trouble-drive | that change is gone
+trouble-drive | that change is in Finder: move or delete the file there
 server-users | that code didn't match; check the time on your phone and try the next code
 server-users | that code is wrong or was already used
 join-code | that code isn't complete or has a typo

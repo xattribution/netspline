@@ -46,7 +46,7 @@ Install Netspline, sign in, choose folders. Every device's folders show up as on
 | Trust core | `internal/account` | identities, the signed device list, approval digits, codes, request signatures |
 | Connect server | `internal/broker`, `cmd/netspline-connect` | sign-in, device list storage, presence, relay, share hostnames, billing. Self-hostable |
 | Node | `server/`, `account.go`, `peer.go`, `appapi.go` | the program that has the files. Joins the account, answers peers |
-| Drive | `internal/drive` | the OS drive on top of the peer client |
+| Drive | `internal/drive` | the OS drive on top of the peer client. `replica` in it is for Finder's Locations |
 | App UI | `server/web/app/` | the consumer UI, served by the node on loopback |
 | Desktop shell | `desktop/` | window, tray, autostart, installers. Runs the node as its own process |
 | Site | `internal/broker/site` | landing, sign-in, link and account pages |
@@ -236,6 +236,8 @@ Under `/api/app/`, for the signed-in local session. `GET /api/app/state`:
 | `GET /api/app/receives`, `/api/app/sends`, … | Receive files and Send files, section 10 |
 | `POST /api/app/signout` `{last_manager}` | takes this device off the account. `409 {"code":"last_manager"}` when no device that stays can approve others, unless `last_manager` is true: the person was told that only the recovery code gets back in. `note`: something to tell the person, when another device has to remove this one from the list |
 | `ANY /api/peer/{device}/api/…` | any phone-channel call (`deviceRoutes` in `api.go`: ls, raw, thumb, search, shares, uploads, fs, trash…) on any device, this one included |
+
+**The drive on a Mac with the app.** There it is a location in Finder (Apple's File Provider): the system keeps the copies, and asks an extension in the app about them. The app starts the program with `--files`. The program then asks the app over their pipe (`{"ask":"location"}`, `drivefiles.go`) to add or remove the location and tells it an address on loopback, a secret and the hash of the certificate used there, all new for each run. The app hands these to the extension over XPC. `internal/drive/replica` answers there: it gives every file an identifier that stays when the file is renamed or moved, on this Mac or elsewhere, and numbers each change, so the system can ask what is new. Another device tells what its disk calls a file with `/api/ls?ids=1` (`id`), which is how a move there is recognized; Windows doesn't tell, and there a moved file is a new one. The rules for two people changing one file and for sends that break off are those of the outbox. `drive.kind` in the state is `files` then. If a Mac can't have the location, `drive.error` says why and the drive is a folder. What an earlier version left in its outbox is sent first or stays listed.
 
 **Large files through the drive.** A send that breaks off (an error, sleep, a restart of either side, another route) leaves what arrived on the other device, and the outbox goes on from there: the item's JSON file holds the upload's id, the offset and the SHA-256 state (`Note`, see `drive.Source`). The other device is always asked how far it got, since it counts. At the end both compare the SHA-256; a file that arrived damaged is sent again. A conflict found at the end only changes the name the same bytes are stored under. The edit leaves the outbox once the other device has confirmed it. When an edit changes or is thrown away, the part over there is deleted.
 
