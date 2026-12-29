@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"math/bits"
+	"slices"
 	"time"
 
 	"github.com/gen2brain/mp3"
@@ -429,10 +430,12 @@ var crc8, crc16 = func() (a [256]byte, b [256]uint16) {
 	return
 }()
 
-// flacInfo is the setup of a stream of frames of n samples, in the box MP4 has for it.
+// flacInfo is the setup of a stream of frames of n samples, in the box MP4 has for it. Apple's
+// decoder doesn't take a stream whose smallest and largest frame differ here. A last one that is
+// shorter is no matter to it.
 func flacInfo(n, rate, ch, depth int) []byte {
 	w := bitWriter{b: []byte{0, 0, 0, 0, 0x80, 0, 0, 34}}
-	w.put(16, 16)
+	w.put(uint64(n), 16)
 	w.put(uint64(n), 16)
 	w.put(0, 48)
 	w.put(uint64(rate), 20)
@@ -458,18 +461,37 @@ func appendNumber(b []byte, v int64) []byte {
 	return b
 }
 
+// flacRate is how a frame says its rate: a number that stands for it, and for a rare one what
+// follows. A frame may leave it to the setup, but then Apple's decoder gives no sound at all.
+func flacRate(rate int) (kind, more uint64, wide uint) {
+	if k := slices.Index([]int{0, 88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000}, rate); k > 0 {
+		return uint64(k), 0, 0
+	}
+	switch {
+	case rate%1000 == 0 && rate < 256000:
+		return 12, uint64(rate / 1000), 8
+	case rate < 1<<16:
+		return 13, uint64(rate), 16
+	case rate%10 == 0 && rate < 10<<16:
+		return 14, uint64(rate / 10), 16
+	}
+	return 0, 0, 0
+}
+
 // flacFrame packs samples, the first of which is number at. They come back as they were.
 func flacFrame(s samples, at int64) []byte {
 	n := len(s.ch[0])
 	w := bitWriter{b: make([]byte, 0, n*len(s.ch)*s.bits/12+64)}
 	w.put(0xfff9, 16) // frames may differ in length
 	w.put(7, 4)       // the number of samples follows in 16 bits
-	w.put(0, 4)
+	kind, rate, wide := flacRate(s.rate)
+	w.put(kind, 4)
 	w.put(uint64(len(s.ch)-1), 4)
 	w.put(map[int]uint64{8: 1, 16: 4, 24: 6}[s.bits], 3)
 	w.put(0, 1)
 	w.b = appendNumber(w.b, at)
 	w.put(uint64(n-1), 16)
+	w.put(rate, wide)
 	c := byte(0)
 	for _, b := range w.b {
 		c = crc8[c^b]

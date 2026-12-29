@@ -140,7 +140,7 @@ func (f *File) setup(r io.ReaderAt, p Pick) (b []byte, err error) {
 				return nil, err
 			}
 			kind, ch, rate, depth = "fLaC", len(s.ch), s.rate, s.bits
-			conf = box("dfLa", flacInfo(flacMost, rate, ch, s.bits))
+			conf = box("dfLa", flacInfo(min(max(len(s.ch[0]), 16), flacMost), rate, ch, s.bits))
 		} else {
 			if !t.packs() {
 				return nil, ErrFormat

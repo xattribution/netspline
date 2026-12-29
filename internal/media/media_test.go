@@ -266,6 +266,22 @@ func decodeAll(t *testing.T, f *File, r *bytes.Reader) (out [][]int32) {
 	return
 }
 
+func TestFlacRates(t *testing.T) {
+	for rate, want := range map[int][2]uint64{44100: {9, 0}, 48000: {10, 0}, 192000: {3, 0}, 11025: {13, 11025}, 12000: {12, 12}, 64000: {12, 64}, 384000: {14, 38400}} {
+		if k, v, n := flacRate(rate); k != want[0] || v != want[1] || (n > 0) != (k > 11) {
+			t.Error(rate, k, v, n)
+		}
+		got := unflac(t, flacFrame(samples{bits: 16, rate: rate, ch: [][]int32{{1, 2, 3, 5, 8, -13}}}, 7))
+		if len(got) != 1 || len(got[0]) != 6 || got[0][5] != -13 {
+			t.Error(rate, got)
+		}
+	}
+	b := flacInfo(1536, 48000, 6, 16)
+	if x := binary.BigEndian.Uint32(b[8:]); x != 1536<<16|1536 {
+		t.Errorf("the frames are said to be from %d to %d samples long", x>>16, x&0xffff)
+	}
+}
+
 // unflac reads the frames flacFrame writes, by FLAC's own description.
 func unflac(t *testing.T, b []byte) [][]int32 {
 	t.Helper()
@@ -276,7 +292,11 @@ func unflac(t *testing.T, b []byte) [][]int32 {
 	if d != binary.BigEndian.Uint16(b[len(b)-2:]) {
 		t.Fatal("the check sum is wrong")
 	}
-	r := bitReader{b: b, at: 16 + 8}
+	r := bitReader{b: b, at: 16 + 4}
+	rate := r.take(4)
+	if rate == 0 {
+		t.Fatal("a frame doesn't say its rate, and Apple's decoder wants it to")
+	}
 	ch, depth := int(r.take(4))+1, map[uint32]int{1: 8, 4: 16, 6: 24}[r.take(3)]
 	r.skip(1)
 	if c := r.take(8); c >= 0x80 { // the number of its first sample
@@ -285,7 +305,7 @@ func unflac(t *testing.T, b []byte) [][]int32 {
 		}
 	}
 	n := int(r.take(16)) + 1
-	r.skip(8)
+	r.skip(8 + map[uint32]int{12: 8, 13: 16, 14: 16}[rate])
 	sign := func(v uint32, n int) int32 { return int32(v<<(32-n)) >> (32 - n) }
 	out := make([][]int32, ch)
 	for c := range out {
