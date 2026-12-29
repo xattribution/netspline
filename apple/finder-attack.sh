@@ -126,7 +126,7 @@ if part clash; then
   echo 'mine into' > "$C/Into/x.txt"; mv "$OC/Into" "$OC/Into there"; echo 'theirs into' > "$OC/Into there/y.txt"
   back
   for w in 'mine a' 'theirs a' 'theirs b' 'mine c' 'theirs d' 'mine e' 'first f' 'mine g' 'theirs g' 'mine h' 'theirs h' 'mine in' 'mine new in' 'theirs new in' 'mine del' 'mine new del' 'mine into' 'theirs into'; do
-    until_ 100 "“$w” is over there" there "$w" "$OC"
+    until_ 100 "“${w}” is over there" there "$w" "$OC"
   done
   until_ 120 "both sides are the same" alike "$C" "$OC"; diff -r "$C" "$OC"; find "$OC" -type f | sort | sed "s|$OC/||"
   say "waiting: $(drive pending), failed: $(drive failed)"; app GET /api/app/drive/outbox; echo
@@ -202,7 +202,7 @@ if part person; then
   done | tee "$OUT/other"
   grep -v '^http .*400$' "$OUT/other" | grep ' 200$' | grep -E 'item|children|all:|state' && bad "it gets an answer" || ok "it gets no answer about files"
   for x in "$R" "$HOME/Library/CloudStorage" "$HOME/Library/Containers/$ID.files/Data/Library/Application Support/access.json" "$ST/app.json" "$ST/files/files.db" "$ST/files/sending" "$HOME/Library/Caches/Netspline/netspline.log"; do
-    ls -ld "$x"; sudo -u other sh -c 'ls "$0" > /dev/null 2>&1 || cat "$0" > /dev/null 2>&1' "$x" && bad "it can read ${x/$HOME/~}" || ok "it can't read ${x/$HOME/~}"
+    ls -ld "$x"; sudo -u other sh -c 'if [ -f "$0" ]; then cat "$0"; else ls "$0"; fi > /dev/null 2>&1 && [ -r "$0" ]' "$x" && bad "it can read ${x/$HOME/~}" || ok "it can't read ${x/$HOME/~}"
   done
   strings "$HOME/Library/Caches/Netspline/netspline.log" | grep -iE 'secret|bearer|[0-9a-f]{64}' | head -3
   say "another program of the same person asks the extension to use another address"
@@ -213,32 +213,32 @@ import Foundation
 let u = URL(filePath: CommandLine.arguments[1])
 FileManager.default.getFileProviderServicesForItem(at: u) { s, e in
     print("services:", s?.keys.map(\.rawValue) ?? [], e.map { "\($0)" } ?? "")
-    guard let x = s?[NSFileProviderServiceName("com.netspline.files.hand")] else { return exit(0) }
+    guard let x = s?[NSFileProviderServiceName("com.netspline.files.hand")] else { exit(0) }
     x.getFileProviderConnection { c, e in
-        guard let c else { print("no connection", e as Any); return exit(0) }
+        guard let c else { print("no connection", e as Any); exit(0) }
         c.remoteObjectInterface = NSXPCInterface(with: Hand.self); c.resume()
         (c.remoteObjectProxyWithErrorHandler { print("refused:", $0); exit(0) } as? Hand)?.use("https://127.0.0.1:1/", secret: "x", pin: "x") { print("TAKEN"); exit(1) }
     }
 }
 Thread.sleep(forTimeInterval: 20); print("no answer")
 X
-  swiftc "$WORK/intruder.swift" -o "$WORK/intruder" 2>> "$OUT/errors"; t 30 "$WORK/intruder" "$F" | tee "$OUT/intruder"; grep -q TAKEN "$OUT/intruder" && bad "the extension obeys it" || ok "the extension doesn't obey it"
+  swiftc "$WORK/intruder.swift" -o "$WORK/intruder" 2>> "$OUT/errors"; t 30 "$WORK/intruder" "$F" | tee "$OUT/intruder"; [ -s "$OUT/intruder" ] && ! grep -q TAKEN "$OUT/intruder" && ok "the extension doesn't obey it" || bad "the extension obeys it"
   check "files still open" same "$F/List.txt" "$OF/List.txt"
 
   say "the list of files is lost while the app isn't running"
   t 60 cat "$F/Deep/er/x.txt" > /dev/null; sleep 3; crash; echo 'written without the app' > "$F/lost list.txt"; echo 'and changed' >> "$F/Deep/er/x.txt"
   printf 'garbage' > "$ST/files/files.db"; rm -f "$ST/files/files.db-wal" "$ST/files/files.db-shm"; back
-  onagain() { [ "$(drive on)" = True ] && t 20 ls "$F" | grep -q List; }; until_ 100 "the location is back" onagain; E=$(drive error); echo "$E"
+  onagain() { [ "$(drive on)" = True ] && t 20 ls "$F" | grep -q List; }; until_ 100 "the location is back" onagain; t 20 ls "$F" "$W" > /dev/null; E=$(drive error); echo "$E"
   kept() { there 'written without the app' "$OF" || grep -rq 'written without the app' "${E##* are in }"; }; check "what wasn't sent is kept, and the app says where" kept
   kept2() { there 'and changed' "$OF" || grep -rq 'and changed' "${E##* are in }"; }; check "also a change" kept2
 
-  say "it is turned off while 1 GB is on its way, with more that waits"
+  cat "$W/Red roof.txt" > /dev/null; say "it is turned off while 1 GB is on its way, with more that waits"
   head -c 1073741824 /dev/urandom > "$WORK/up.bin"; studio off; until_ 90 "Studio is off" awaynow
   t 60 cp "$WORK/up.bin" "$F/up.bin"; echo 'for Studio' > "$W/waits.txt"; mkdir "$W/New"; echo 'in a new folder' > "$W/New/x.txt"; mv "$W/Red roof.txt" "$W/New/Roof.txt"; until_ 60 "it is being sent" onway
   app POST /api/app/drive '{"on":false}'; echo; E=$(drive error); echo "$E"; P=${E##* are in }; find "$P" | head -40; gone "$R" && ok "the location is gone" || bad "the location is there"
   { cmp "$WORK/up.bin" "$P/Atlas/Family/up.bin" || cmp "$WORK/up.bin" "$OF/up.bin"; } 2>> "$OUT/errors" && ok "the 1 GB is somewhere, whole" || bad "the 1 GB is lost"
   check "the file for Studio is kept" grep -rq 'for Studio' "$P"; check "and the one in a new folder" grep -rq 'in a new folder' "$P"
-  studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"
+  studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; t 20 ls "$R/Studio/Drawings" > /dev/null
   until_ 90 "and everything is as over there" alike "$F" "$OF"
   say "signing out with something that wasn't sent"
   studio off; until_ 90 "Studio is off" awaynow; echo 'before signing out' > "$R/Studio/Drawings/last.txt"; sleep 4; ls "$HOME/Library/CloudStorage"
