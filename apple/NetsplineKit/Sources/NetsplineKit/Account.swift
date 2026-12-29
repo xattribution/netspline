@@ -75,6 +75,9 @@ public struct AppState: Codable, Equatable, Sendable {
         @Or public var error: String
         @Or public var pending: Int
         @Or public var failed: Int
+        @Or public var kind: String
+        /// It stands under Locations in Finder, instead of being a folder in the home folder.
+        public var located: Bool { kind == "files" }
     }
 
     @Or public var version: String
@@ -194,6 +197,8 @@ public struct Outgoing: Codable, Hashable, Identifiable, Sendable {
     /// writing, waiting, sending or failed
     @Or public var state: String
     @Or public var error: String
+    /// Its content on this Mac, when it isn't a file in Finder.
+    @Or public var file: String
     public var changed: Date { Date(timeIntervalSince1970: Double(mtime) / 1000) }
     public var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
     public var device: String { path.split(separator: "/").first.map(String.init) ?? "" }

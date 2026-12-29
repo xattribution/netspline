@@ -122,7 +122,7 @@ jobs:
       - run: go vet ./...
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link|Finder' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Explorer
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -260,6 +260,12 @@ jobs:
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port
+      - name: Netspline under Locations in Finder
+        if: success() || failure()
+        run: apple/finder-test.sh "$RUNNER_TEMP/finder"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: finder, path: "${{ runner.temp }}/finder", if-no-files-found: ignore, retention-days: 2 }
       - name: No test opened a browser
         if: success() || failure()
         run: "! pgrep -xl Safari"

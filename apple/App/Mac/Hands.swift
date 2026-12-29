@@ -185,7 +185,7 @@
     /// Counts how often the app would have ended.
     final class Ending: Delegate {
         var asked = 0
-        func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        override func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
             asked += 1
             return .terminateCancel
         }

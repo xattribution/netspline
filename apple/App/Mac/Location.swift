@@ -1,0 +1,174 @@
+#if os(macOS)
+    import AppKit
+    import FileProvider
+    import NetsplineFiles
+    import NetsplineKit
+
+    /// Netspline under Locations in Finder. The system keeps the files and asks the extension
+    /// about them; this adds the location, takes it away, and tells the extension where the
+    /// program next to the app answers.
+    @MainActor @Observable final class FinderLocation: NetsplineKit.Location {
+        /// The person has let Finder show it. The system asks for that once.
+        private(set) var enabled = true
+        private(set) var on = false
+        @ObservationIgnored private var path: URL?
+        @ObservationIgnored private var watching: [any NSObjectProtocol] = []
+        @ObservationIgnored private var report: (@Sendable (Data) -> Void)?
+        @ObservationIgnored private var asking = false
+
+        private static let id = NSFileProviderDomainIdentifier("main")
+        private static let list = "finderList"
+
+        private var domain: NSFileProviderDomain {
+            let d = NSFileProviderDomain(identifier: Self.id, displayName: "") // Finder shows the name of the app
+            d.supportsSyncingTrash = false // what is deleted goes to the trash of the device it was on
+            return d
+        }
+
+        private func there() async throws -> NSFileProviderDomain? { try await NSFileProviderManager.domains().first { $0.identifier == Self.id } }
+
+        /// Right after the app was installed the system may not know the extension yet.
+        private func known<T: Sendable>(_ f: @MainActor () async throws -> T) async throws -> T {
+            for n in 0..<60 {
+                do { return try await f() } catch let e as NSFileProviderError where [.providerNotFound, .applicationExtensionNotFound].contains(e.code) {
+                    if n == 4, let x = Bundle.main.builtInPlugInsURL?.appending(path: "NetsplineFiles.appex") { _ = try? Process.run(URL(filePath: "/usr/bin/pluginkit"), arguments: ["-a", x.path]) }
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            return try await f()
+        }
+
+        func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer { on ? try await add(l) : try await remove() }
+
+        private func add(_ l: LocationAsk) async throws -> LocationAnswer {
+            var had = true
+            do {
+                had = try await known { try await there() != nil }
+                if had, UserDefaults.standard.string(forKey: Self.list) != l.list {
+                    // what the system knows of the files is of no use without the program's list
+                    _ = try await remove()
+                    had = false
+                }
+                try await known { try await NSFileProviderManager.add(domain) }
+                let m = NSFileProviderManager(for: domain)!
+                try await hand(m, l)
+                try? await m.reconnect()
+                path = try await m.getUserVisibleURL(for: .rootContainer)
+                UserDefaults.standard.set(l.list, forKey: Self.list)
+                on = true
+                await look()
+                watch()
+                for c in [NSFileProviderError.serverUnreachable, .insufficientQuota, .cannotSynchronize] { try? await m.signalErrorResolved(NSFileProviderError(c)) }
+                try? await m.signalEnumerator(for: .workingSet)
+                return LocationAnswer(path: path?.path(percentEncoded: false))
+            } catch {
+                let why = Self.why(error)
+                if had { throw NetsplineError("Finder can’t show Netspline right now. \(why)") } // it stays, with what is in it
+                if (try? await there()) != nil { _ = try? await remove() }
+                return LocationAnswer(unable: true, why: why)
+            }
+        }
+
+        private static func why(_ e: any Error) -> String {
+            switch (e as? NSFileProviderError)?.code {
+            case .providerTranslocated: "Move Netspline to the Applications folder and open it there."
+            case .olderExtensionVersionRunning, .newerExtensionVersionFound: "Another version of Netspline is on this Mac. Remove it, then restart the Mac."
+            case .providerNotFound, .applicationExtensionNotFound: "A part of the app is missing. Install it again."
+            default: "The Mac says: \(e.localizedDescription)"
+            }
+        }
+
+        /// The extension may have to be started for this, which takes a moment after it was installed.
+        private func hand(_ m: NSFileProviderManager, _ l: LocationAsk) async throws {
+            var last: any Error = NetsplineError("The extension didn’t answer")
+            for _ in 0..<20 {
+                do {
+                    guard let s = try await m.service(named: handService, for: .rootContainer) else { throw last }
+                    let c = try await s.fileProviderConnection()
+                    if let r = Team.requirement((Bundle.main.bundleIdentifier ?? "") + ".files") { c.setCodeSigningRequirement(r) }
+                    c.remoteObjectInterface = NSXPCInterface(with: Hand.self)
+                    c.resume()
+                    defer { c.invalidate() }
+                    return try await withCheckedThrowingContinuation { k in
+                        let once = Once(k)
+                        let h = c.remoteObjectProxyWithErrorHandler { once.end($0) } as? any Hand
+                        h?.use(l.url ?? "", secret: l.secret ?? "", pin: l.pin ?? "") { once.end(nil) }
+                    }
+                } catch {
+                    last = error
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            throw last
+        }
+
+        private nonisolated final class Once: @unchecked Sendable {
+            private let lock = NSLock()
+            private var k: CheckedContinuation<Void, any Error>?
+            init(_ k: CheckedContinuation<Void, any Error>) { self.k = k }
+            func end(_ e: (any Error)?) {
+                let k = lock.withLock {
+                    defer { self.k = nil }
+                    return self.k
+                }
+                if let e { k?.resume(throwing: e) } else { k?.resume() }
+            }
+        }
+
+        /// Takes it away. If something wasn't sent yet, the system leaves the files in a folder.
+        private func remove() async throws -> LocationAnswer {
+            on = false
+            UserDefaults.standard.removeObject(forKey: Self.list)
+            guard let d = try await there() else { return LocationAnswer() }
+            let left = try await NSFileProviderManager.remove(d, mode: .preserveDirtyUserData)
+            guard let left, FileManager.default.fileExists(atPath: left.path) else { return LocationAnswer() }
+            return LocationAnswer(path: left.path(percentEncoded: false).replacing(/\/$/, with: "")) // the program sorts what is in it
+        }
+
+        func heard(_ what: String) async {
+            guard on, let m = NSFileProviderManager(for: domain) else { return }
+            switch what {
+            case "changed": try? await m.signalEnumerator(for: .workingSet)
+            case "back": try? await m.signalErrorResolved(NSFileProviderError(.serverUnreachable))
+            case "space": try? await m.signalErrorResolved(NSFileProviderError(.insufficientQuota))
+            default: break
+            }
+        }
+
+        /// The app ends, and with it the program that has the files. Finder says so in its window.
+        func pause() async {
+            guard on, let m = NSFileProviderManager(for: domain) else { return }
+            try? await m.disconnect(reason: "Open Netspline to see new files and to get those that aren’t on this Mac.", options: .temporary)
+        }
+
+        private func watch() {
+            guard watching.isEmpty else { return }
+            func on(_ n: Notification.Name, _ f: @escaping @MainActor () async -> Void) {
+                watching.append(NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in Task { await f() } })
+            }
+            on(.fileProviderDomainDidChange) { [weak self] in await self?.look() }
+            on(.fileProviderPendingSetDidChange) { [weak self] in await self?.count() }
+            Task { await count() }
+        }
+
+        func waiting(_ f: @escaping @Sendable (Data) -> Void) { report = f }
+
+        /// Tells the program what waits to be sent, and again until nothing does.
+        private func count() async {
+            guard !asking else { return }
+            asking = true
+            defer { asking = false }
+            var last: Data?
+            while on, let all = await Waiting.all(Self.id.rawValue), let d = try? JSONEncoder().encode(all) {
+                if d != last { report?(d) }
+                last = d
+                if all.isEmpty { return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+
+        private func look() async { if let d = try? await there() { enabled = d.userEnabled } }
+
+        func show() { if let path { NSWorkspace.shared.open(path) } }
+    }
+#endif

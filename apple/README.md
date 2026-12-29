@@ -7,16 +7,29 @@ One SwiftUI code base in Apple's own controls. iOS 26, iPadOS 26 and macOS 26 or
 | `NetsplineKit/` | The calls of the app (the same that `server/web/app` makes) as Swift functions. `Netspline` is what screens use. Below it is a `Wire`: `Inside` or `Program` |
 | `App/` | The screens and the model. `Engine.swift` is the only file that knows which of the two it is. `Desk.swift` is what one window shows and where it can go. `Memory.swift` keeps what was seen for the next start and for times without a connection. `Phone/` is only for iPhone and iPad: photo backup, time in the background, Quick Look and the player. `Mac/` is only for the Mac: the window with its sidebar, table, icons and preview, menus, settings, first start, menu bar item, drag and drop |
 | `Share/`, `Handover/` | Netspline in the share sheet of other apps, and what it and the app leave for each other |
-| `Netspline.xcodeproj` | The targets **Netspline** (iPhone and iPad, `com.netspline.app`), **Netspline Share** (`com.netspline.app.share`, inside it), **Netspline Mac** (`com.netspline.desktop`) and **UITests**. New files in these folders belong to them by themselves |
+| `Finder/`, `NetsplineKit/Sources/NetsplineFiles` | Netspline under Locations in Finder: an extension that is only a name, and what it does, in the package so that it can be tested. `App/Mac/Location.swift` adds and removes the location |
+| `Netspline.xcodeproj` | The targets **Netspline** (iPhone and iPad, `com.netspline.app`), **Netspline Share** (`com.netspline.app.share`, inside it), **Netspline Mac** (`com.netspline.desktop`), **Netspline Files** (`com.netspline.desktop.files`, inside it) and **UITests**. New files in these folders belong to them by themselves |
 | `../server/lib.go` | The program as a library, only in builds with the tag `applib` |
 
 **iPhone and iPad** have the program inside the app (`Inside`). A call goes straight to the handler, without a port that other apps could reach and that would die whenever the system suspends the app.
 
 Which way leads to a device, over the home network, Tailscale, another VPN or the server, is the program's business on both (`ways.go`). `Moves` hears from the system when the network changes and tells it, so it needn't look every two seconds and also notices another network with the same address.
 
-**The Mac** has it as a process of its own next to the app (`Program`), with the folders and the drive in Finder, as the app before had.
+**The Mac** has it as a process of its own next to the app (`Program`), with the folders and the files of the other devices.
 
 On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise it only shows a copy in Quick Look, because a change made to a copy would be lost.
+
+## The location in Finder
+
+The system starts the extension when it needs it and ends it as it likes, so the extension keeps nothing except the way to the program (`Hand.swift`). `Files.swift` answers the calls of `NSFileProviderReplicatedExtension`, `Lister.swift` lists folders and changes, `Line.swift` talks to the program. How the program's side works is in `docs/CONNECT.md`.
+
+- When the app quits, it disconnects the location, and Finder shows why at the top of its window. When the app isn't there for another reason, such as a crash, and a person opens something that has to be fetched, the extension starts it.
+- Tags, extended attributes and the like stay on this Mac: the program keeps them for the system in `extra`.
+- Symbolic links can't be stored on other devices. The file stays here and Finder marks it.
+
+**Signing.** The extension has two rights, `com.apple.security.app-sandbox`, without which macOS doesn't load an extension, and `com.apple.security.network.client`, for loopback. Neither needs a provisioning profile. It has no app group: Apple's examples share a folder that way, and here the app tells the extension over XPC. `mac.sh` signs the extension first, with `Info/Files.entitlements`, then the app. The team is read from the signature at run time, and then both sides only talk to a program of the same team.
+
+**Trying it.** `apple/finder-test.sh` does with commands and Finder what a person does, on GitHub's Mac, with pictures. The app is signed ad hoc there, and System Integrity Protection is off. So that doesn't show whether a Mac with protection on takes the release: whether Gatekeeper and the notary accept the extension, and whether the check of the team lets the two talk. Look at that with a signed build before a release: turn the drive on, click Enable in Finder, open a file.
 
 ## Building
 
@@ -57,8 +70,9 @@ The pictures in the folders are the system's own, made once in `build/pictures`.
 For the Mac, also over SSH with nobody signed in at its screen:
 
 ```
-apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive
+apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive as a folder
 apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time. "fresh hands" signs in anew
+apple/finder-test.sh    # the location in Finder; only on a Mac nobody uses meanwhile
 apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```
 

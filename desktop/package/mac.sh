@@ -28,6 +28,10 @@ plutil -lint "$APP/Contents/Info.plist"
 ID=${MAC_IDENTITY:--}
 OPT="--timestamp --options runtime"
 [ "$ID" != - ] || OPT=
+# the location in Finder, first, because it is inside the app, and with rights of its own
+X="$APP/Contents/PlugIns/NetsplineFiles.appex"
+[ "$(plutil -extract CFBundleIdentifier raw "$X/Contents/Info.plist")" = "$APP_ID.files" ] || { echo "the extension has another ID than desktop/main.go" >&2; exit 1; }
+codesign --force $OPT --sign "$ID" --entitlements "$HERE/../../apple/Info/Files.entitlements" "$X"
 for f in $N-tether $N-node $APP_NAME; do
   [ ! -f "$APP/Contents/MacOS/$f" ] || codesign --force $OPT --sign "$ID" "$APP/Contents/MacOS/$f"
 done
