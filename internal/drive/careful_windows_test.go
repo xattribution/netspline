@@ -139,10 +139,7 @@ func TestKeptFileThatKeepsChanging(t *testing.T) {
 	x.mark("PC/Docs/a.txt", "+p")
 	x.comes("PC/Docs/a.txt", "hello")
 	x.puts("PC/Docs/a.txt", "the first change")
-	eventually(t, 20*time.Second, "the first change is here", func() bool {
-		fi, err := os.Stat(x.at("PC/Docs/a.txt"))
-		return err == nil && fi.Size() == 16 && x.here("PC/Docs/a.txt")
-	})
+	x.comes("PC/Docs/a.txt", "the first change") // read, because for a moment it has the new size and not yet what is in it
 	var reads atomic.Int64
 	x.fs.Before(func(_ context.Context, op, _ string, _ int64) error {
 		if op == "read" {

@@ -833,7 +833,7 @@ func TestManyFiles(t *testing.T) {
 	began = time.Now()
 	w.ls(docs.ID)
 	t.Logf("5000 files: %v the first time, %v the second", first, time.Since(began))
-	if n != 5000 || first > 10*time.Second {
+	if n != 5000 || first > soon {
 		t.Error(n, first)
 	}
 	if is, gone := w.news(); len(is) < 5000 || len(gone) > 0 {
