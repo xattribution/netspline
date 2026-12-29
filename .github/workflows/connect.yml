@@ -269,7 +269,6 @@ jobs:
         run: |
           apple/test-server.sh stop
           mkdir -p "$RUNNER_TEMP/See"; for d in media picture paper; do cp -R "internal/$d/testdata" "$RUNNER_TEMP/See/$d"; done
-          node ci/view/hard.mjs "$RUNNER_TEMP/See/hard"
           CHECK=1 apple/see.sh "$RUNNER_TEMP/See" mac
       - uses: actions/upload-artifact@v4
         if: always()

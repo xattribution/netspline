@@ -87,7 +87,7 @@
                 if entry.dir { return holds = try? await model.calls.holds(device, entry.path) }
                 try? await Task.sleep(for: .milliseconds(200)) // not for everything one passes with the arrow keys
                 guard !Task.isCancelled else { return }
-                let own = model.own(device, entry.path)
+                let own = Shown.calls(entry) ? nil : model.own(device, entry.path)
                 if Film.plays(entry), own == nil || !Film.own.contains(entry.ext) {
                     let f = Film(model.calls, device, entry)
                     do { try await f.load(here: own) } catch { return f.stop() } // its picture stays

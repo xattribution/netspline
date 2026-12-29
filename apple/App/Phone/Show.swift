@@ -96,7 +96,7 @@
         func numberOfPreviewItems(in _: QLPreviewController) -> Int { files.count }
         func previewController(_: QLPreviewController, previewItemAt i: Int) -> any QLPreviewItem {
             if urls[i] == nil { early.insert(i) }
-            return Item(urls[i] ?? Opened.file(device, files[i]), files[i].name)
+            return Item(urls[i] ?? Shown.place(device, files[i]), files[i].name)
         }
         func previewController(_: QLPreviewController, editingModeFor _: any QLPreviewItem) -> QLPreviewItemEditingMode { .disabled }
         func previewControllerDidDismiss(_: QLPreviewController) { end() }
