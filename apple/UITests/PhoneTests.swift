@@ -75,7 +75,7 @@ import XCTest
             app.typeText("\t") // the keyboard may cover the next field
             sleep(1)
             app.typeText(password + "\n")
-            if app.buttons["Not Now"].waitForExistence(timeout: 5) { app.buttons["Not Now"].tap() } // the system offers to save the password
+            if app.buttons["Not Now"].waitForExistence(timeout: 25) { app.buttons["Not Now"].tap() } // the system offers to save the password, over the page, and on a slow Mac only after a while
         }
         _ = see(add)
         picture("2 the server's page")
