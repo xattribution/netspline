@@ -107,6 +107,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
         #expect(took < .seconds(2))
         try await getOn(Netspline(inside))
         try await tryFiles(Netspline(inside))
+        try await tryFilm(Netspline(inside))
         #expect(keys.key?.isEmpty == false)
 
         // suspended and back
@@ -247,6 +248,7 @@ final class Pocket: KeyKeeper, @unchecked Sendable {
         #expect(try await n.state().phase == .welcome)
         try await getOn(n)
         try await tryFiles(n)
+        try await tryFilm(n)
         #expect(try await n.call("GET", "/api/app/autostart", as: [String: Bool].self)["on"] == true)
         try await linkToAFileHere(n)
         try await n.signOut()

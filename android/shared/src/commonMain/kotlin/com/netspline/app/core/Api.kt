@@ -382,10 +382,22 @@ class ServerApi(val channel: ServerChannel) {
         return r
     }
 
-    /** A small JPEG preview, or null when there is none. */
-    suspend fun thumb(path: String): ByteArray? {
-        val r = channel.call("GET", "/api/thumb?" + q("path" to path))
+    /**
+     * A JPEG of a picture, film, document or model, or null when there is none: small, about as
+     * large as a screen ("screen") or whole. An older device knows only the small one.
+     */
+    suspend fun thumb(path: String, size: String? = null): ByteArray? {
+        val r = channel.call("GET", "/api/thumb?" + q("path" to path, "size" to size))
         return r.use { if (it.ok) it.body.readByteArray() else null }
+    }
+
+    /** What a player asks about a film or a sound; [query] says what, as in internal/media. */
+    suspend fun media(path: String, query: String): Response = channel.call("GET", "/api/media?" + q("path" to path) + "&" + query)
+
+    /** What stands in a document or an archive, as an HTML page with everything in it. Null when the device can't make one. */
+    suspend fun page(path: String): String? {
+        val r = channel.call("GET", "/api/paper?" + q("path" to path, "as" to "page"))
+        return r.use { if (it.ok) it.body.readUtf8().takeIf { p -> p.startsWith("<!doctype html>") } else null }
     }
 
     suspend fun shares(path: String? = null, device: String? = null): List<Share> = get("/api/shares?" + q("path" to path, "device" to device), ListSerializer(Share.serializer()))

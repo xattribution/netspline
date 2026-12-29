@@ -74,7 +74,8 @@
             d.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
             Task {
                 do {
-                    if CommandLine.arguments.contains("reveal") { try await jumps(m) } else { try await CommandLine.arguments.contains("hands") ? hands(m, d) : walk(m, d) }
+                    let a = CommandLine.arguments
+                    if a.contains("reveal") { try await jumps(m) } else if a.contains("see") { try await see(m) } else if a.contains("hands") { try await hands(m, d) } else { try await walk(m, d) }
                 } catch { print("TOUR FAILED", error) }
                 m.engine.stop()
                 print("ENDED")
@@ -469,6 +470,15 @@
         }
 
         // MARK: with the mouse and the keys
+
+        /// Every kind of file of ci/view, opened as a person does.
+        private static func see(_ m: Model) async throws {
+            guard try await signedIn(m) != nil else { return check(false, "there is Atlas") }
+            UserDefaults.standard.set(false, forKey: "beside")
+            let desk = Desk(), w = window(Root(desk: desk).environment(\.model, m))
+            await See.run(m, desk, out)
+            w.close()
+        }
 
         /// Signs in, unless the tour did it already, and waits for the other device.
         private static func signedIn(_ m: Model) async throws -> String? {

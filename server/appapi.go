@@ -64,19 +64,20 @@ type driveStatus struct {
 }
 
 type appServer struct {
-	a      *App
-	c      *acct
-	secret string // proves to another start of Netspline that this is it; in the state folder, readable by this user only
-	tmu    sync.Mutex
-	ticket map[string]time.Time // each opens one session, once
-	host   string               // 127.0.0.1:port; any other Host is refused, against DNS rebinding
-	drive  driveCtl
-	open   func(url string) // the system browser
-	shell  *shellLink       // the desktop shell, when it started this server
-	saves  saves
-	sends  sends
-	quit   atomic.Bool // the app is ending
-	end    func()      // ends it
+	a         *App
+	c         *acct
+	secret    string // proves to another start of Netspline that this is it; in the state folder, readable by this user only
+	tmu       sync.Mutex
+	ticket    map[string]time.Time // each opens one session, once
+	host      string               // 127.0.0.1:port; any other Host is refused, against DNS rebinding
+	drive     driveCtl
+	open      func(url string)               // the system browser
+	shell     *shellLink                     // the desktop shell, when it started this server
+	startPath func(p string, sel bool) error // hands a file to the system; a test's own
+	saves     saves
+	sends     sends
+	quit      atomic.Bool // the app is ending
+	end       func()      // ends it
 }
 
 func (s *appServer) routes() http.Handler {
@@ -139,6 +140,7 @@ func (s *appServer) routes() http.Handler {
 		"POST /api/app/open":               s.openLink,
 		"POST /api/app/save":               s.save,
 		"POST /api/app/show":               s.show,
+		"POST /api/app/view":               s.view,
 		"GET /api/app/search":              s.search,
 		"GET /api/app/receives":            s.receives,
 		"GET /api/app/sends":               s.listSends,

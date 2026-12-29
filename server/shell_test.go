@@ -119,6 +119,35 @@ func TestShellHelpers(t *testing.T) {
 		t.Fatal("left behind:", left)
 	}
 
+	// opening one in the computer's own program: the file itself here, a copy from elsewhere
+	var shown string
+	start := func(p string, _ bool) error { shown = p; return nil }
+	d.s.startPath, b.s.startPath = start, start
+	d.do("POST", "/api/app/view", map[string]any{"device": "this", "path": "Docs/sub/a.txt"}, 404, nil) // only next to the app's window
+	d.s.shell, b.s.shell = &shellLink{}, &shellLink{}
+	var how struct{ Copy bool }
+	d.do("POST", "/api/app/view", map[string]any{"device": "this", "path": "Docs/sub/a.txt"}, 200, &how)
+	if real, _ := filepath.EvalSymlinks(filepath.Join(d.dir, "Docs", "sub", "a.txt")); how.Copy || shown != real && shown != filepath.Join(d.dir, "Docs", "sub", "a.txt") {
+		t.Fatal(how, shown)
+	}
+	b.do("POST", "/api/app/view", map[string]any{"device": dID, "path": "Docs/sub/a.txt"}, 200, &how)
+	if got, err := os.ReadFile(shown); err != nil || !how.Copy || string(got) != "to keep" || filepath.Base(shown) != "a.txt" {
+		t.Fatal(how, shown, err)
+	}
+	d.write("Docs/sub/run.sh", "echo")
+	shown = ""
+	for _, bad := range []string{"Docs/sub/run.sh", "Docs/../../state/device.pdf", ""} {
+		for _, dev := range []string{"this", dID} {
+			if code, _, _ := b.req("POST", "/api/app/view", map[string]any{"device": dev, "path": bad}); code == 200 {
+				t.Error("opened", bad)
+			}
+		}
+	}
+	if shown != "" {
+		t.Fatal("opened", shown)
+	}
+	b.s.shell, d.s.shell = nil, nil
+
 	var opened string
 	d.s.open = func(u string) { opened = u }
 	for _, bad := range []string{"file:///etc/passwd", "javascript:alert(1)", "calc.exe", "https://user:pw@evil.example/", "http://example.com/"} {

@@ -4,7 +4,6 @@ package main
 // handler checks remoteOf first and comes here; local paths never do.
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -130,46 +129,6 @@ func (a *App) remoteRaw(w http.ResponseWriter, r *http.Request, u *User, p strin
 	}
 	w.Header().Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": fi.Name()}))
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
-}
-
-func (a *App) remoteThumb(w http.ResponseWriter, r *http.Request, u *User, p string) {
-	l, rel, inner, fi, err := a.remoteStat(u, p)
-	if err != nil || !u.can(rel, permRead) || fi.IsDir() || !thumbExts[extOf(fi.Name())] || fi.Size() > 50<<20 {
-		http.NotFound(w, r)
-		return
-	}
-	key := sha(fmt.Sprintf("remote|%d|%s|%d|%d", l.ID, inner, fi.Size(), fi.ModTime().UnixNano()))
-	cache := filepath.Join(a.cfg.StateDir, "thumbs", key[:2], key+".jpg")
-	w.Header().Set("Cache-Control", "private, max-age=86400")
-	w.Header().Set("ETag", `"`+key[:32]+`"`)
-	if serveCachedThumb(w, r, cache) {
-		return
-	}
-	a.thumbSem <- struct{}{}
-	defer func() { <-a.thumbSem }()
-	var buf bytes.Buffer
-	err = l.do(func(c remoteFS) error {
-		buf.Reset()
-		f, _, err := c.Open(inner)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		_, err = io.Copy(&buf, io.LimitReader(f, 50<<20))
-		return err
-	})
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := a.thumbFrom(bytes.NewReader(buf.Bytes()), fi.Name())
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	a.saveThumb(cache, data)
-	w.Header().Set("Content-Type", "image/jpeg")
-	_, _ = w.Write(data)
 }
 
 func (a *App) remoteMkdir(u *User, p string, parents bool) (Entry, error) {

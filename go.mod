@@ -6,12 +6,20 @@ require (
 	filippo.io/edwards25519 v1.2.0
 	github.com/cloudsoda/go-smb2 v0.0.0-20260918041005-0c5d69b69701
 	github.com/fsnotify/fsnotify v1.10.1
+	github.com/gen2brain/demux v0.1.0
+	github.com/gen2brain/h264 v0.1.3
+	github.com/gen2brain/h265 v0.3.4
+	github.com/gen2brain/jxl v0.2.3
+	github.com/gen2brain/mp3 v0.1.2
+	github.com/gen2brain/mpeg4 v0.2.1
 	github.com/go-git/go-billy/v5 v5.9.2
 	github.com/go-ole/go-ole v1.3.0
+	github.com/gravity-zero/ac3go v0.0.0-20261007223721-c900a36ba623
 	github.com/hanwen/go-fuse/v2 v2.12.1
 	github.com/hashicorp/yamux v0.1.2
 	github.com/saltosystems/winrt-go v0.0.0-20261016124014-b298124d7472
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/ulikunitz/xz v0.5.18
 	github.com/willscott/go-nfs v0.1.1
 	github.com/willscott/go-nfs-client v0.0.0-20261119163802-435f28074572
 	golang.org/x/crypto v0.59.0

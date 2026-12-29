@@ -233,7 +233,7 @@ func entryFromInfo(rel string, info os.FileInfo) Entry {
 	} else {
 		e.Size = info.Size()
 		e.Ext = extOf(e.Name)
-		e.Kind = extKind[e.Ext]
+		e.Kind = kindOfFile(e.Ext, e.Size)
 	}
 	return e
 }

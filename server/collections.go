@@ -301,8 +301,8 @@ func (a *App) handleCollection(w http.ResponseWriter, r *http.Request, s Share, 
 		}
 		a.serveFile(w, r, abs, info, action == "dl")
 		return
-	case "thumb":
-		a.serveThumb(w, r, abs, info)
+	case "thumb", "media", "paper":
+		a.serveLook(w, r, s, sub, action, abs, info)
 		return
 	case "zip":
 		if !info.IsDir() {
@@ -334,7 +334,7 @@ func (a *App) handleCollection(w http.ResponseWriter, r *http.Request, s Share, 
 	} else {
 		e := entryFromInfo(sub, info)
 		pg.File = &e
-		pg.Preview = previewKind(e)
+		pg.Preview = showKind(e)
 		if dir := cleanRel(path.Dir(sub)); dir == "" {
 			var all []Entry
 			for _, c := range a.sources(s, owner) {

@@ -213,6 +213,7 @@ export function serve(w, port = 0) {
       for (const d of w.ds) { if (!d.this && d.link === 'offline') { missing.push(d.id); continue; } let n = 0; for (const k of d.tree.keys()) if (n < 100 && ws.every(x => (w.host ? k.split('/').pop() : k).toLowerCase().includes(x))) { out.push({ device: d.id, ...entry(d, k) }); n++; } }
       return send(200, { results: out, missing });
     }
+    if (p === '/api/app/view') { w.viewed = body; return send(200, { copy: body.device !== w.ds[0].id }); }
     if (p === '/api/tokens/tools') return send(200, TOOLS);
     if (p === '/api/tokens' && m === 'GET') return send(200, w.tokens.map(({ act, ...k }) => k));
     if (p === '/api/tokens') {
@@ -244,9 +245,10 @@ export function serve(w, port = 0) {
       if (KIND[x] === 'image') type = b[0] === 137 ? 'image/png' : 'image/jpeg';
       const h = { 'X-Frame-Options': 'SAMEORIGIN', 'Content-Type': type, 'Content-Disposition': u.searchParams.get('dl') ? `attachment; filename*=UTF-8''${encodeURIComponent(at.split('/').pop())}` : 'inline', 'Accept-Ranges': 'bytes' };
       const rg = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
-      if (rg) { const a = +rg[1], z = rg[2] ? +rg[2] : b.length - 1; r.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${z}/${b.length}`, 'Content-Length': z - a + 1 }); return r.end(b.subarray(a, z + 1)); }
+      if (rg) { const a = +rg[1], z = Math.min(rg[2] ? +rg[2] : Infinity, b.length - 1); r.writeHead(206, { ...h, 'Content-Range': `bytes ${a}-${z}/${b.length}`, 'Content-Length': z - a + 1 }); return r.end(b.subarray(a, z + 1)); }
       r.writeHead(200, { ...h, 'Content-Length': b.length }); return r.end(b);
     }
+    if (c === 'paper') { if (d.old) return err(404, 'not found'); return send(200, { kind: 'text', title: 'Stairwell', parts: [{ blocks: [{ k: 'h', n: 2, t: [{ s: 'The stairwell' }] }, { k: 'p', t: [{ s: 'It is ' }, { s: 'dark', b: true }, { s: ' in the evening.' }] }, { k: 'p', t: [{ s: 'a trap', a: 'javascript:document.title=1' }] }] }] }); }
     if (c === 'zip') { r.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="folder.zip"' }); return r.end(Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'latin1')); }
     if (c === 'fs/mkdir') { if (d.tree.has(body.path)) { if (body.parents) return send(200, entry(d, body.path)); return err(409, 'something with that name is already there'); } d.tree.set(body.path, { dir: true, size: 0, mtime: now() }); return send(200, entry(d, body.path)); }
     const shift = (a, b) => { for (const [k, f] of [...d.tree]) if (k === a || inside(k, a)) { d.tree.delete(k); d.tree.set(b + k.slice(a.length), f); } };

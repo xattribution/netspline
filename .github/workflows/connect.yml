@@ -76,6 +76,8 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: node server/web/test/_share.mjs
+      - run: node server/web/app/test/_view.mjs   # photos, films, documents: opened in the app and behind a link
+        if: success() || failure()
 
   # One state folder: a released Netspline, this one as its own Connect server, and back.
   upgrade:
@@ -164,13 +166,14 @@ jobs:
           }
           if (-not $ok) { Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\$env:APP_SLUG.log" -ErrorAction SilentlyContinue; throw 'The app did not start' }
           & ./ci/window-test.ps1 "$dir\$env:APP_NAME.exe" $env:APP_NAME
+          & ./ci/view/window.ps1 "$dir\$env:APP_NAME.exe"
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           foreach ($i in 1..40) { if (-not (Test-Path "$dir\$env:APP_SLUG-node.exe")) { break }; Start-Sleep 1 }
           if (Test-Path "$dir\$env:APP_SLUG-node.exe") { throw 'the uninstaller left the program behind' }
           if (Get-Process "$env:APP_SLUG-node" -ErrorAction SilentlyContinue) { throw 'The program is still running' }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: windows-pictures, path: 'window-*.png', retention-days: 2, if-no-files-found: ignore }
+        with: { name: windows-pictures, path: 'w*-*.png', retention-days: 2, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ env.APP_SLUG }}-windows", path: "dist/windows/${{ env.APP_NAME }}-Setup.exe", retention-days: 2 }
@@ -260,6 +263,15 @@ jobs:
       - name: Show in Folder
         if: success() || failure()
         run: apple/mac-tour.sh keep reveal
+      - name: A file of every kind opens
+        if: success() || failure()
+        run: |
+          apple/test-server.sh stop
+          mkdir -p "$RUNNER_TEMP/See"; for d in media picture paper; do cp -R "internal/$d/testdata" "$RUNNER_TEMP/See/$d"; done
+          CHECK=1 apple/see.sh "$RUNNER_TEMP/See" mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: every-kind, path: apple/build/see/mac, if-no-files-found: ignore, retention-days: 2 }
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port

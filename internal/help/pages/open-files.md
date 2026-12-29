@@ -2,7 +2,7 @@
 title: Open, look at and download files
 about: Find your way through the folders of your devices, look at pictures, films and documents right in the app, and save copies.
 for: computer
-words: browse, view photos, preview, play video, play music, pdf, download folder, zip, save file, slideshow, grid, thumbnails, sort, details, recent files, sort by date, heic, album, gallery, read pdf, open pdf, view pdf, where did my downloaded file go, downloaded file
+words: browse, view photos, preview, play video, play music, pdf, download folder, zip, save file, slideshow, grid, thumbnails, sort, details, recent files, sort by date, heic, iphone photos, raw photos, tiff, mkv, avi, subtitles, audio track, resume a film, zoom in, look into a zip, unzip, read a book, epub, stl, 3d model, album, gallery, read pdf, open pdf, view pdf, where did my downloaded file go, downloaded file
 related: search, upload, change-files, drive
 ---
 
@@ -44,12 +44,34 @@ Choose a file and it opens over the folder. Go to the next one with the arrows, 
 
 | Kind | What opens in the app |
 |---|---|
-| Pictures | JPG, PNG, GIF, WebP, SVG, AVIF, BMP |
-| Films | MP4, M4V, MOV and WebM, if your system can play what's in them |
-| Music and speech | MP3, M4A, OGG, Opus, WAV, FLAC, AAC |
-| Documents | PDF, plain text, Markdown, CSV and program code, up to 2 MB of text |
+| Pictures | JPG, PNG, GIF, WebP, AVIF, SVG, BMP, ICO, HEIC, TIFF, JPEG XL, Photoshop files, and the picture inside most RAW files from cameras |
+| Films | MP4, MOV, MKV, WebM, TS, MTS, AVI, FLV and 3GP, when the picture is in H.264, AV1 or VP9. HEVC opens where the computer can decode it |
+| Music and speech | MP3, M4A, OGG, Opus, WAV, FLAC, AAC, AIFF, Apple Lossless and Dolby AC-3 |
+| Documents | PDF, Word, Excel, PowerPoint, OpenDocument, RTF, EPUB, Markdown, CSV, and text and program code of any size |
+| Archives | What's in a ZIP, 7z, RAR or TAR file |
+| Others | Typefaces, and STL, OBJ and 3MF models, which you can turn around |
 
-For anything else, such as Word files, use [the drive](drive) and open it with its own program, or download it.
+Word files and other documents show their text, pictures and tables, but not their pages and fonts. To see a document the way it was made, or to change it, open it from [the drive](drive) with its own program.
+
+### Pictures
+
+Scroll or choose a place twice to go closer, and drag to move around. On a touch screen use two fingers. The buttons go away while you look and come back when you move the mouse or tap.
+
+When a photo from an iPhone has its short film next to it in the folder, choose **Live** to play it.
+
+### Films
+
+- If a film has several sound tracks, choose **Sound** to change to another one.
+- Subtitles in the film and files with the same name next to it, such as `Holiday.srt` or `Holiday.en.srt`, are in the menu of the player.
+- A film longer than five minutes goes on where you stopped. Choose **Start over** to see it from the beginning. Each browser remembers this for itself.
+
+### Text
+
+Markdown and CSV files open as a page or a table. Choose **As text** to see what is written in them, and **As a page** to go back.
+
+### When a file can't be shown
+
+A sentence says why. In the desktop app, a file you chose then opens in the program your computer uses for it. When you come to it with the arrows, nothing opens until you choose **Open**. A file on another device is fetched first, and unless [the drive](drive) is on, you get a copy. {app} then says **Opened a copy of Plan.docx. Changes to it stay on this computer.** {app} doesn't open programs and scripts this way. In a browser, choose **Download**.
 
 ## Download
 
@@ -69,7 +91,7 @@ You can still look at the folders you opened before, but files don't open until 
 
 ## What happens behind it
 
-{app} asks the device for the names in a folder each time, so what you see is what's there now. A film starts right away because only the parts you watch are fetched. Previews are made on the device that has the pictures.
+{app} asks the device for the names in a folder each time, so what you see is what's there now. A film starts right away because only the parts you watch are fetched. Small pictures are made on the device that has the files. It also turns pictures your browser doesn't know into ones it does, and takes films out of files such as MKV without changing their picture. Sound the browser can't decode is sent as FLAC, which loses nothing.
 
 ## If something goes wrong
 
@@ -83,8 +105,17 @@ You can still look at the folders you opened before, but files don't open until 
 | Those files aren't in this folder any more | The same, for several files |
 | Plans.pdf isn't in this list, which may be out of date because Kitchen laptop can't be reached. | The list is from the last time the device was on. Look again when it's back |
 | **That device isn't on your account any more** | It was removed. Choose **Show all files** |
-| This browser can't play this kind of video. | Download it and open it with a player such as VLC |
-| There's no preview for this kind of file. | Choose **Download** |
+| This browser can't play this kind of video. | Choose **Open** or **Download**, and use a player such as VLC |
+| This video is in HEVC, which this browser can't show. | The same. On Windows, the HEVC Video Extensions from the Microsoft Store help as well |
+| The sound is in DTS, which this browser can't play. | The film plays without sound. Use a player such as VLC to hear it |
+| This file is incomplete. | It broke off while it was copied or recorded. Copy it again if you can |
+| This document is protected with a password. | Open it in its own program |
+| Laptop can't show this kind of file yet. Update the app there. | Update {app} on that device |
+| This browser can't play the moving part of this photo. | It's in HEVC. Download the MOV file next to the photo |
+| Files of this kind aren't opened from here. Download it instead. | It may be a program. Download it if you trust it |
+| There is no room for the file here | Make room on this computer, then try again |
+| This computer has no program for it | Install one that opens this kind of file |
+| There's no preview for this kind of file. | Choose **Open** or **Download** |
 | there isn't enough free space on this computer | Make room, then download it again |
 | {app} can't write to your Downloads folder | Check that the folder is there and that you may save in it |
 | {app} can't open your Downloads folder | The same. Open it yourself in Explorer or Finder |

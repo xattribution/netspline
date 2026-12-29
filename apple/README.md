@@ -17,7 +17,16 @@ Which way leads to a device, over the home network, Tailscale, another VPN or th
 
 **The Mac** has it as a process of its own next to the app (`Program`), with the folders and the files of the other devices.
 
-On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise it only shows a copy in Quick Look, because a change made to a copy would be lost.
+## Looking at files
+
+On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise the app shows it, because a change made to a copy would be lost.
+
+- **Photos** come as large as the screen first, made by the device that has them. On the Mac they are in Quick Look. The iPhone has a viewer of its own (`Phone/Album.swift`) that fetches the file itself when someone goes close, or at once when the connection costs nothing.
+- **Films and sound** (`Film.swift`) go to the system's player, which asks for the parts it needs. What it can't open, such as MKV, comes in pieces from the device, as HLS. The player fetches those over HTTP only, so `Relay` in NetsplineKit answers at 127.0.0.1 for as long as the film is open, under an address nobody else on the device can guess. The sound tracks and subtitles of the film are in the player's own menu, also those of files next to it. On the Mac films have a window (`Mac/Screen.swift`).
+- **Documents** go to Quick Look. `Shown.swift` says what stands for a file there when Quick Look doesn't know it: archives, books and some documents are a page the device makes, and a text of an unknown kind gets a name that says it is text.
+- What none of this shows is handed to the app the Mac has for it, as a copy that can't be changed, or to the share sheet on an iPhone. Programs and scripts never are.
+
+`apple/see.sh DIR mac` and `apple/see.sh DIR "iPhone 18 Pro"` open a file of every kind and write down what was on screen, how long it took, and a picture of each. `ci/view/samples.py` makes the files.
 
 ## The location in Finder
 

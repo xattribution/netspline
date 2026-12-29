@@ -425,7 +425,7 @@ await test('viewer: pictures, text, sound, PDF, a broken file, next and previous
   await p.getByRole('link', { name: 'Broken picture.jpg' }).dblclick();
   await p.getByText('didn\u2019t send this file').waitFor();
   await p.keyboard.press('ArrowRight');
-  await p.locator('.viewer').getByText('There\u2019s no preview for this kind of file').waitFor();
+  await p.locator('.viewer .v-paper p', { hasText: 'It is dark in the evening.' }).waitFor(); assert.equal(await p.locator('.viewer a').count(), 0, 'an address that runs something is only text');
   await p.locator('.viewer').getByRole('button', { name: 'Close' }).click();
   await go('#/files/d-desk/Documents?open=Interview.wav'); await p.locator('.viewer audio').waitFor();
   await go('#/files/d-desk/Documents?open=Rental%20agreement%202026.pdf'); await p.locator('.viewer').locator('iframe, .none').first().waitFor();
@@ -440,6 +440,24 @@ await test('viewer: pictures, text, sound, PDF, a broken file, next and previous
   assert.match(p.url(), /open=DSC_4106/);
   await p.goBack();
   await until(async () => !(await p.locator('#v-name').count()) || !(await p.locator('#v-name').textContent()).includes('4106'), 'back leaves the picture');
+});
+await test('viewer: what can\u2019t be shown is opened in the computer\u2019s own program, and an older device says so', { hash: '#/files/d-desk/Documents?open=Plan.dwg', before: w => { w.shell = true; for (const d of w.ds.slice(0, 3)) for (const n of ['Documents/Plan.dwg', 'Documents/Old.docx']) if (d.tree.has('Documents') || d.id === 'd-nas') { d.tree.set('Documents', { dir: true, size: 0, mtime: 1.79e9 }); d.tree.set(n, { dir: false, size: 900, mtime: 1.79e9 }); } w.ds.find(d => d.id === 'd-nas').old = true; } }, async ({ p, w, go }) => {
+  const v = p.locator('.viewer');
+  await v.getByText('There\u2019s no preview for this kind of file').waitFor();
+  await v.getByRole('button', { name: 'Open', exact: true }).click();
+  await until(() => w.viewed?.path === 'Documents/Plan.dwg' && w.viewed.device === 'd-desk', 'the program is asked to open it'); await p.getByText('Opened Plan.dwg', { exact: true }).waitFor();
+  await go('#/files/d-nas/Documents?open=Old.docx'); await v.getByText('can\u2019t show this kind of file yet. Update the app there.').waitFor();
+  await v.getByRole('button', { name: 'Open', exact: true }).click(); await p.getByText('Opened a copy of Old.docx').first().waitFor();
+});
+await test('viewer: in the app\u2019s window a file that can\u2019t be shown goes to its program by itself, once, and only when it was chosen', { size: [700, 800], hash: '#/files/d-desk/Documents', before: w => { w.shell = true; const d = w.ds.find(d => d.id === 'd-desk'); d.tree.set('Documents', { dir: true, size: 0, mtime: 1.79e9 }); for (const n of ['Plan.dwg', 'Plan 2.dwg']) d.tree.set(`Documents/${n}`, { dir: false, size: 900, mtime: 1.79e9 }); } }, async ({ p, w }) => {
+  const v = p.locator('.viewer');
+  await p.locator('main').getByText('Plan.dwg', { exact: true }).first().click();
+  await until(() => w.viewed?.path === 'Documents/Plan.dwg', 'the program gets it');
+  await p.getByText('Opened Plan.dwg', { exact: true }).first().waitFor();
+  w.viewed = null;
+  await v.locator('.nav-prev:enabled, .nav-next:enabled').first().click();
+  await p.locator('#v-name', { hasText: 'Plan 2.dwg' }).waitFor(); await v.getByText('There\u2019s no preview for this kind of file').waitFor();
+  await p.waitForTimeout(400); assert.equal(w.viewed, null, 'nothing opens on the way through a folder');
 });
 await test('viewer: a form takes its place, never a second dialog on top', { hash: '#/files/d-desk/Documents?open=export.js' }, async ({ p, w, btn }) => {
   const v = p.locator('.viewer'), n = () => p.locator('dialog[open]').count();

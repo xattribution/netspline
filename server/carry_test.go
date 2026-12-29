@@ -137,6 +137,20 @@ func TestLinkToAnotherDevice(t *testing.T) {
 	if g := e.v.want(200, "GET", at+"/raw?p="+url.QueryEscape("day/"+odd), nil); g.body != "one" {
 		t.Error(g.body)
 	}
+	// the viewers of the page: the device makes what they show, and its answers are only that
+	e.pc.write("Docs/Look/look.mkv", string(sampleFile(t, "media", "film.mkv")))
+	e.pc.write("Docs/Look/look.docx", string(sampleFile(t, "paper", "plan.docx")))
+	e.pc.write("Docs/Look/look.heic", string(sampleFile(t, "picture", "phone-turned.heic")))
+	look := shareURL + "/s/" + e.b.link(200, map[string]any{"device": e.id, "path": "Docs/Look"}).ID
+	for what, want := range map[string]string{"media?what=info&p=look.mkv": "application/json", "media?what=piece&n=0&v=1&p=look.mkv": "video/mp4", "paper?p=look.docx": "application/json", "paper?part=word/media/image1.jpg&p=look.docx": "image/jpeg", "thumb?size=screen&p=look.heic": "image/jpeg"} {
+		if g := e.v.want(200, "GET", look+"/"+what, nil); g.h.Get("Content-Type") != want || len(g.body) < 100 {
+			t.Error(what, g.h.Get("Content-Type"), len(g.body))
+		}
+	}
+	e.v.want(415, "GET", look+"/media?what=info&p=look.docx", nil)
+	if g := e.v.want(200, "GET", look+"/media?what=info&p=look.mkv&path=Docs/plan.txt", nil); !strings.Contains(g.body, "Matroska") {
+		t.Error("the visitor chose another file:", g.body)
+	}
 	if g := e.v.want(200, "GET", at+"/thumb?p=pic.png", nil); g.h.Get("Content-Type") != "image/jpeg" || len(g.body) < 100 {
 		t.Error("no thumbnail", g.h)
 	}
@@ -244,7 +258,7 @@ func TestLinkToAnotherDeviceOpensNothingElse(t *testing.T) {
 	s := e.b.link(200, map[string]any{"device": e.id, "path": "Docs/Trip"})
 	at := shareURL + "/s/" + s.ID
 	for _, p := range []string{"../plan.txt", "..", "/../plan.txt", `..\plan.txt`, "in.txt/../../plan.txt", "way out.txt", "s.txt", "%2e%2e/plan.txt", "../Trips.txt", "nope", "&path=Docs/plan.txt", "x&path=Docs"} {
-		for _, what := range []string{"", "/raw", "/dl", "/zip", "/thumb"} {
+		for _, what := range []string{"", "/raw", "/dl", "/zip", "/thumb", "/media", "/paper"} {
 			g := e.v.send("GET", at+what+"?p="+url.QueryEscape(p), nil)
 			if strings.Contains(g.body, "the plan") || strings.Contains(g.body, "beside") || strings.Contains(g.body, "plan.txt") {
 				t.Errorf("%s %q got out: %d %s", what, p, g.code, g.body)

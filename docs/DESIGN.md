@@ -47,7 +47,8 @@ server/          the server and everything it serves; the same program runs on c
   signinrules.go   what a server asks of everyone: an authenticator app, no passwords
   recovery.go      the recovery address and the link for a forgotten password
   mail.go          sending mail through the admin's SMTP server
-  thumbs.go        image thumbnails with EXIF orientation and cache
+  thumbs.go        the cache of small pictures
+  view.go          small pictures, films in pieces, documents
   mcp.go           Model Context Protocol endpoint (JSON-RPC over HTTP)
   tls.go           TLS 1.3 on every port, certificates, plain-HTTP handling
   verify.go        `netspline verify-public`: checks a deployment from outside
@@ -268,15 +269,18 @@ Every file access goes through `resolve`. Share access additionally checks that 
 
 ---
 
-## 10. Thumbnails (`thumbs.go`)
+## 10. Looking at files (`view.go`, `internal/picture`, `internal/media`, `internal/paper`)
 
-- Formats: jpg, jpeg, png, gif, webp, bmp. Files over 200 MB are skipped.
-- The image header is read first, and anything over **60 megapixels** is refused, which caps memory per decode at about 240 MB.
-- **EXIF orientation** is read from the first 128 KB of JPEGs and applied after scaling, which is cheaper than rotating the full image. This is the fix for sideways phone photos.
-- Output: longest side 360 px, bilinear scaling, transparency flattened onto white, JPEG quality 80.
-- **Cache:** `/state/thumbs/<2 hex>/<sha256(path|size|mtime_ns)>.jpg`, so editing a file changes its key. The first 32 hex characters are the ETag, and `http.ServeContent` answers `304 Not Modified`. Browsers cache for a day (`private`).
-- At most 3 thumbnails are generated at once (`thumbSem`). A request that waited re-checks the cache first. Each write uses its own temp file, then a rename.
-- **Pruning:** a cache hit refreshes the file's mtime at most once a week. The daily `maintain` job deletes thumbnails unused for 90 days, plus temp files older than an hour.
+The device that has a file prepares what a viewer can't do itself. Nothing codes a picture of a film again and there is no ffmpeg: a NAS would be busy for hours.
+
+- **Small pictures** (`GET /api/thumb`, `internal/picture`): 360 px, or `size=screen` (2048 px) and `size=whole` for pictures no browser shows. Photos: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC, JPEG XL, PSD, and the JPEG every camera puts into its RAW file. Films: a whole picture from a tenth into it, decoded in Go (H.264, HEVC, MPEG-4 Visual, H.263, VP8, Motion JPEG). Also covers of sound and books, the preview an office file carries, and STL models.
+- The size a file states is read first. All decoding shares **192 MB**, and one large picture may take up to 400 MB with nothing beside it. What needs more gets none. EXIF orientation is applied, and a color profile is passed on.
+- **Cache:** `/state/thumbs/<2 hex>/<sha256(how|size|path|size|mtime_ns)>.jpg`. `thumbMade` in `view.go` makes all of them anew. At most 3 are made at once. Unused ones are deleted after 90 days.
+- **Films** (`GET /api/media`, `internal/media`): what is in MP4, MKV, TS, AVI, FLV and so on is sent as pieces of fragmented MP4 of about 4 seconds, cut at whole pictures, and `web/app/film.js` feeds them to the browser. Only the head and the index of a file are read when it is opened. AC-3, E-AC-3, MP3, MP2, ALAC and PCM are decoded and sent as FLAC when the browser has no decoder. A decoder that needs the frame before gets it from the end of the piece before, so there is no click between two.
+- **Documents** (`GET /api/paper`, `internal/paper`): the text, tables and pictures of Word, Excel, PowerPoint, OpenDocument, RTF and EPUB, and the names in archives, as JSON. A page makes elements of it itself, so nothing in a document can run or load anything.
+- **The apps** use what their system can do and ask for the rest. `as=page` gives a document as one HTML file with its pictures in it, whose policy lets it run and load nothing, for Quick Look and for a web view without scripts. It is only for the account's own devices, never behind a link. The Mac and the iPhone play films in pieces as HLS (`NetsplineKit/Relay.swift`), Android only where it has no decoder for the sound. Apple's player wants to know three things a browser doesn't ask about: FLAC is called `fLaC`, each of its frames has to say its rate, and films in HDR have to be announced.
+- **Links:** the small picture is part of the page. Everything else counts as a download of the file, once for each visitor (`gateDownload`).
+- **Tests:** `testdata` of the three packages (made by `ci/view/fixtures.py`), damaged versions of each, and `server/web/app/test/_view.mjs`. `ci/view/samples.py` makes large samples and `ci/view/matrix.mjs` measures with them. `apple/see.sh` and `SeeTest` on Android's emulator open the same files in the apps, and `ci/view/seen.py` says what isn't as it has to be. With `NETSPLINE_SAMPLES` set, `internal/media` compares every picture and sample of sound with ffmpeg.
 
 ---
 

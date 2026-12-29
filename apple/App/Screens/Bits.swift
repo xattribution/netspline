@@ -106,7 +106,7 @@ struct Picture: View {
         }
         .accessibilityHidden(true)
         .task(id: "\(device)/\(entry.path)/\(entry.mtime.timeIntervalSince1970)") {
-            guard ["image", "video"].contains(entry.kind) else { return image = nil }
+            guard Kinds.small(entry) else { return image = nil }
             image = await Pictures.shared.get(model.calls, device, entry)
         }
     }
@@ -142,15 +142,21 @@ extension Entry {
     private final class Kept { let image: Image?; init(_ i: Image?) { image = i } }
     private let kept = NSCache<NSString, Kept>()
 
+    /// The small picture as it came, from this device where it was seen before.
+    func data(_ calls: Netspline, _ device: String, _ e: Entry) async throws -> Data? {
+        let key = "\(device)/\(e.path)/\(e.mtime.timeIntervalSince1970)"
+        if let d = await Small.get(key) { return d }
+        guard let d = try await calls.picture(device, e) else { return nil }
+        await Small.put(key, d)
+        return d
+    }
+
     func get(_ calls: Netspline, _ device: String, _ e: Entry) async -> Image? {
         let key = "\(device)/\(e.path)/\(e.mtime.timeIntervalSince1970)" as NSString
         if let k = kept.object(forKey: key) { return k.image }
-        var d = await Small.get(key as String)
-        if d == nil {
-            d = try? await calls.thumbnail(device, e)
-            if let d { await Small.put(key as String, d) }
-        }
-        guard let d else { return await inside(calls, device, e, key) }
+        let got: Data?
+        do { got = try await data(calls, device, e) } catch { return nil } // the device is away: it is asked again the next time
+        guard let d = got else { return await inside(calls, device, e, key) }
         #if os(iOS)
             let i = await UIImage(data: d)?.byPreparingForDisplay().map { Image(uiImage: $0) }
         #else
@@ -163,6 +169,7 @@ extension Entry {
     /// Not every device can make one of what an iPhone takes. The camera puts a small one
     /// into the file, near its start.
     private func inside(_ calls: Netspline, _ device: String, _ e: Entry, _ key: NSString) async -> Image? {
+        kept.setObject(Kept(nil), forKey: key) // or it would be asked for again with every line that comes into view
         guard ["heic", "heif", "dng"].contains(e.ext), e.size > 0, let d = try? await calls.part(device, e.path, 0...min(e.size, 256 << 10) - 1).data, let s = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
         let o = [kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 480] as CFDictionary
         let i = CGImageSourceCreateThumbnailAtIndex(s, 0, o).map { Image(decorative: $0, scale: 1) }

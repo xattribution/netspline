@@ -73,6 +73,10 @@ struct Wanted: Equatable {
             (tab, next, sheet) = (w.tab, w.stop, w.sheet)
         }
     #else
+        init() {
+            look.fetching = { [weak self] id, n in self?.fetching = id.map { ($0, n) } }
+        }
+
         func go(_ w: Wanted) {
             aim(w)
             query = ""
@@ -90,14 +94,36 @@ struct Wanted: Equatable {
         #endif
     }
 
-    /// Opens a file. The others around it can be reached from there by swiping.
+    /// Opens a file. The others around it can be reached from there by swiping. What can't be
+    /// shown here is handed to the system.
     func open(_ model: Model, _ device: String, _ e: Entry, among: [Entry] = []) {
         #if os(iOS)
-            if Film.plays(e), Opened.here(device, e) == nil { return show.film(model, device, e) }
-            get(model, device, [e]) { [weak self] _ in self?.show.look(model, device, among.contains(e) ? among.filter { !$0.dir && !Film.plays($0) || $0 == e } : [e], e) }
+            let all = among.contains(e) ? among : [e]
+            if Kinds.photo(e) { return show.album(model, device, all.filter { Kinds.photo($0) || Kinds.film($0) }, e) }
+            if Film.plays(e) { return show.film(model, device, e, among: among) }
+            stop()
+            work = Task {
+                let id = device + "/" + e.path, calls = model.calls
+                fetching = (id, 0)
+                var shown: URL?
+                let ok = await model.run { _ in
+                    shown = try await Shown.file(calls, device, e) { n in Task { @MainActor in if self.fetching?.id == id { self.fetching = (id, n) } } }
+                    try Task.checkCancellation()
+                    // a model needs the system's viewer for them, which not every one has
+                    if let u = shown, !Show.can(u), Shown.way(e) == .model { shown = try await Shown.file(calls, device, e, picture: true) }
+                }
+                if Task.isCancelled { return }
+                fetching = nil
+                guard ok else { return }
+                if let shown, Show.can(shown) { return show.look(model, device, all.filter { !$0.dir && !Kinds.photo($0) && !Film.plays($0) }, e, shown) }
+                export(model, device, [e])
+            }
         #else
             Task { // where there is a real file an app may change it; a copy is only for looking
-                if let u = await model.real(device, e) { NSWorkspace.shared.open(u) } else { look.show(model, device, [e]) }
+                guard let u = await model.real(device, e) else { return look.show(model, device, [e], open: true) }
+                // a program or a script isn't started from here, and what no app opens may still be shown
+                if Kinds.program(e) { return NSWorkspace.shared.activateFileViewerSelecting([u]) }
+                if NSWorkspace.shared.urlForApplication(toOpen: u) == nil || !NSWorkspace.shared.open(u) { look.show(model, device, [e], open: true) }
             }
         #endif
     }
@@ -117,6 +143,9 @@ struct Wanted: Equatable {
     func stop() {
         work?.cancel()
         fetching = nil
+        #if os(macOS)
+            look.quit()
+        #endif
     }
 
     func get(_ model: Model, _ device: String, _ es: [Entry], then: @escaping ([URL]) -> Void) {

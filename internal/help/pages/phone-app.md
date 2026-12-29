@@ -44,7 +44,11 @@ On an unfolded phone a file, a link or a form opens beside the list. **Open besi
 
 ## Files
 
-Tap a file to open it. For a PDF, tap **Show the PDF**. **Open with** hands a file to another app. Its menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. **Show in its folder** goes to where a file is, also from a search and from the page of a link. The list scrolls there and the file lights up twice. Touch and hold to choose several.
+Tap a file to open it. Tap a photo to see it on the whole screen, and swipe to the next one. Use two fingers or tap twice to go closer. A film plays on the whole screen and goes on in a small window when you leave {app}. It remembers where you stopped. The button with the gear in the player has the speed, and other sound tracks where a film has them. Texts, PDFs, Office documents and archives open in place, and **Full screen** gives them more room.
+
+A photo comes from its device about as large as the screen, which saves data. The file itself is fetched when you go close.
+
+What {app} can't show opens in the app your phone uses for it. If there is none, you see why, and **Download** saves the file. **This picture can't be shown. The file may be damaged.** means that neither the phone nor the device can read it. Apps and programs are never opened this way. **Open with** lets you choose the app yourself. The menu has **Share link**, **Download**, **Copy to**, **Move to**, **Details** and, for a folder, **Receive files here**. **Show in its folder** goes to where a file is, also from a search and from the page of a link. The list scrolls there and the file lights up twice. Touch and hold to choose several.
 
 What you delete can be put back at once, or later under **Recently deleted** with **Put back**. **Delete for good** can't be undone, so **Delete … for good?** asks first.
 
