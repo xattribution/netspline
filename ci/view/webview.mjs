@@ -4,8 +4,9 @@
 //
 //   node ci/view/webview.mjs FOLDER OUT
 //
-// FOLDER is one the app shares, with the files in it; it is added to the app here. The app has
-// to be running with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222.
+// FOLDER has the files in it and is added to the app here. The app has to be running, and
+// before it started this has to be in the registry (Wails takes the variable for it away):
+//   reg add "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments" /v "*" /d --remote-debugging-port=9222 /f
 // EXPECT=1 fails when something that has to work there doesn't.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +17,7 @@ import { seen } from './measure.mjs';
 const [folder, out] = process.argv.slice(2), wait = ms => new Promise(ok => setTimeout(ok, ms));
 const pw = createRequire((process.env.NODE_PATH || execSync('npm root -g').toString().trim()) + '/')('playwright');
 let b, p;
-for (let i = 0; !p && i < 60; i++) { try { b ||= await pw.chromium.connectOverCDP('http://127.0.0.1:9222'); p = b.contexts().flatMap(c => c.pages()).find(x => /127\.0\.0\.1|localhost/.test(x.url())); } catch { b = null; } if (!p) await wait(1000); }
+for (let i = 0; !p && i < 60; i++) { try { b ||= await pw.chromium.connectOverCDP('http://127.0.0.1:9222'); p = b.contexts().flatMap(c => c.pages()).find(x => /127\.0\.0\.1|localhost/.test(x.url())); } catch (x) { b = null; if (i === 59) console.log(x.message); } if (!p) await wait(1000); }
 if (!p) throw new Error('no page in the window');
 p.on('pageerror', e => console.log('the page: ' + (e.stack || e)));
 await p.waitForLoadState('load');

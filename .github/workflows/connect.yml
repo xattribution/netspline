@@ -76,6 +76,8 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: node server/web/test/_share.mjs
+      - run: node server/web/app/test/_view.mjs   # photos, films, documents: opened in the app and behind a link
+        if: success() || failure()
 
   # One state folder: a released Netspline, this one as its own Connect server, and back.
   upgrade:

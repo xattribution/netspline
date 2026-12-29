@@ -130,7 +130,7 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
 
   if (size === 0) queueMicrotask(() => fail('This file is empty.')); else begin();
   return {
-    stop, get info() { return info; }, get sounds() { return sounds(); }, get current() { return sound; },
+    stop, get sounds() { return sounds(); }, get current() { return sound; },
     sound(id) {
       const was = sound, t = el.currentTime, going = !el.paused;
       sound = sounds().find(s => s.id === id);

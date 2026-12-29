@@ -207,6 +207,7 @@ server-app | Add person
 lost-devices | All of these are mine
 ai-share | Allow
 ai-share | Allow …
+open-files#text | As text
 never: an everyday word that says what it does | Back
 server-signin | Back to sign in
 never: an everyday word that says what it does | Cancel
@@ -242,6 +243,7 @@ start-computer | I saved it
 server-app | I saved them
 lost-devices | It's mine
 start-computer | Later
+open-files#pictures | Live
 ai-access | Make a key
 recovery-code | Make a new code
 recovery-code | Make a new one
@@ -288,6 +290,7 @@ ai-access | Show … more
 server-app | Sign in
 sign-out | Sign out
 sign-out | Sign out anyway
+open-files#films | Sound
 lost-devices | Start over
 share-folder | Stop sharing
 approve-device | Try again
@@ -325,6 +328,7 @@ server-app | Copying … to …
 change-files | Deleted …
 server-signin | Email is on
 share-folder | Folder added
+never: it says what is happening | Getting … from …
 change-files | It couldn't be moved.
 ai-access | Keys work there now
 manage-links | Link turned off
@@ -344,6 +348,8 @@ recently-deleted | Nothing here
 server-app | Nothing is on its way
 server-app | Notifications are blocked for this page in the browser's own settings.
 server-signin | Open … to change this.
+open-files#when-a-file-cant-be-shown | Opened a copy of …. Changes to it stay on this computer.
+never: it says what happened | Opened …
 server-app#the-server-itself | Other devices can't sign in to this server.
 server-signin#confirming-changes | PIN saved
 server-app | Password changed
@@ -370,6 +376,7 @@ plan | The last payment didn't go through.
 manage-links | The link works again
 server-app | The server didn't answer.
 server-app | The server doesn't answer.
+open-files | This browser can't play the moving part of this photo.
 server-app | This couldn't be read
 join-code | This device is already on an account. The code is for another device.
 open-files | This folder couldn't be opened
@@ -384,6 +391,8 @@ transfers | Transfers couldn't be read
 server-app | Turned off
 plan | Your plan ended ….
 plan | Your plan ended.
+never: only the program itself sees it | append
+never: only the program itself sees it | gone
 trouble-reach | {app} stopped.
 trouble-reach | {connect} can't be reached.
 server-app | … Update it to change the folder.
@@ -659,6 +668,7 @@ server-signin | Confirm this another way.
 server-connect | Connect didn't start. Look under Settings on the home address.
 account-page | Delete the account on the website, or from a device that is on it.
 server-signin | Everyone on this server needs an authenticator app.
+open-files | Files of this kind aren't opened from here. Download it instead.
 never: only an AI gets to see it, with what to do next | GET this address
 ai-share | Give the agent a name.
 server-connect | Google needs both the client ID and the client secret
@@ -750,6 +760,7 @@ trouble-signin | The server is busy. Try again in a minute.
 never: programs tell each other this, people see something else | The state is on or off.
 server-signin | The username or password has a sign in it that can't be sent.
 never: programs tell each other this, people see something else | The webhook's signature is wrong.
+open-files | There is no room for the file here
 ai-share | There is no such agent.
 ai-share | There is no such connection.
 trouble-signin | There is no such device on this account.
@@ -768,6 +779,7 @@ never: programs tell each other this, people see something else | This address o
 transfers | This code doesn't say which server it is for. Ask for the link instead
 transfers | This code doesn't work any more.
 server-connect | This comes from the container's settings. Change it there.
+open-files | This computer has no program for it
 trouble-drive | This device can't show the drive
 never: programs tell each other this, people see something else | This device has too many event streams open.
 trouble-signin | This device is already on the account.
@@ -949,7 +961,6 @@ ai-tools | give the token a name
 never: only a broken or foreign program gets to see it | got it
 never: only an AI gets to see it, with what to do next | hours must be between … and …. This is for handing something over, not for keeping it. Share it for … or less. Only the owner can extend it…
 trouble-server | http:// only works for a server on this computer. Use https:// instead
-trouble-files | image too large
 never: only in the log; people read "the device is offline" | it answered …
 never: only in the log; people read "the device is offline" | it answered … …
 ai-tools | it can't change … without reading it
@@ -1544,6 +1555,8 @@ api | GET /api/jobs
 api | GET /api/jobs/{id}
 never: only the server asks this of a device | GET /api/link/{what}
 api | GET /api/ls
+api | GET /api/media
+api | GET /api/paper
 api | GET /api/raw
 api | GET /api/receives
 server-nas | GET /api/remotes
@@ -1611,6 +1624,7 @@ api | POST /api/app/signin
 api | POST /api/app/signin/back
 api | POST /api/app/signout
 api | POST /api/app/startover
+api | POST /api/app/view
 never: programs talk to it, not people | POST /api/d
 never: programs talk to it, not people | POST /api/d/enroll
 never: programs talk to it, not people | POST /api/d/hello
