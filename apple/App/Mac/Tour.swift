@@ -410,8 +410,8 @@
             }
             /// Pictures of the next moments, by when each was begun.
             func film(_ name: String) {
-                camera(name + ".mov", ["-v", "-V3"])
-                Task { for i in 0..<14 { camera("\(name)-\(String(format: "%04d", i * 130)).png", []); try? await Task.sleep(for: .milliseconds(130)) } }
+                camera(name + ".mov", ["-v", "-V6"])
+                Task { for i in 0..<24 { camera("\(name)-\(String(format: "%04d", i * 130)).png", []); try? await Task.sleep(for: .milliseconds(130)) } }
             }
             func glows() -> Int { Hands.views(w.contentView!.superview!).count { $0 is Glow } }
             func chosen(_ what: String, _ path: String, _ folder: String, _ grid: Bool) async {
@@ -454,11 +454,12 @@
                 if desk.trail.here.stop != photos { desk.show(nas, ["Photos/Canada 2026"]) }
                 await chosen("\(as_), from a link to a folder", "Photos/Canada 2026", "Photos", grid)
 
-                await wait(2)
+                await wait(5) // the film before this one ends
                 film("62-many-\(grid ? "icons" : "list")")
                 await wait(0.6)
                 desk.show(nas, ["Photos/Camera uploads/IMG_3001.jpg"])
                 await chosen("\(as_), one of 5000", "Photos/Camera uploads/IMG_3001.jpg", "Photos/Camera uploads", grid)
+                await wait(4)
                 camera("63-after-\(grid ? "icons" : "list").png", [])
                 await wait(1)
 
