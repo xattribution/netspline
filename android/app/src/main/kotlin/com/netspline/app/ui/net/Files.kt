@@ -90,6 +90,8 @@ import com.netspline.app.core.SearchResult
 import com.netspline.app.data.Link
 import com.netspline.app.data.Place
 import com.netspline.app.graph
+import com.netspline.app.media.Kinds
+import com.netspline.app.media.NoPicture
 import com.netspline.app.media.ThumbFetcher
 import com.netspline.app.ui.common.Load
 import com.netspline.app.ui.files.DragDrop
@@ -195,7 +197,7 @@ private fun HomePage(places: List<Place>) {
                         if (news == null) items(List(4) { it }) { Column(Modifier.width(136.dp)) { Box(Modifier.fillMaxWidth().aspectRatio(4 / 3f).clip(Round.fill).background(look.fill)); Text("", Modifier.padding(top = 8.dp)); Note("") } }
                         else items(news, key = { it.first + it.second.id }) { (p, c) ->
                             val e = c.entry()
-                            Column(Modifier.width(if (two) 168.dp else 136.dp).clip(Round.fill).clickable(role = Role.Button) { shell.open(FilePane(p, e)) }) {
+                            Column(Modifier.width(if (two) 168.dp else 136.dp).clip(Round.fill).clickable(role = Role.Button) { shell.file(ctx, p, e) }) {
                                 Pic(p, e, Modifier.fillMaxWidth().aspectRatio(4 / 3f), 34.dp)
                                 Text(e.name, Modifier.padding(start = 2.dp, top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Note(ago(ctx, c.ts), Modifier.padding(start = 2.dp), lines = 1)
@@ -206,7 +208,7 @@ private fun HomePage(places: List<Place>) {
             }
             if (favorites.isNotEmpty()) {
                 item { Head("Favorites", Modifier.padding(horizontal = edge).padding(top = 18.dp, bottom = 4.dp)) }
-                item { Cells(favorites) { (p, e) -> Root(p, e, { if (e.dir) shell.folder(p, e.path) else shell.open(FilePane(p, e)) }) } }
+                item { Cells(favorites) { (p, e) -> Root(p, e, { if (e.dir) shell.folder(p, e.path) else shell.file(ctx, p, e) }) } }
             }
             items(sources, key = { it.id }) { p -> DeviceFolders(p, roots[p.id]) { again++ } }
             if (sources.isEmpty()) item {
@@ -428,7 +430,7 @@ private fun FolderList(vm: FilesViewModel, placeId: String, active: Boolean, bes
         DisposableEffect(Unit) { onDispose { shell.picking = null } }
     } else LaunchedEffect(picking) { if (!beside) shell.picking = null }
 
-    val open: (Entry) -> Unit = { e -> if (picking) vm.pick(e.path) else if (e.dir) vm.open(e.path) else shell.open(FilePane(placeId, e)) }
+    val open: (Entry) -> Unit = { e -> if (picking) vm.pick(e.path) else if (e.dir) vm.open(e.path) else shell.file(ctx, placeId, e, entries) }
     val hold: (Entry) -> Unit = { e -> if (pickable) { picking = true; vm.pick(e.path) } }
     val seeing = (shell.panes().lastOrNull() as? FilePane)?.takeIf { it.place == placeId }?.entry?.path
     val here = Spot(placeId, path)
@@ -564,10 +566,11 @@ private fun Crumbs(placeId: String, path: String, dd: DragDrop, beside: Boolean,
 @Composable
 fun Pic(place: String, e: Entry, modifier: Modifier, icon: Dp, dim: Boolean = false) {
     var bad by remember(e.path) { mutableStateOf(false) }
-    val picture = !e.dir && !bad && (e.kind == "image" || e.kind == "video" && (place == Place.PHONE || place.startsWith("vol-")))
+    val g = LocalContext.current.graph
+    val picture = !bad && remember(place, e) { Kinds.small(e, g.places.fs(place)) }
     Box(modifier.clip(Round.small).background(if (picture || icon > 26.dp) look.fill else Color.Transparent), contentAlignment = Alignment.Center) {
         when {
-            picture -> AsyncImage(ThumbFetcher.Thumb(e.path, e.mtime, place), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { bad = true })
+            picture -> AsyncImage(ThumbFetcher.Thumb(e.path, e.mtime, place), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { if (it.result.throwable is NoPicture || it.result.throwable !is java.io.IOException) bad = true })
             e.dir -> FolderIcon(icon * 1.3f, dim)
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Ic.kind(e.kind), null, Modifier.size(icon), tint = look.ink2)
@@ -758,7 +761,7 @@ private fun SearchPage(places: List<Place>) {
                     }
                 }
                 items(es, key = { h.place.id + it.path }) { e ->
-                    val go = { keyboard?.hide(); if (e.dir) shell.folder(h.place.id, e.path) else shell.open(FilePane(h.place.id, e)) }
+                    val go = { keyboard?.hide(); if (e.dir) shell.folder(h.place.id, e.path) else shell.file(ctx, h.place.id, e, es) }
                     Row(Modifier.padding(horizontal = lineEdge).fillMaxWidth().clip(Round.fill).clickable(role = Role.Button) { go() }.heightIn(min = 60.dp).padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pic(h.place.id, e, Modifier.size(40.dp), 25.dp)
                         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {

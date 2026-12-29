@@ -5,6 +5,7 @@ set -euo pipefail
 W="${RUNNER_TEMP:-/tmp}/netspline-ci"
 rm -rf "$W" && mkdir -p "$W/lib/DOCS" "$W/lib/PHOTOS" "$W/state" "$W/drop"
 echo "hello from the NAS" > "$W/lib/DOCS/hello.txt"
+for d in media picture paper; do mkdir -p "$W/lib/PHOTOS/See/$d"; cp "internal/$d/testdata/"* "$W/lib/PHOTOS/See/$d/"; done # for SeeTest
 go build -o "$W/server" ./server
 NETSPLINE_DATA="$W/lib" NETSPLINE_STATE="$W/state" NETSPLINE_DROP="$W/drop" NETSPLINE_ADDR=":47823" NETSPLINE_PUBLIC_ADDR=":47824" \
   nohup "$W/server" > "$W/server.log" 2>&1 &

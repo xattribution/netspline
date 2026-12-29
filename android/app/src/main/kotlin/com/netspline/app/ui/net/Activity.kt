@@ -123,14 +123,14 @@ fun ActivityPage() {
                         val gone = c.firstOrNull()?.kind == "deleted"
                         Line(e.label, note = e.note, value = clock(ctx, e.ts), lead = {
                             when {
-                                c.size == 1 -> Pic(e.place, c[0].entry().let { if (gone) it.copy(kind = if (it.kind == "image") "doc" else it.kind) else it }, Modifier.size(38.dp), 25.dp)
+                                c.size == 1 -> Pic(e.place, c[0].entry().let { if (gone) it.copy(kind = if (it.kind == "image") "doc" else it.kind, ext = "") else it }, Modifier.size(38.dp), 25.dp)
                                 c.isNotEmpty() -> Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { FolderIcon(34.dp) }
                                 else -> Tile(if ("password-fail" in e.kinds) Ic.lock else if (e.share?.takesFiles == true) Ic.inbox else Ic.link, 38.dp, dim = true)
                             }
                         }) {
                             when {
                                 e.share != null -> shell.open(LinkPane(e.place, e.share, "Activity"))
-                                c.size == 1 && !gone && !c[0].dir -> shell.open(FilePane(e.place, c[0].entry()))
+                                c.size == 1 && !gone && !c[0].dir -> shell.file(ctx, e.place, c[0].entry())
                                 c.isNotEmpty() -> shell.folder(e.place, c[0].path.parent())
                             }
                         }

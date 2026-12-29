@@ -150,8 +150,10 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.zxing)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.hls)
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
+    implementation(libs.coil.gif)
     implementation(libs.browser)
     implementation(libs.smbj)
     // tethersys (Reach from anywhere): the generated bindings call the Rust library through JNA

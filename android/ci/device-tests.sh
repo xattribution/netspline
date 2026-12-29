@@ -10,12 +10,17 @@ link() {
 }
 
 echo "== instrumented tests"
+adb logcat -G 8M
 adb install -r -g "$APKS/debug/app-debug.apk"
 adb install -r "$APKS/androidTest/debug/app-debug-androidTest.apk"
 adb shell "am instrument -w -r -e link '$(link)' com.netspline.app.test/androidx.test.runner.AndroidJUnitRunner" | tee "$W/instrument.txt"
 if grep -q 'FAILURES!!!\|INSTRUMENTATION_FAILED\|Process crashed' "$W/instrument.txt" || ! grep -q '^OK (' "$W/instrument.txt"; then
   echo "instrumented tests failed"; tail -40 "$W/server.log"; exit 1
 fi
+
+# what the app showed of a file of every kind (SeeTest)
+adb logcat -d -s SEE:I > "$W/seen.txt"
+python3 ci/view/seen.py "$W/seen.txt" android || { grep SEE "$W/seen.txt"; exit 1; }
 
 echo "== release build"
 adb uninstall com.netspline.app > /dev/null || true
