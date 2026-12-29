@@ -59,9 +59,15 @@
                     _ = try await remove()
                     had = false
                 }
-                try await known { try await NSFileProviderManager.add(domain) }
+                // Adding one that is there makes the system open its list again while it still has it
+                // open. Now and then it can't, and then it shows nothing until minutes later.
+                if !had { try await known { try await NSFileProviderManager.add(domain) } }
                 let m = NSFileProviderManager(for: domain)!
-                try await hand(l, new: !had)
+                do { try await hand(l, new: !had) } catch where had {
+                    log.error("the location is there and doesn't answer, so it is added again: \(error.localizedDescription, privacy: .public)")
+                    try await known { try await NSFileProviderManager.add(domain) }
+                    try await hand(l, new: false)
+                }
                 try? await m.reconnect()
                 path = try await m.getUserVisibleURL(for: .rootContainer)
                 UserDefaults.standard.set(l.list, forKey: Self.list)

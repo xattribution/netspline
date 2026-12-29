@@ -233,6 +233,13 @@
                     p.completedUnitCount += 1
                 }
                 done.v(nil)
+                // Of a file whose download was removed a moment ago the system still believes that it is
+                // here, and does nothing. Asked again for one that is here it does nothing either.
+                guard keep else { return }
+                for s in [2, 5] {
+                    try? await Task.sleep(for: .seconds(s))
+                    for id in ids { try? await manager.v.requestDownloadForItem(withIdentifier: id) }
+                }
             } _: { done.v($0.error()) }
         }
     }
