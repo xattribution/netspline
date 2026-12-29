@@ -37,6 +37,10 @@ for f in $N-tether $N-node $APP_NAME; do
 done
 codesign --force $OPT --sign "$ID" "$APP"
 codesign --verify --deep --strict "$APP"
+if [ "$ID" != - ]; then # what the two ask of each other when they run (Team in Hand.swift), and what macOS and the notary ask
+  sh "$HERE/mac-check.sh" "$APP" "$APP_ID"
+  sh "$HERE/mac-check.sh" "$X" "$APP_ID.files"
+fi
 cp -R "$APP" "$D/dmg/"
 ln -s /Applications "$D/dmg/Applications"
 sh "$HERE/dmg.sh" "$APP_NAME" "$D/dmg" "$D/$APP_NAME.dmg"

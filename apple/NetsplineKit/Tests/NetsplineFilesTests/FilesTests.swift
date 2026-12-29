@@ -93,6 +93,12 @@
             #expect(Fault.of(URLError(.cannotConnectToHost)).code == "away" && Fault.of(CancellationError()).code == "canceled" && Fault.of(URLError(.badURL)).code == "again")
         }
 
+        @Test func whoMayTalk() {
+            var r: SecRequirement?
+            #expect(SecRequirementCreateWithString(Team.text("0A1B2C3D4E", "com.netspline.desktop.files") as CFString, [], &r) == errSecSuccess && r != nil)
+            #expect(Team.requirement("com.netspline.desktop") == nil) // a build without a team, like this one
+        }
+
         @Test func nobodyThere() async throws {
             await #expect(throws: Fault.away) { let _: Row = try await Line { nil }.get("item") }
             await #expect(throws: (any Error).self) { let _: Row = try await Line { Access(address: URL(string: "http://127.0.0.1:1/")!, secret: "x", pin: "") }.get("item") }

@@ -38,8 +38,12 @@
             guard SecCodeCopySelf([], &me) == errSecSuccess, let me, SecCodeCopyStaticCode(me, [], &still) == errSecSuccess, let still,
                   SecCodeCopySigningInformation(still, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
                   let team = (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String, !team.isEmpty else { return nil }
-            return "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\" and identifier \"\(identifier)\""
+            return text(team, identifier)
         }
+
+        /// The connection ends the program when it can't read this, so a test does. mac-check.sh in
+        /// desktop/package asks the same of a release.
+        static func text(_ team: String, _ identifier: String) -> String { "anchor apple generic and certificate leaf[subject.OU] = \"\(team)\" and identifier \"\(identifier)\"" }
     }
 
     final class HandSource: NSObject, NSFileProviderServiceSource, NSXPCListenerDelegate, Hand, @unchecked Sendable {
