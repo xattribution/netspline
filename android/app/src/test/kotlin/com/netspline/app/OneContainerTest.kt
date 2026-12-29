@@ -268,6 +268,7 @@ class OneContainerTest {
         assertTrue(s.texts().none { "Keep a copy" in it }) // a phone has no other way
         s.press("Make link")
         s.waitFor("Copy link")
+        s.waitFor("This link only opens on Atlas itself.") // the test's server has no other address
         s.waitFor("being sent") // until then a visitor doesn't see all of it
         s.shots("link-made-phone")
         worker()

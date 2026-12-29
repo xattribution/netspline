@@ -352,10 +352,13 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
         val warn = when {
             s.takesFiles && s.reach == "offline" -> "$name isn’t connected to the server right now. The link works once it is."
             s.takesFiles && s.reach == "old" -> "The server $name connects through runs an older Netspline. Update the server to receive files there."
-            s.opens == Opens.DEVICE -> "This link only opens on $name itself. It has no address other people can reach right now."
-            s.opens == Opens.HOME -> "This link only opens on your own network."
-            s.opens == Opens.TAILNET -> "This link only opens in your Tailscale network."
             else -> null
+        }
+        val opens = when (s.opens) {
+            Opens.DEVICE -> "This link only opens on $name itself. It has no address other people can reach right now."
+            Opens.HOME -> "This link only opens on your own network."
+            Opens.TAILNET -> "This link only opens in your Tailscale network."
+            Opens.ANYWHERE -> null
         }
         val moved by g.transfers.changed.collectAsState()
         var sending by remember(s.id) { mutableStateOf(false) }
@@ -371,6 +374,7 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
         }).joinToString(", ").cap()
         // the line is there either way, so nothing moves when a date is set
         if (warn != null) Note(warn, Modifier.padding(top = 10.dp), color = look.bad) else Note(facts, Modifier.padding(top = 10.dp))
+        if (warn == null && opens != null) Note(opens, Modifier.padding(top = 4.dp), color = look.bad)
         Trouble(run.error, Modifier.padding(top = 8.dp))
         if (s.mode != "link") {
             var label by remember(s.id) { mutableStateOf(s.label) }
