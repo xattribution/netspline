@@ -60,6 +60,7 @@ type driveStatus struct {
 	Error     string `json:"error"`
 	Pending   int    `json:"pending"`
 	Failed    int    `json:"failed"`
+	Kind      string `json:"kind,omitempty"` // "files": it stands under Locations in Finder (drivefiles.go)
 }
 
 type appServer struct {

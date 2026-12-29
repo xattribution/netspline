@@ -841,6 +841,11 @@ func (a *App) apiLs(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, code, "can't open this folder")
 		return
 	}
+	if r.URL.Query().Get("ids") != "" {
+		for i := range es {
+			es[i].ID = es[i].id
+		}
+	}
 	p := cleanRel(r.URL.Query().Get("path"))
 	canWrite := false
 	if _, _, ok := a.remoteOf(p); ok {

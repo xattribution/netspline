@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"netspline/internal/drive"
 )
 
 var errNotAllowed = errors.New("path not available")
@@ -160,6 +162,8 @@ type Entry struct {
 	Shared int    `json:"shared,omitempty"` // number of active share links on this path
 	Fav    bool   `json:"fav,omitempty"`
 	Remote string `json:"remote,omitempty"` // the top of a connected NAS: smb or kept.Remote
+	ID     string `json:"id,omitempty"`     // what the disk calls it (drive.FileID), for who asks: it stays when it is moved
+	id     string
 }
 
 // listDir reads a directory straight from disk so browsing is always current.
@@ -223,7 +227,7 @@ func (a *App) listRoots(u *User) []Entry {
 
 func entryFromInfo(rel string, info os.FileInfo) Entry {
 	// a shared folder can have another name here than on the disk (two called Photos)
-	e := Entry{Path: rel, Name: path.Base(rel), IsDir: info.IsDir(), Mtime: info.ModTime().Unix(), Ms: mtimeMs(info)}
+	e := Entry{Path: rel, Name: path.Base(rel), IsDir: info.IsDir(), Mtime: info.ModTime().Unix(), Ms: mtimeMs(info), id: drive.FileID(info)}
 	if e.IsDir {
 		e.Kind = "folder"
 	} else {

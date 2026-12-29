@@ -167,12 +167,17 @@ func (d *Drive) changed(dir string) {
 	}
 }
 
-// limited runs a call to another device and stops waiting for it when it shows no
+// limited is Limited for a path of the drive.
+func limited[T any](d *Drive, ctx context.Context, path string, first, stall time.Duration, f func(context.Context) (T, error)) (T, error) {
+	return Limited(ctx, func() bool { return d.online(path) }, first, stall, f)
+}
+
+// Limited runs a call to another device and stops waiting for it when it shows no
 // sign of life: first until the first Progress, stall after that. A device that
 // goes offline ends the wait at once.
-func limited[T any](d *Drive, ctx context.Context, path string, first, stall time.Duration, f func(context.Context) (T, error)) (T, error) {
+func Limited[T any](ctx context.Context, online func() bool, first, stall time.Duration, f func(context.Context) (T, error)) (T, error) {
 	var zero T
-	if !d.online(path) {
+	if !online() {
 		return zero, ErrOffline
 	}
 	var last atomic.Int64
@@ -193,7 +198,7 @@ func limited[T any](d *Drive, ctx context.Context, path string, first, stall tim
 	for {
 		select {
 		case r := <-ch:
-			if r.err != nil && !d.online(path) {
+			if r.err != nil && !online() {
 				return zero, Offline(r.err) // whatever the call says, this is why
 			}
 			if errors.Is(r.err, context.DeadlineExceeded) {
@@ -203,7 +208,7 @@ func limited[T any](d *Drive, ctx context.Context, path string, first, stall tim
 		case <-ctx.Done():
 			return zero, ctx.Err()
 		case <-tick.C:
-			if !d.online(path) {
+			if !online() {
 				return zero, ErrOffline
 			}
 			since, limit := start, first

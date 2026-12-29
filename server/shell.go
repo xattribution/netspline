@@ -41,6 +41,10 @@ type shellLink struct {
 }
 
 func (l *shellLink) ask(what string, extra map[string]any) (any, error) {
+	return l.askFor(5*time.Second, what, extra)
+}
+
+func (l *shellLink) askFor(most time.Duration, what string, extra map[string]any) (any, error) {
 	l.mu.Lock()
 	l.next++
 	id := l.next
@@ -63,7 +67,7 @@ func (l *shellLink) ask(what string, extra map[string]any) (any, error) {
 			return nil, errors.New(a.Error)
 		}
 		return a.Value, nil
-	case <-time.After(5 * time.Second):
+	case <-time.After(most):
 		return nil, errors.New("the " + product.Name + " window didn't answer")
 	}
 }

@@ -128,7 +128,7 @@ func local(p string) string {
 }
 
 func info(fi fs.FileInfo) drive.Info {
-	i := drive.Info{Name: fi.Name(), Dir: fi.IsDir(), Mtime: fi.ModTime().UnixMilli(), ReadOnly: fi.Mode().Perm()&0o200 == 0}
+	i := drive.Info{Name: fi.Name(), Dir: fi.IsDir(), Mtime: fi.ModTime().UnixMilli(), ReadOnly: fi.Mode().Perm()&0o200 == 0, ID: drive.FileID(fi)}
 	if !i.Dir {
 		i.Size = fi.Size()
 	}
