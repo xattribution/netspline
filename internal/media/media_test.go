@@ -3,6 +3,7 @@ package media
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -459,6 +460,70 @@ func TestDamagedFiles(t *testing.T) {
 		}
 		if d := time.Since(began); d > 40*time.Second {
 			t.Errorf("%s: %v", p, d)
+		}
+	}
+}
+
+// A WAV of every kind comes back with the sound that is in it.
+func TestWAV(t *testing.T) {
+	le := binary.LittleEndian
+	const n = 6000
+	val := func(i, c int) float64 { return math.Sin(float64(i)/20) * .5 * float64(1-2*c) }
+	for _, k := range []struct {
+		name       string
+		kind, bits int
+		wide       bool
+		put        func([]byte, float64) []byte
+	}{
+		{"8", 1, 8, false, func(b []byte, v float64) []byte { return append(b, byte(math.Round(v*127)+128)) }},
+		{"16", 1, 16, false, func(b []byte, v float64) []byte { return le.AppendUint16(b, uint16(int16(v*32767))) }},
+		{"24", 1, 24, true, func(b []byte, v float64) []byte {
+			x := int32(v * (1<<23 - 1))
+			return append(b, byte(x), byte(x>>8), byte(x>>16))
+		}},
+		{"float", 3, 32, true, func(b []byte, v float64) []byte { return le.AppendUint32(b, math.Float32bits(float32(v))) }},
+	} {
+		size := k.bits / 8
+		tag, more := uint16(k.kind), []byte(nil)
+		if k.wide {
+			tag, more = 0xfffe, append([]byte{22, 0, byte(k.bits), 0, 3, 0, 0, 0, byte(k.kind), 0}, make([]byte, 14)...)
+		}
+		head := le.AppendUint16(le.AppendUint16(nil, tag), 2)
+		head = le.AppendUint32(le.AppendUint32(head, 48000), uint32(48000*2*size))
+		head = append(le.AppendUint16(le.AppendUint16(head, uint16(2*size)), uint16(k.bits)), more...)
+		b := append([]byte("RIFF\xff\xff\xff\xffWAVELIST\x02\x00\x00\x00abfmt "), le.AppendUint32(nil, uint32(len(head)))...)
+		b = append(append(append(b, head...), "data"...), le.AppendUint32(nil, uint32(n*2*size))...)
+		for i := range n {
+			b = k.put(k.put(b, val(i, 0)), val(i, 1))
+		}
+		in := bytes.NewReader(b)
+		f, err := Open(in, int64(len(b)), "a.wav")
+		if err != nil {
+			t.Fatal(k.name, err)
+		}
+		if a := f.Tracks[0]; a.As != "flac" || a.Ch != 2 || a.Rate != 48000 || f.Secs < .125 || f.Secs > .125+4096/48000. {
+			t.Errorf("%s: %+v, %v s", k.name, a, f.Secs)
+		}
+		got := 0
+		err = f.c.each(in, 0, func(*Track) bool { return true }, func(x frame) error {
+			s, err := f.Tracks[0].sounder().decode(x.data)
+			for i := range s.ch[0] {
+				for c := range 2 {
+					if v := float64(s.ch[c][i]) / float64(int64(1)<<(s.bits-1)); math.Abs(v-val(got+i, c)) > .02 {
+						t.Fatalf("%s: sample %d of %d is %v, not %v", k.name, got+i, c, v, val(got+i, c))
+					}
+				}
+			}
+			got += len(s.ch[0])
+			return err
+		}, func() bool { return false })
+		if err != nil || got != n {
+			t.Error(k.name, got, err)
+		}
+		for cut := range len(b) - n { // damaged ones only fail
+			if cut < 120 || cut%977 == 0 {
+				_, _ = Open(bytes.NewReader(b[:cut]), int64(cut), "a.wav")
+			}
 		}
 	}
 }

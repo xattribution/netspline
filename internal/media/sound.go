@@ -346,6 +346,54 @@ func openAIFF(f *File, r io.ReaderAt) error {
 	return x.finish(f)
 }
 
+// openWAV is for the plain sound in a WAV. Phones have players that take only some of them.
+func openWAV(f *File, r io.ReaderAt) error {
+	f.Box = "WAV"
+	x := &even{t: &Track{Kind: Audio}, samples: 4096}
+	form := pcmForm{}
+	var h [8]byte
+	for at := int64(12); at+8 <= f.size && x.off == 0; {
+		if n, _ := r.ReadAt(h[:], at); n < 8 {
+			break
+		}
+		n := int64(binary.LittleEndian.Uint32(h[4:]))
+		switch string(h[:4]) {
+		case "fmt ":
+			b, err := read(r, at+8, int(min(n, 40)))
+			if err != nil || len(b) < 16 {
+				return ErrFormat
+			}
+			kind := binary.LittleEndian.Uint16(b)
+			if kind == 0xfffe && len(b) >= 26 { // the kind stands further on
+				kind = binary.LittleEndian.Uint16(b[24:])
+			}
+			x.t.Ch, x.t.Rate, form.bits = int(binary.LittleEndian.Uint16(b[2:])), int(binary.LittleEndian.Uint32(b[4:])), (int(binary.LittleEndian.Uint16(b[14:]))+7)/8*8
+			switch kind {
+			case 1:
+				form.byteOnly = form.bits == 8
+			case 3:
+				form.float = true
+			case 6, 7:
+				form.bits, form.law = 8, map[uint16]byte{6: 'a', 7: 'u'}[kind]
+			default:
+				return ErrFormat
+			}
+		case "data":
+			if n == 0 || n == 0xffffffff { // written before anyone knew how long it gets
+				n = f.size
+			}
+			x.off, x.size = at+8, min(n, f.size-at-8)
+		}
+		at += 8 + n + n&1
+	}
+	if x.t.Ch < 1 || x.t.Ch > 8 || x.t.Rate < 1 || form.bits < 8 || form.bits > 32 && !(form.float && form.bits == 64) || form.float && form.bits < 32 || x.off == 0 {
+		return ErrFormat
+	}
+	setPCM(x.t, form)
+	x.block = 4096 * x.t.Ch * form.bits / 8
+	return x.finish(f)
+}
+
 // openAC3 is for a stream of AC-3 with nothing around it. All of it is walked, from the head
 // of one frame to the next: some streams have frames of two sizes.
 func openAC3(f *File, r io.ReaderAt) error {

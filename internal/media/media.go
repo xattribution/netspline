@@ -143,6 +143,8 @@ func Open(r io.ReaderAt, size int64, name string) (f *File, err error) {
 		err = openFLV(f, r)
 	case at(0, "FORM") && (at(8, "AIFF") || at(8, "AIFC")):
 		err = openAIFF(f, r)
+	case at(0, "RIFF") && at(8, "WAVE"):
+		err = openWAV(f, r)
 	case at(0, "\x0b\x77"):
 		err = openAC3(f, r)
 	default:
