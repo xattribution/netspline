@@ -77,6 +77,7 @@ jobs:
         with: { go-version-file: go.mod }
       - run: node server/web/test/_share.mjs
       - run: node server/web/app/test/_view.mjs   # photos, films, documents: opened in the app and behind a link
+      - run: node server/web/app/test/_hard.mjs   # files made to do harm, and a device that goes off while one looks
         if: success() || failure()
 
   # One state folder: a released Netspline, this one as its own Connect server, and back.
@@ -268,6 +269,7 @@ jobs:
         run: |
           apple/test-server.sh stop
           mkdir -p "$RUNNER_TEMP/See"; for d in media picture paper; do cp -R "internal/$d/testdata" "$RUNNER_TEMP/See/$d"; done
+          node ci/view/hard.mjs "$RUNNER_TEMP/See/hard"
           CHECK=1 apple/see.sh "$RUNNER_TEMP/See" mac
       - uses: actions/upload-artifact@v4
         if: always()

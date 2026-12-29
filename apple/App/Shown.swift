@@ -24,6 +24,7 @@ nonisolated enum Shown {
     /// Measured with a sample of every kind: ci/view, docs/DESIGN.md section 10.
     static func way(_ e: Entry) -> Way {
         if Kinds.archive(e) || Kinds.books.subtracting(kept).contains(e.ext) { return .page }
+        if ["html", "htm", "xhtml", "shtml", "mht", "mhtml"].contains(e.ext) { return .text } // as a page it could call home
         if e.ext == "3mf" || ["gcode", "bgcode"].contains(e.ext) && e.kind == "3d" { return .picture }
         #if os(iOS)
             if ["stl", "obj"].contains(e.ext) { return .model }

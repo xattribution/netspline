@@ -17,6 +17,6 @@ for l in open(said, errors='replace'):
     m = re.match(r'.*SEE ([^|]+) \| ([^|]+) \| ([^|]+) \|', l)
     if m: got[m[1].split('/')[-1]] = m[3].strip()
 bad = [f'{n}: {got.get(n, "not opened")}' for n, w in want.items() if not re.match(WAYS[w], got.get(n, ''))]
-bad += [f'{n}: {g}' for n, g in got.items() if g == 'nothing' or 'no sound' in g and 'broken' not in n or 'silent' in g and n in want]
+bad += [f'{n}: {g}' for n, g in got.items() if g == 'nothing' or 'no sound' in g and not re.search('broken|hurt|cut', n) or 'silent' in g and n in want]
 print(f'{len(got)} files, {len(bad)} not as they should be')
 sys.exit('\n'.join(bad) if bad else 0)

@@ -10,14 +10,16 @@ import { thumb } from './list.js';
 
 // reach: links are only as good as the address the device could give them. Before one is
 // made, url is what it would begin with.
-function reach(url, dev, before) {
+export function reach(url, dev, before) {
   let n = '';
   try { n = new URL(url).hostname; } catch { return ''; }
   if (n === 'localhost' || n === '[::1]' || /^127\./.test(n)) {
     if (before) return `The link will only open on ${nameOf(dev)} itself, because it has no address other people can reach right now.`;
     return `This link only opens on ${nameOf(dev)} itself. It has no address other people can reach right now.`;
   }
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[f[cde])/.test(n)) {
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(n)) return `${before ? 'The link will only open' : 'This link only opens'} in your Tailscale network.`;
+  // also a name that only the router at home knows
+  if (/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$|^\[f[cde]|^[^.[\]]+$|\.(local|lan|home|internal|localdomain|home\.arpa)$/.test(n)) {
     if (before) return 'The link will only open on your own network.';
     return 'This link only opens on your own network.';
   }

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
+import com.netspline.app.core.Opens
 import com.netspline.app.core.Entry
 import com.netspline.app.core.Share
 import com.netspline.app.core.ShareEvent
@@ -351,6 +352,9 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
         val warn = when {
             s.takesFiles && s.reach == "offline" -> "$name isn’t connected to the server right now. The link works once it is."
             s.takesFiles && s.reach == "old" -> "The server $name connects through runs an older Netspline. Update the server to receive files there."
+            s.opens == Opens.DEVICE -> "This link only opens on $name itself. It has no address other people can reach right now."
+            s.opens == Opens.HOME -> "This link only opens on your own network."
+            s.opens == Opens.TAILNET -> "This link only opens in your Tailscale network."
             else -> null
         }
         val moved by g.transfers.changed.collectAsState()

@@ -177,12 +177,16 @@ export function table(s, more) {
     if (q) { if (c === '"') { if (s[i + 1] === '"') { cell += c; i++; } else q = false; } else cell += c; } else if (c === '"' && !cell) q = true; else if (c === d) { row.push(cell); cell = ''; } else if (c === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; } else cell += c;
   }
   const cut = more || rows.length >= 3000;
-  if (!cut && (cell || row.length)) rows.push([...row, cell]);
-  return el('div', { class: 'sheet-in', tabindex: 0, role: 'document', 'aria-label': 'Table' }, grid(rows, true), cut && el('p', { class: 'note' }, `The first ${rows.length.toLocaleString('en-US')} rows. Download the file to see all of it.`));
+  if (!cut && (cell || row.length)) { row.push(cell); rows.push(row); }
+  const wide = rows.some(r => r.length > WIDE), show = rows.slice(0, fits(rows));
+  return el('div', { class: 'sheet-in', tabindex: 0, role: 'document', 'aria-label': 'Table' }, grid(show, true), (cut || show.length < rows.length) && el('p', { class: 'note' }, `The first ${show.length.toLocaleString('en-US')} rows. Download the file to see all of it.`), wide && el('p', { class: 'note' }, `Only the first ${WIDE} columns are shown.`));
 }
-const numeric = s => /^-?[\d.,'\u00a0 ]*\d[\d.,]*\s?[%\u20ac$\u00a3]?$/.test(s);
+const WIDE = 200; // columns: thousands of them stop the page, and nobody reads them
+const numeric = s => s.length < 40 && /^-?[\d.,'\u00a0 ]*\d[\d.,]*\s?[%\u20ac$\u00a3]?$/.test(s);
+// fits is how many of the rows a page can hold at once without stopping
+const fits = rows => Math.max(Math.floor(1e5 / Math.min(rows.reduce((n, r) => Math.max(n, r.length), 1), WIDE)), 1);
 function grid(rows, headed) {
-  const w = rows.reduce((n, r) => Math.max(n, r.length), 0), line = (r, tag) => el('tr', {}, Array.from({ length: w }, (_, i) => el(tag, { class: tag === 'td' && numeric(r[i] || '') && 'num', scope: tag === 'th' && 'col' }, r[i] || '')));
+  const w = Math.min(rows.reduce((n, r) => Math.max(n, r.length), 0), WIDE), line = (r, tag) => el('tr', {}, Array.from({ length: w }, (_, i) => el(tag, { class: tag === 'td' && numeric(r[i] || '') && 'num', scope: tag === 'th' && 'col' }, r[i] || '')));
   return el('table', {}, headed && rows.length > 1 && el('thead', {}, line(rows[0], 'th')), el('tbody', {}, rows.slice(headed && rows.length > 1 ? 1 : 0).map(r => line(r, 'td'))));
 }
 
@@ -191,7 +195,8 @@ function grid(rows, headed) {
 export function marks(s) {
   const out = el('div', { class: 'v-paper', tabindex: 0, role: 'document' }), ls = s.replace(/\r\n?/g, '\n').split('\n');
   const inline = t => {
-    const o = [], re = /`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|~~(.+?)~~|!\[([^\]]*)\]\([^)]*\)|\[([^\]]+)\]\(([^)\s]+)[^)]*\)|<(https?:[^>\s]+)>/g;
+    if (t.length > 20000) return [t]; // no one writes that: a pattern would take minutes with it
+    const o = [], re = /`([^`]{1,2000})`|\*\*(.{1,2000}?)\*\*|__(.{1,2000}?)__|\*([^*\s][^*]{0,2000})\*|_([^_\s][^_]{0,2000})_|~~(.{1,2000}?)~~|!\[([^\]]{0,500})\]\([^)]{0,2000}\)|\[([^\][]{1,500})\]\(([^)\s]{1,2000})[^)]{0,500}\)|<(https?:[^>\s]{1,2000})>/g;
     let i = 0, m;
     while ((m = re.exec(t))) {
       if (m.index > i) o.push(t.slice(i, m.index));
@@ -205,8 +210,8 @@ export function marks(s) {
   let p = [];
   const end = () => { if (p.length) out.append(el('p', {}, inline(p.join(' ')))); p = []; };
   for (let i = 0; i < ls.length; i++) {
-    const l = ls[i], h = /^(#{1,6})\s+(.*?)#*$/.exec(l), li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(l), f = /^\s*(```|~~~)/.exec(l);
-    if (f) { end(); const c = []; while (++i < ls.length && !ls[i].trim().startsWith(f[1])) c.push(ls[i]); out.append(el('pre', {}, c.join('\n'))); } else if (h) { end(); out.append(el('h' + Math.min(h[1].length + 1, 6), {}, inline(h[2]))); } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { end(); out.append(el('hr')); } else if (li) { end(); out.append(el('p', { class: 'li', style: `--in:${Math.min(li[1].length >> 1, 8)}`, 'data-dot': /\d/.test(li[2]) ? li[2] : '\u2022' }, inline(li[3]))); } else if (/^\s*>/.test(l)) { end(); out.append(el('blockquote', {}, inline(l.replace(/^\s*>\s?/, '')))); } else if (/\|/.test(l) && /^[\s|:-]+$/.test(ls[i + 1] || '') && /-/.test(ls[i + 1])) {
+    const l = ls[i], h = /^(#{1,6})\s+(\S.*)$/.exec(l), li = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(l), f = /^\s*(```|~~~)/.exec(l);
+    if (f) { end(); const c = []; while (++i < ls.length && !ls[i].trim().startsWith(f[1])) c.push(ls[i]); out.append(el('pre', {}, c.join('\n'))); } else if (h) { end(); out.append(el('h' + Math.min(h[1].length + 1, 6), {}, inline(h[2].length < 1000 ? h[2].replace(/\s*#+\s*$/, '') : h[2]))); } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { end(); out.append(el('hr')); } else if (li) { end(); out.append(el('p', { class: 'li', style: `--in:${Math.min(li[1].length >> 1, 8)}`, 'data-dot': /\d/.test(li[2]) ? li[2] : '\u2022' }, inline(li[3]))); } else if (/^\s*>/.test(l)) { end(); out.append(el('blockquote', {}, inline(l.replace(/^\s*>\s?/, '')))); } else if (/\|/.test(l) && /^[\s|:-]+$/.test(ls[i + 1] || '') && /-/.test(ls[i + 1])) {
       end();
       const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()), rows = [cells(l)];
       for (i += 2; i < ls.length && ls[i].includes('|'); i++) rows.push(cells(ls[i]));
@@ -232,7 +237,7 @@ export function paper(d, { pic, mark = () => null }) {
       case 'quote': return el('blockquote', {}, t);
       case 'pre': return el('pre', {}, t);
       case 'hr': return el('hr');
-      case 'table': return el('div', { class: 'wide' }, grid(b.rows || [], false));
+      case 'table': { const all = b.rows || [], show = all.slice(0, fits(all)); return el('div', { class: 'wide' }, grid(show, false), show.length < all.length && el('p', { class: 'note' }, `The first ${show.length.toLocaleString('en-US')} rows of this table.`)); }
       case 'img': { const i = el('img', { alt: b.t?.[0]?.s || '', loading: 'lazy', src: pic(b.src) }); i.addEventListener('error', () => i.remove()); return i; }
       default: return el('p', {}, t);
     }
@@ -240,7 +245,12 @@ export function paper(d, { pic, mark = () => null }) {
   const parts = d.parts || [];
   if (d.kind === 'sheets') {
     const body = el('div', { class: 'sheet-in', tabindex: 0, role: 'document', 'aria-label': 'Table' }), tabs = el('div', { class: 'tabs', role: 'tablist' });
-    const open = i => { [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', k === i)); body.replaceChildren(parts[i].rows?.length ? grid(parts[i].rows, true) : el('p', { class: 'note' }, 'This sheet is empty.'), ...(parts[i].more || d.more ? [el('p', { class: 'note' }, `The first ${parts[i].rows.length.toLocaleString('en-US')} rows. Open the file in its own program to see all of it.`)] : [])); body.scrollTo(0, 0); };
+    const open = i => {
+      const all = parts[i].rows || [], show = all.slice(0, fits(all));
+      [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', k === i));
+      body.replaceChildren(all.length ? grid(show, true) : el('p', { class: 'note' }, 'This sheet is empty.'), ...(all.length && (parts[i].more || d.more || show.length < all.length) ? [el('p', { class: 'note' }, `The first ${show.length.toLocaleString('en-US')} rows. Open the file in its own program to see all of it.`)] : []));
+      body.scrollTo(0, 0);
+    };
     tabs.append(...parts.map((p, i) => el('button', { type: 'button', role: 'tab', onclick: () => open(i) }, p.name || `Sheet ${i + 1}`)));
     if (parts.length) open(0); else body.append(el('p', { class: 'note' }, 'There is nothing in this file.'));
     return el('div', { class: 'v-sheets' }, body, parts.length > 1 && tabs);

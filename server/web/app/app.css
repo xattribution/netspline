@@ -339,7 +339,7 @@ a.row.twig:hover .dev-ic, a.row.twig[aria-current] .dev-ic { background: var(--s
 .look { display: grid; place-items: center; aspect-ratio: 3 / 2; margin-bottom: 16px; border-radius: var(--r-section); background: var(--fill); overflow: hidden; }
 .look.has { background: none; } .look > * { min-height: 0; } .look video { width: 100%; height: 100%; object-fit: contain; } .look-open { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; cursor: zoom-in; } .look img { display: block; min-height: 0; max-width: 100%; max-height: 100%; border-radius: var(--r-section); }
 .look pre { width: 100%; height: 100%; margin: 0; padding: 16px; overflow: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; } .look audio { width: calc(100% - 32px); margin-bottom: 16px; }
-.look-open { position: relative; } .look-open > * { grid-area: 1 / 1; } .look-play { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: rgb(16 17 20 / .7); color: #fff; } .look-play .icon { width: 26px; height: 26px; }
+.look-open { position: relative; } .look-open > * { grid-area: 1 / 1; } .look:not(.has) .look-play { display: none; } .look-play { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: rgb(16 17 20 / .7); color: #fff; } .look-play .icon { width: 26px; height: 26px; }
 .look-none { display: grid; justify-items: center; gap: 6px; padding: 16px; color: var(--ink-2); } .look-none .icon { width: 72px; height: 72px; stroke-width: .9; }
 .preview header h2 { font-size: var(--t-l); } .preview .actions { margin: 0 0 20px; } .preview .iconbtn { background: var(--fill-2); } .preview header .iconbtn { background: none; }
 

@@ -105,7 +105,10 @@ You can still look at the folders you opened before, but files don't open until 
 | Those files aren't in this folder any more | The same, for several files |
 | Plans.pdf isn't in this list, which may be out of date because Kitchen laptop can't be reached. | The list is from the last time the device was on. Look again when it's back |
 | **That device isn't on your account any more** | It was removed. Choose **Show all files** |
-| This browser can't play this kind of video. | Choose **Open** or **Download**, and use a player such as VLC |
+| Laptop is offline. The file opens here when it's back. | Wait, or see [a device can't be reached](trouble-reach). A film goes on where it stopped |
+| Laptop didn't answer, or the connection broke off. | Choose **Try again** |
+| This picture can't be shown here. | It may be damaged, too large, or of another kind than its name says. Download it and try another program |
+| This video is damaged, or of a kind this browser can't play. | Choose **Open** or **Download**, and use a player such as VLC |
 | This video is in HEVC, which this browser can't show. | The same. On Windows, the HEVC Video Extensions from the Microsoft Store help as well |
 | The sound is in DTS, which this browser can't play. | The film plays without sound. Use a player such as VLC to hear it |
 | This file is incomplete. | It broke off while it was copied or recorded. Copy it again if you can |

@@ -1096,7 +1096,7 @@ func (a *App) handleShare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sub = cleanRel(sub)
-	if sub == "" {
+	if sub == "" && r.Method != http.MethodHead { // the page asks with HEAD whether it is still there
 		a.logShare(r, s.ID, "view", "")
 	}
 	a.renderShare(w, 200, a.pageOf(s, sub, a.linkHas(s, owner, abs, rel, info, sub)))

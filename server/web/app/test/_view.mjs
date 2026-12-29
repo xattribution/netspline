@@ -89,7 +89,7 @@ await test('photos: formats browsers don\u2019t know, going closer, and one that
   await p.keyboard.press('ArrowRight'); await v.locator('#v-name', { hasText: 'exif-7.jpg' }).waitFor();
   await until(() => v.evaluate(e => e.classList.contains('idle')), 'the frame goes away'); await p.mouse.move(300, 300); await p.mouse.move(320, 310); await until(() => v.evaluate(e => !e.classList.contains('idle')), 'and comes back');
   await shot('photo');
-  await open('picture.jpg'); await v.getByText('didn\u2019t send this file, or it\u2019s damaged').waitFor(); await v.locator('.none').getByRole('button', { name: 'Download' }).waitFor();
+  await open('picture.jpg'); await v.getByText('can\u2019t be shown here. It may be damaged').waitFor(); await v.locator('.none').getByRole('button', { name: 'Download' }).waitFor();
 });
 await test('films: other containers, other sound, jumping, subtitles', async () => {
   for (const n of ['camera.mts', 'flash.flv', 'h264-mp3.avi', 'vp9-opus.webm', 'h264-aac.mp4', 'film.mkv']) {
@@ -107,7 +107,7 @@ await test('films: other containers, other sound, jumping, subtitles', async () 
   assert.equal(await p.locator('video').count(), 0, 'nothing plays on');
 });
 await test('films that can\u2019t be shown say so, with a picture of them', async () => {
-  for (const [n, why] of [['old-divx.avi', 'in MPEG-4 Visual'], ['hevc-10bit.mov', 'in HEVC'], ['no film.mp4', 'can\u2019t play this kind of video']]) {
+  for (const [n, why] of [['old-divx.avi', 'in MPEG-4 Visual'], ['hevc-10bit.mov', 'in HEVC'], ['no film.mp4', 'is damaged, or of a kind this browser can\u2019t play']]) {
     await open(n); await v.locator('.none', { hasText: why }).waitFor(); assert.equal(await v.locator('video').count(), 0);
   }
   await open('old-divx.avi'); await until(() => v.locator('.none-pic').evaluate(i => i.naturalWidth > 100), 'its picture'); await shot('cant');
