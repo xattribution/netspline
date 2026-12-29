@@ -119,6 +119,8 @@ struct Wanted: Equatable {
                 export(model, device, [e])
             }
         #else
+            // a film plays while it comes. Under Locations in Finder it would first have to come whole
+            if Film.plays(e), model.device(device)?.this != true { return look.show(model, device, [e], open: true) }
             Task { // where there is a real file an app may change it; a copy is only for looking
                 guard let u = await model.real(device, e) else { return look.show(model, device, [e], open: true) }
                 // a program or a script isn't started from here, and what no app opens may still be shown
