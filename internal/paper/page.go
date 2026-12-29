@@ -83,7 +83,7 @@ func Page(p *Paper, pic func(src string) []byte) []byte {
 	case len(p.Parts) == 0:
 		note("There is nothing in this file.")
 	case p.More && !sheets:
-		note("The document goes on. Open it in its own program to see all of it.")
+		note("There is more in this document. Open it in its own program to see all of it.")
 	}
 	switch {
 	case slides:
@@ -222,7 +222,7 @@ func pageArchive(b *bytes.Buffer, p *Paper, note func(string)) {
 	if len(p.Items) > most {
 		note(fmt.Sprintf("Only the first %s are listed.", count(most)))
 	} else if p.More {
-		note("The archive goes on. Only the first files are listed.")
+		note("There are more files in this archive. Only the first ones are listed.")
 	}
 }
 

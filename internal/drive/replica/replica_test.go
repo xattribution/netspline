@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ type world struct {
 	*testing.T
 	dir, state string
 	fs         *localfs.FS
+	plain      bool // the devices don't say what their disks call a file, like Windows
 	s          *Store
 	anchor     string
 	told       atomic.Int64
@@ -58,12 +60,32 @@ func newWorld(t *testing.T, files map[string]string) *world {
 
 func (w *world) open() {
 	w.Helper()
-	s, err := Open(w.fs, Options{File: filepath.Join(w.state, "files.db"), Spool: filepath.Join(w.state, "spool"), DeviceName: "Laptop",
+	var f drive.FS = w.fs
+	if w.plain {
+		f = plainFS{w.fs}
+	}
+	s, err := Open(f, Options{File: filepath.Join(w.state, "files.db"), Spool: filepath.Join(w.state, "spool"), DeviceName: "Laptop",
 		Changed: func() { w.told.Add(1) }, Back: func(d string) { w.back <- d }, Log: w.Logf})
 	if err != nil {
 		w.Fatal(err)
 	}
 	w.s = s
+}
+
+type plainFS struct{ *localfs.FS }
+
+func (f plainFS) List(ctx context.Context, dir string) ([]drive.Info, error) {
+	is, err := f.FS.List(ctx, dir)
+	for i := range is {
+		is[i].ID = ""
+	}
+	return is, err
+}
+
+func (f plainFS) Stat(ctx context.Context, p string) (drive.Info, error) {
+	i, err := f.FS.Stat(ctx, p)
+	i.ID = ""
+	return i, err
 }
 
 func (w *world) write(p, c string) {
@@ -213,7 +235,50 @@ func TestLooking(t *testing.T) {
 	}
 }
 
+// Without a number from the disk what was moved is a new file, and the old one is gone.
+func TestMovedWithoutNumbers(t *testing.T) {
+	w := newWorld(t, map[string]string{"Study/Docs/a.txt": "one", "Study/Docs/Sub/b.txt": "b", "Study/Docs/Sub/deep/c.txt": "c"})
+	w.s.Close()
+	w.plain = true
+	w.state = t.TempDir()
+	w.open()
+	w.anchor = w.s.Anchor()
+	a, sub, b, c := w.at("Study/Docs/a.txt"), w.at("Study/Docs/Sub"), w.at("Study/Docs/Sub/b.txt"), w.at("Study/Docs/Sub/deep/c.txt")
+	w.news()
+	disk := func(p string) string { return filepath.Join(w.dir, "Study/Docs", p) }
+
+	must(t, os.Rename(disk("a.txt"), disk("z.txt")))
+	w.fs.Changed("Study/Docs")
+	w.until("the old name is gone", func() bool { _, err := w.s.Item(a.ID); return err != nil })
+	z := w.at("Study/Docs/z.txt")
+	if is, gone := w.news(); !slices.Equal(gone, []string{a.ID}) || is[z.ID].Name != "z.txt" || z.ID == a.ID || w.read(z) != "one" {
+		t.Error(is, gone, z)
+	}
+	must(t, os.Rename(disk("Sub"), disk("New")))
+	w.fs.Changed("Study/Docs")
+	w.until("the folder is gone", func() bool { _, err := w.s.Item(sub.ID); return err != nil })
+	_, gone := w.news()
+	for _, i := range []Item{sub, b, c} {
+		if !slices.Contains(gone, i.ID) {
+			t.Errorf("%s isn't said to be gone", i.Name)
+		}
+	}
+	if got := w.read(w.at("Study/Docs/New/deep/c.txt")); got != "c" {
+		t.Error(got)
+	}
+	must(t, os.Remove(disk("z.txt")))
+	must(t, os.Mkdir(disk("z.txt"), 0o755))
+	w.fs.Changed("Study/Docs")
+	w.until("a folder now", func() bool { _, err := w.s.Item(z.ID); return err != nil })
+	if i := w.at("Study/Docs/z.txt"); !i.Dir {
+		t.Errorf("%+v", i)
+	}
+}
+
 func TestChangesElsewhere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows gives no number that stays with a file: TestMovedWithoutNumbers")
+	}
 	w := newWorld(t, map[string]string{"Study/Docs/a.txt": "one", "Study/Docs/keep.txt": "k", "Study/Docs/Sub/b.txt": "b", "Study/Docs/Old/deep/c.txt": "c", "Study/Docs/Never/x.txt": "x"})
 	docs, a, sub, b, old, deep := w.at("Study/Docs"), w.at("Study/Docs/a.txt"), w.at("Study/Docs/Sub"), w.at("Study/Docs/Sub/b.txt"), w.at("Study/Docs/Old"), w.at("Study/Docs/Old/deep")
 	c := w.at("Study/Docs/Old/deep/c.txt")

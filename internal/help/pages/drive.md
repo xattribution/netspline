@@ -83,7 +83,7 @@ If the file was changed on its device in the meantime, yours doesn't replace it.
 
 ## What happens behind it
 
-Opening a folder asks its device for the names. Opening a file fetches the parts a program reads, encrypted all the way, and keeps them for a while so the next time is faster. On Windows the drive works the way OneDrive does, on a Mac the way iCloud Drive does, and on Linux it's a FUSE file system. It never needs an administrator.
+Opening a folder asks its device for the names. Opening a file fetches the parts a program reads, or the whole file on a Mac, encrypted all the way, and keeps them for a while so the next time is faster. On Windows the drive works the way OneDrive does, on a Mac the way iCloud Drive does, and on Linux it's a FUSE file system. It never needs an administrator.
 
 ## Limits
 

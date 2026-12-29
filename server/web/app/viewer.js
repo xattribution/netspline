@@ -118,7 +118,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
       pic = photo({ srcs, alt: e.name, step, tap: () => wake(true), failed: () => { pic?.stop(); pic = null; cant(kind === 'cover' ? '' : needsMade(e) ? 'This picture can\u2019t be shown here. It may be damaged, or of a kind without a preview in it.' : lost); }, ready: () => { ready(); if (!token.aborted) beside(); } });
       stage.replaceChildren(pic.node);
       if (way) pic.node.classList.add(way > 0 ? 'from-right' : 'from-left');
-      if (kind === 'cover') told('This is the picture the document carries of itself.');
+      if (kind === 'cover') told('This is the preview that is saved in the document.');
       live(dev, e);
       return;
     }

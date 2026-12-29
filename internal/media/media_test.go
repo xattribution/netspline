@@ -425,13 +425,32 @@ func TestBrokenOff(t *testing.T) {
 	}
 }
 
-// Whatever is in a file, reading it ends, soon and with an error at worst.
+// Whatever is in a file, reading it ends with an error at worst, and takes no longer than the
+// file it was made from. The race detector alone makes both ten times slower.
 func TestDamagedFiles(t *testing.T) {
+	read := func(p string, b []byte) {
+		r := bytes.NewReader(b)
+		_ = Cover(r, int64(len(b)))
+		f, err := Open(r, int64(len(b)), p)
+		if err != nil {
+			return
+		}
+		pick := Pick{Video: f.first(Video), Audio: f.first(Audio)}
+		pick.Flac = pick.Audio != nil && pick.Audio.As != ""
+		_ = f.Setup(new(bytes.Buffer), r, pick)
+		for n := range min(len(f.Pieces), 3) {
+			_ = f.Piece(new(bytes.Buffer), r, n, pick)
+		}
+		_, _ = f.Still(r, .5)
+	}
 	all, _ := filepath.Glob("testdata/*")
 	rnd := rand.New(rand.NewSource(1))
 	for _, p := range all {
 		whole := load(t, filepath.Base(p))
 		began := time.Now()
+		read(p, whole)
+		most := 10*time.Second + 3*60*time.Since(began)
+		began = time.Now()
 		for i := range 60 {
 			b := bytes.Clone(whole)
 			for range 1 + rnd.Intn(30) {
@@ -444,22 +463,10 @@ func TestDamagedFiles(t *testing.T) {
 			if i%5 == 0 {
 				b = b[:rnd.Intn(len(b))]
 			}
-			r := bytes.NewReader(b)
-			_ = Cover(r, int64(len(b)))
-			f, err := Open(r, int64(len(b)), p)
-			if err != nil {
-				continue
-			}
-			pick := Pick{Video: f.first(Video), Audio: f.first(Audio)}
-			pick.Flac = pick.Audio != nil && pick.Audio.As != ""
-			_ = f.Setup(new(bytes.Buffer), r, pick)
-			for n := range min(len(f.Pieces), 3) {
-				_ = f.Piece(new(bytes.Buffer), r, n, pick)
-			}
-			_, _ = f.Still(r, .5)
+			read(p, b)
 		}
-		if d := time.Since(began); d > 40*time.Second {
-			t.Errorf("%s: %v", p, d)
+		if d := time.Since(began); d > most {
+			t.Errorf("%s: %v, at most %v", p, d, most)
 		}
 	}
 }

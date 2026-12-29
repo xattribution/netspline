@@ -249,7 +249,7 @@ export function paper(d, { pic, mark = () => null }) {
   return el('div', { class: slides ? 'v-paper slides' : 'v-paper', tabindex: 0, role: 'document' },
     !slides && d.title && !parts[0]?.blocks?.some(b => b.k === 'h' && b.n === 1 && b.t?.map(r => r.s).join('').trim() === d.title) && el('div', { class: 'front' }, el('h1', {}, d.title), d.by && el('p', { class: 'note' }, d.by)),
     parts.map(p => el('section', {}, slides && el('p', { class: 'note num' }, `Slide ${p.name}`), (p.blocks || []).map(block))),
-    d.more && el('p', { class: 'note' }, 'The document goes on. Open it in its own program to see all of it.'),
+    d.more && el('p', { class: 'note' }, 'There is more in this document. Open it in its own program to see all of it.'),
     el('p', { class: 'note end' }, slides ? 'These are the words and pictures of the slides. Their design isn\u2019t shown.' : 'This is the text and the pictures. Pages and fonts of the original aren\u2019t shown.'));
 }
 function archive(d, mark) {
@@ -257,7 +257,7 @@ function archive(d, mark) {
   const draw = q => {
     const hit = q ? all.filter(i => i.n.toLowerCase().includes(q)) : all.filter(i => !i.d || true), show = hit.slice(0, 1000);
     list.replaceChildren(...show.map(i => { const k = i.n.lastIndexOf('/'), name = i.n.slice(k + 1); return el('li', {}, mark({ name, dir: i.d, ext: name.includes('.') ? name.split('.').pop().toLowerCase() : '' }), el('span', { class: 'n' }, k > 0 && el('span', { class: 'dir' }, i.n.slice(0, k + 1)), name), el('span', { class: 'num' }, i.d ? '' : size(i.s))); }));
-    note.textContent = hit.length > show.length ? `The first ${show.length.toLocaleString('en-US')} of ${hit.length.toLocaleString('en-US')} are listed. Search to see others.` : q && !hit.length ? 'No file in it has that name.' : d.more ? 'The archive goes on. Only the first files are listed.' : '';
+    note.textContent = hit.length > show.length ? `The first ${show.length.toLocaleString('en-US')} of ${hit.length.toLocaleString('en-US')} are listed. Search to see others.` : q && !hit.length ? 'No file in it has that name.' : d.more ? 'There are more files in this archive. Only the first ones are listed.' : '';
   };
   const find = el('input', { type: 'search', placeholder: 'Find in this archive', 'aria-label': 'Find in this archive', autocomplete: 'off', oninput: e => draw(e.target.value.trim().toLowerCase()) });
   draw('');

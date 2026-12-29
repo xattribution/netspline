@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -182,7 +183,7 @@ func TestFilesInFinder(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 
-	// renamed on the PC: here it is the same file
+	// moved on the PC: here it is the same file
 	time.Sleep(4 * changesEvery)
 	if err := os.Rename(filepath.Join(pc.dir, "Docs/a.txt"), filepath.Join(pc.dir, "Docs/Sub/z.txt")); err != nil {
 		t.Fatal(err)
@@ -192,6 +193,16 @@ func TestFilesInFinder(t *testing.T) {
 	if err := soon(func() error {
 		i = replica.Item{}
 		app.call("GET", "item?id="+a.ID, nil, &i)
+		if runtime.GOOS == "windows" { // gives no number that stays with a file, so it is a new one
+			var l struct{ Items []replica.Item }
+			app.call("GET", "children?id="+app.at("Study PC/Docs/Sub").ID, nil, &l)
+			for _, i = range l.Items {
+				if i.Name == "z.txt" && i.ID != a.ID && app.call("GET", "content?id="+i.ID, nil, nil) == "hello" {
+					return nil
+				}
+			}
+			return errors.New("it isn't there under its new name")
+		}
 		if i.Name != "z.txt" {
 			return errors.New("it isn't known under its new name")
 		}
