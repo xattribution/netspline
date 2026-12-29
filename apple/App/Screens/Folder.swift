@@ -93,7 +93,7 @@ struct FolderView: View {
 
     private var content: some View {
         ScrollViewReader { s in
-            list.task(id: aim) {
+            list.opacity(aim == nil ? 1 : 0).task(id: aim) { // a long list is somewhere else at first
                 guard let aim else { return }
                 s.scrollTo(aim, anchor: .center)
                 try? await Task.sleep(for: .milliseconds(80)) // the rows above had only a guessed height

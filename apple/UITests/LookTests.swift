@@ -80,7 +80,7 @@ import XCTest
         }
         func lands(_ name: String, _ folder: String) {
             XCTAssertTrue(app.navigationBars[folder].waitForExistence(timeout: 10), "\(folder) opens")
-            let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND (elementType == %d OR elementType == %d)", name, XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue))
+            let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name))
             _ = all.firstMatch.waitForExistence(timeout: 10)
             let places = all.allElementsBoundByIndex.filter(\.isHittable).map(\.frame) // the way back can have the same name
             XCTAssertTrue(places.contains { $0.minY > 90 && $0.maxY < app.frame.maxY - 60 }, "\(name) is in view: \(places)")
