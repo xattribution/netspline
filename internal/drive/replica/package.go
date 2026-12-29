@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"slices"
 
 	"netspline/internal/drive"
 )
@@ -196,10 +197,17 @@ func (s *Store) Fill(ctx context.Context, id, base string) (into Item, other boo
 		return Item{}, false, err
 	}
 	s.mu.Lock()
-	if was, ok := s.broke[n]; ok && was != i.Version {
-		again = false // it isn't as the last run left it, so someone else was there too
+	if was, ok := s.broke[n]; ok && again {
+		now := map[string][]string{}
+		err = s.inside(n, "", now)
+		for p, v := range now {
+			again = again && slices.Contains(was[p], v[0]) // or someone else was there too
+		}
 	}
 	s.mu.Unlock()
+	if err != nil {
+		return Item{}, false, err
+	}
 	if again || i.Version == base {
 		s.mu.Lock()
 		s.note(s.filling, "fill", n, base)

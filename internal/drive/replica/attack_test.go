@@ -205,3 +205,54 @@ func TestFileThatBecameAFolder(t *testing.T) {
 		t.Errorf("the system can't make a folder of a file: %+v", d)
 	}
 }
+
+// The system doesn't ask what is in a folder it made itself, so it has to be told.
+func TestSomeoneElseUsesAFolderFromHere(t *testing.T) {
+	w := newWorld(t, map[string]string{"Study/Docs/There/old.txt": "old"})
+	docs := w.at("Study/Docs")
+	mine, err := w.s.Create(ctx, docs.ID, "Mine", nil, 0, nil)
+	must(t, err)
+	there, err := w.s.Create(ctx, docs.ID, "There", nil, 0, nil) // it is there already
+	must(t, err)
+	said := map[string]string{}
+	hears := func(parent, name string) {
+		w.Helper()
+		w.until("the system hears of "+name, func() bool {
+			is, _ := w.news()
+			for _, i := range is {
+				said[i.Name] = i.Parent
+			}
+			return said[name] == parent
+		})
+	}
+	hears(there.ID, "old.txt")
+	w.write("Study/Docs/Mine/theirs.txt", "theirs")
+	w.fs.Changed("Study/Docs/Mine")
+	hears(mine.ID, "theirs.txt")
+}
+
+// What was being sent into a package when the program was killed has arrived, and isn't someone else's.
+func TestKilledBeforeTheAnswer(t *testing.T) {
+	w := newWorld(t, map[string]string{"Study/Docs/Doc.pages/one": "one", "Study/Docs/Doc.pages/two": "two"})
+	p, err := w.s.Seal(ctx, w.at("Study/Docs/Doc.pages").ID)
+	must(t, err)
+	_, _, err = w.s.Fill(ctx, p.ID, p.Version)
+	must(t, err)
+	one := w.at("Study/Docs/Doc.pages/one")
+	w.s.fs = &lostFS{FS: w.fs}
+	if _, _, err := w.s.Replace(ctx, one.ID, one.Version, w.take("one, new"), mtime, nil); err == nil || w.onDisk("Study/Docs/Doc.pages/one") != "one, new" {
+		t.Fatal("the answer wasn't lost", err)
+	}
+	w.reopen(w.fs)
+	if into, other, err := w.s.Fill(ctx, p.ID, p.Version); err != nil || other || into.ID != p.ID {
+		t.Errorf("our own file counts as someone else's: %+v %v %v", into, other, err)
+	}
+}
+
+// lostFS stores what it is given and never says so.
+type lostFS struct{ *localfs.FS }
+
+func (f *lostFS) Replace(ctx context.Context, p string, r io.Reader, n int64, m time.Time, v drive.Version) (drive.Info, error) {
+	_, _ = f.FS.Replace(ctx, p, r, n, m, v)
+	return drive.Info{}, drive.ErrOffline
+}

@@ -120,7 +120,49 @@ func (s *Store) unfinished() error {
 	rs.Close() // there is only one connection
 	for id, what := range s.filling {
 		if err == nil && what != "new" {
-			s.broke[id], _, err = s.state(s.db, id)
+			s.broke[id], err = s.asLeft(id)
+		}
+	}
+	return err
+}
+
+// asLeft is the files of a package with their versions, as far as this end knows. What was being
+// sent when the program ended can have arrived, or not.
+func (s *Store) asLeft(id int64) (map[string][]string, error) {
+	in := map[string][]string{}
+	top, err := s.path(id)
+	if err == nil {
+		err = s.inside(id, "", in)
+	}
+	if err != nil {
+		return nil, err
+	}
+	rs, err := s.db.Query(`SELECT path,size,mtime FROM sending`)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	for rs.Next() {
+		var p string
+		var v drive.Version
+		if err := rs.Scan(&p, &v.Size, &v.Mtime); err != nil {
+			return nil, err
+		}
+		if p, ok := strings.CutPrefix(p, top+"/"); ok {
+			in[p] = append(in[p], version(v))
+		}
+	}
+	return in, rs.Err()
+}
+
+func (s *Store) inside(id int64, at string, in map[string][]string) error {
+	rs, err := s.rows(`parent=? AND gone=0`, id)
+	for _, r := range rs {
+		p := join(at, r.name)
+		if !r.dir {
+			in[p] = append(in[p], version(drive.Version{Size: r.size, Mtime: r.mtime}))
+		} else if err == nil {
+			err = s.inside(r.id, p, in)
 		}
 	}
 	return err

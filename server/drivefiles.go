@@ -113,6 +113,7 @@ func (d *driveFiles) on() error {
 	d.a.acct.mu.Unlock()
 	st, err := replica.Open(finderFS{driveFS{d.a.acct}}, replica.Options{
 		File: filepath.Join(d.dir, "files.db"), Spool: filepath.Join(d.dir, "sending"), DeviceName: name, Log: log.Printf, Trace: setting.Get("NETSPLINE_DRIVE_TRACE") != "",
+		Waits:   d.a.acct.changed,
 		Changed: func() { d.shell.say(map[string]any{"tell": "location", "what": "changed"}) },
 		Back:    func(string) { d.shell.say(map[string]any{"tell": "location", "what": "back"}) },
 	})
@@ -309,6 +310,8 @@ func (d *driveFiles) Stop() {
 	d.end()
 }
 
+var madeEvery = 10 * time.Second // shorter in tests
+
 // watch takes the location away when another device removed this one from the account, and
 // asks again now and then for what a full disk stopped.
 func (d *driveFiles) watch(ctx context.Context) {
@@ -324,6 +327,8 @@ func (d *driveFiles) watch(ctx context.Context) {
 	}()
 	full := time.NewTicker(10 * time.Minute)
 	defer full.Stop()
+	made := time.NewTicker(madeEvery)
+	defer made.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -332,6 +337,16 @@ func (d *driveFiles) watch(ctx context.Context) {
 			if c.phaseNow() == phaseRemoved {
 				go func() { _ = d.Set(false); c.changed() }()
 				return
+			}
+		case <-made.C:
+			d.mu.Lock()
+			st, at := d.store, d.path
+			d.mu.Unlock()
+			if st != nil {
+				st.StillMade(func(p string) bool {
+					_, err := os.Lstat(filepath.Join(at, filepath.FromSlash(p)))
+					return !errors.Is(err, os.ErrNotExist)
+				})
 			}
 		case <-full.C:
 			d.shell.say(map[string]any{"tell": "location", "what": "space"})
@@ -405,7 +420,6 @@ func (d *driveFiles) Settle(id, action, dir string) error {
 	if action != "retry" {
 		return errors.New("that change is in Finder: move or delete the file there")
 	}
-	d.shell.say(map[string]any{"tell": "location", "what": "back"})
-	d.shell.say(map[string]any{"tell": "location", "what": "space"})
+	d.shell.say(map[string]any{"tell": "location", "what": "again"})
 	return nil
 }

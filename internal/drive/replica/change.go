@@ -467,17 +467,29 @@ func (s *Store) Create(ctx context.Context, parent, name string, u *Upload, mtim
 	p := join(dp, s.realName(dir, name))
 	defer s.begin(p)()
 	if u == nil {
+		old := false
 		i, err := limited(s, ctx, p, opLimit, opLimit, func(ctx context.Context) (drive.Info, error) { return s.fs.Mkdir(ctx, p) })
 		if errors.Is(err, drive.ErrExist) {
 			if i, err = s.stat(ctx, p); err == nil && !i.Dir {
 				err = drive.ErrExist
 			}
+			old = err == nil
 		}
 		if err != nil {
 			return Item{}, s.lostParent(ctx, dir, err)
 		}
 		i.Name, i.Dir, i.Size = p[lastSlash(p)+1:], true, 0
-		return s.put(0, dir, i)
+		item, err := s.put(0, dir, i)
+		if n, ok := parseID(item.ID); ok && err == nil {
+			// The system won't ask what is in it: it made the folder. So from here on it is told.
+			s.mu.Lock()
+			_, err = s.db.Exec(`UPDATE items SET listed=max(listed,?),stale=max(stale,?) WHERE id=?`, stamp(), old, n)
+			s.mu.Unlock()
+			if old {
+				go func() { _ = s.look(s.ctx, n) }()
+			}
+		}
+		return item, err
 	}
 	u.mu.Lock()
 	u.mtime, u.show = mtime, show

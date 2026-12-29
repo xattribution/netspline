@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -355,7 +357,10 @@ func (s *Store) apiPackage(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch {
 	case in.Begin && in.ID == "":
+		p := join(s.where(in.Parent), in.Name)
+		s.making(p, 0, time.Now().UnixMilli())
 		i, err = s.Make(r.Context(), in.Parent, in.Name)
+		s.made(p, err)
 	case in.Begin:
 		i, other, err = s.Fill(r.Context(), in.ID, in.Base)
 	case in.End:
@@ -446,7 +451,14 @@ func (s *Store) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.work(w, join(s.where(in.Parent), in.Name), func(show func(sent, size int64)) (Item, bool, error) {
+	p := join(s.where(in.Parent), in.Name)
+	size := int64(0)
+	if u, ok := s.Taken(in.Content); ok {
+		size = u.size
+	}
+	s.making(p, size, in.Mtime)
+	s.work(w, p, func(show func(sent, size int64)) (_ Item, _ bool, err error) {
+		defer func() { s.made(p, err) }()
 		if in.Dir {
 			i, err := s.Create(r.Context(), in.Parent, in.Name, nil, 0, nil)
 			i, err = s.with(i, err, in.Extra)
@@ -525,6 +537,8 @@ type progress struct{ sent, size int64 }
 type waits struct {
 	mu   sync.Mutex
 	all  []Waiting
+	made map[string]Waiting // by path: what was made here and isn't stored yet. The system lists only what we know already
+	next int
 	now  map[string]progress // by path
 	errs map[string]string
 }
@@ -548,6 +562,61 @@ func (s *Store) settled(p string, err error) {
 	}
 }
 
+// making notes something new that is handed over, or what came of that.
+func (s *Store) making(p string, size, mtime int64) {
+	s.wait.mu.Lock()
+	x, had := s.wait.made[p]
+	if !had {
+		s.wait.next++
+		x.ID, x.Name = "new-"+strconv.Itoa(s.wait.next), p
+	}
+	x.Size, x.Mtime = size, mtime
+	s.wait.made[p] = x
+	s.wait.mu.Unlock()
+	if !had {
+		time.AfterFunc(2*time.Second, func() { // most is stored by then
+			s.wait.mu.Lock()
+			_, still := s.wait.made[p]
+			s.wait.mu.Unlock()
+			if still {
+				s.opt.Waits()
+			}
+		})
+	}
+}
+
+func (s *Store) made(p string, err error) {
+	if err != nil && Code(err) != "junk" {
+		if !errors.Is(err, context.Canceled) {
+			s.opt.Waits()
+		}
+		return // the system hands it over again
+	}
+	s.wait.mu.Lock()
+	delete(s.wait.made, p)
+	delete(s.wait.errs, p)
+	s.wait.mu.Unlock()
+}
+
+// StillMade forgets new things that couldn't be stored and aren't on this computer any more:
+// nobody says so when one is deleted or gets another name.
+func (s *Store) StillMade(there func(path string) bool) {
+	s.wait.mu.Lock()
+	var ps []string
+	for p := range s.wait.made {
+		if _, now := s.wait.now[p]; !now {
+			ps = append(ps, p)
+		}
+	}
+	s.wait.mu.Unlock()
+	for _, p := range ps {
+		if !there(p) {
+			s.made(p, nil)
+			s.opt.Waits()
+		}
+	}
+}
+
 // SetWaiting takes what the system says about that, as JSON.
 func (s *Store) SetWaiting(b []byte) {
 	var in []Waiting
@@ -564,12 +633,20 @@ func (s *Store) Outgoing() []drive.Outgoing {
 	s.wait.mu.Lock()
 	defer s.wait.mu.Unlock()
 	out := []drive.Outgoing{}
-	for _, x := range s.wait.all {
-		dir, err := s.Path(x.Parent)
-		if err != nil {
-			dir = ""
+	all, have := slices.Clone(s.wait.all), map[string]bool{}
+	for i, x := range all {
+		if dir, err := s.Path(x.Parent); err == nil {
+			all[i].Name = join(dir, x.Name)
 		}
-		p := join(dir, x.Name)
+		have[all[i].Name] = true
+	}
+	for _, p := range slices.Sorted(maps.Keys(s.wait.made)) {
+		if !have[p] {
+			all = append(all, s.wait.made[p])
+		}
+	}
+	for _, x := range all {
+		p := x.Name
 		o := drive.Outgoing{ID: x.ID, Path: p, Size: x.Size, Mtime: x.Mtime, Since: x.Mtime, State: "waiting"}
 		if e := s.wait.errs[p]; e != "" {
 			o.State, o.Error = "failed", e

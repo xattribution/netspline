@@ -69,6 +69,7 @@ type Options struct {
 	DeviceName string // for "report (from Laptop).docx"
 	Log        func(format string, args ...any)
 	Trace      bool         // log every call, without names
+	Waits      func()       // what waits to be sent is different
 	Changed    func()       // the system should ask what is new
 	Back       func(string) // a device can be reached again: what failed because of it can be tried again
 }
@@ -83,14 +84,14 @@ type Store struct {
 	mu      sync.Mutex
 	epoch   string
 	seq     int64
-	told    int64            // the last change the system was told of
-	gens    map[int64]int    // by folder: something was changed from here
-	working map[string]int   // paths that are being changed from here
-	ticket  int64            // counts the looks at folders
-	looked  map[int64]int64  // by folder: the ticket of the latest that was written down
-	filling map[int64]string // packages that are being written, and the version they had
-	broke   map[int64]string // of those, the ones an earlier run didn't finish, and how they were then
-	moving  map[int64]string // copies to another device that didn't finish
+	told    int64                         // the last change the system was told of
+	gens    map[int64]int                 // by folder: something was changed from here
+	working map[string]int                // paths that are being changed from here
+	ticket  int64                         // counts the looks at folders
+	looked  map[int64]int64               // by folder: the ticket of the latest that was written down
+	filling map[int64]string              // packages that are being written, and the version they had
+	broke   map[int64]map[string][]string // of those, the ones an earlier run didn't finish, and what their files may be if nobody else was there
+	moving  map[int64]string              // copies to another device that didn't finish
 	ups     map[int64]*Upload
 	nextUp  int64
 	wait    waits
@@ -109,6 +110,9 @@ func Open(f drive.FS, opt Options) (*Store, error) {
 	if opt.Changed == nil {
 		opt.Changed = func() {}
 	}
+	if opt.Waits == nil {
+		opt.Waits = func() {}
+	}
 	if opt.Back == nil {
 		opt.Back = func(string) {}
 	}
@@ -116,8 +120,8 @@ func Open(f drive.FS, opt Options) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the list of files can't be opened: %w", err)
 	}
-	s := &Store{fs: f, opt: opt, db: db, q: db, gens: map[int64]int{}, working: map[string]int{}, looked: map[int64]int64{}, moving: map[int64]string{}, filling: map[int64]string{}, broke: map[int64]string{}, ups: map[int64]*Upload{}, news: make(chan string, 256)}
-	s.wait.now, s.wait.errs = map[string]progress{}, map[string]string{}
+	s := &Store{fs: f, opt: opt, db: db, q: db, gens: map[int64]int{}, working: map[string]int{}, looked: map[int64]int64{}, moving: map[int64]string{}, filling: map[int64]string{}, broke: map[int64]map[string][]string{}, ups: map[int64]*Upload{}, news: make(chan string, 256)}
+	s.wait.now, s.wait.errs, s.wait.made = map[string]progress{}, map[string]string{}, map[string]Waiting{}
 	if err := s.load(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("the list of files can't be opened: %w", err)

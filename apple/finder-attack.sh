@@ -37,7 +37,7 @@ awaynow() { app GET /api/app/state | python3 -c 'import json,sys; sys.exit(any(d
 
 F="$R/Atlas/Family" OF="$D/data/Family" W="$R/Studio/Drawings" OW="$D/data2/Drawings"
 gone() { [ ! -e "$1" ]; }
-alike() { local d; d=$(t 120 diff -r "$1" "$2" 2>&1) && [ -z "$d" ]; } # it says a file and a folder are different, and that all is well
+alike() { local d; d=$(t 120 diff -r -x '.burrow-*' "$1" "$2" 2>&1) && [ -z "$d" ]; } # it says a file and a folder are different, and that all is well
 quiet() { [ "$(drive pending)" = 0 ] && sleep 2 && [ "$(drive pending)" = 0 ]; }
 there() { grep -rqF -- "$1" "$2"; }
 program() { pgrep -f "$APP/Contents/MacOS/netspline-node" | head -1; }
@@ -185,8 +185,8 @@ for n in os.listdir(sys.argv[1]):
     except OSError as e: print("not copied:", ascii(n), e)' "$WORK/names" "$F/Odd here"
   mkdir "$WORK/may"; python3 -c 'import shutil,sys,os
 for n in os.listdir(sys.argv[1]):
-    if not any(ord(c) < 32 or c == "\\" for c in n): shutil.copyfile(os.path.join(sys.argv[1],n), os.path.join(sys.argv[2],n))' "$WORK/names" "$WORK/may"
-  until_ 60 "odd names from here, without the four a device refuses" names "$WORK/may" "$OF/Odd here"; names "$WORK/may" "$OF/Odd here"
+    if not any(ord(c) < 32 or c == "\\" for c in n) and n[:2] != "~$": shutil.copyfile(os.path.join(sys.argv[1],n), os.path.join(sys.argv[2],n))' "$WORK/names" "$WORK/may"
+  until_ 60 "odd names from here, without four a device refuses and one macOS keeps to itself" names "$WORK/may" "$OF/Odd here"; names "$WORK/may" "$OF/Odd here"
   four() { [ "$(drive failed)" = 4 ]; }; until_ 30 "the app says that four couldn't be saved" four; app GET /api/app/drive/outbox; echo
   cp -R "$WORK/names" "$OF/Odd there"; cp -R "$WORK/names" "$WORK/there"; rm "$WORK/there"/*\\*; until_ 100 "odd names from there, without the one with a backslash" names "$F/Odd there" "$WORK/there" || tell; names "$F/Odd there" "$WORK/there"; t 10 open "$F/Odd there"; shot 20-names 4
   t 60 mv "$F/Odd here" "$W/Odd here"; until_ 100 "all of them to the other device" names "$WORK/may" "$OW/Odd here"; check "and the four are still here" names "$WORK/names" "$W/Odd here"; rm -r "$W/Odd here"; until_ 30 "and gone from the first" gone "$OF/Odd here"
@@ -203,7 +203,7 @@ for n in os.listdir(sys.argv[1]):
   until_ 200 "it arrives whole" alike "$WORK/Big.pages" "$OF/Big.pages"; check "once" one Big "$OF"; ls "$OF" | grep Big
   sleep 5; for i in $(seq 200); do head -c 600000 /dev/urandom > "$WORK/Big.pages/Data/$i.bin"; done; t 60 rsync -a "$WORK/Big.pages/" "$F/Big.pages/"
   newer() { [ "$(find "$OF/Big.pages/Data" -newer "$WORK/Big.pages/Data/1.bin" -name '*.bin' | wc -l)" -gt 40 ] || onway 100000; }; until_ 60 "a new content is on its way" newer || tell; sleep 1; kill -9 "$(program)"
-  until_ 200 "it arrives whole" alike "$WORK/Big.pages" "$OF/Big.pages"; ls "$OF" | grep Big
+  until_ 200 "it arrives whole" alike "$WORK/Big.pages" "$OF/Big.pages" || tell; check "once" one Big "$OF"; ls "$OF" | grep Big
   say "a folder on its way to the other device, with the program killed in the middle"
   mkdir "$OF/Trip"; for i in $(seq 300); do head -c 1000000 /dev/urandom > "$OF/Trip/$i.bin"; done; cp -R "$OF/Trip" "$WORK/Trip"; until_ 90 "it is here" test -f "$F/Trip/300.bin" || tell
   (t 300 mv "$F/Trip" "$W/Trip") & mid() { [ "$(ls "$OW/Trip" | wc -l)" -gt 40 ]; }; until_ 60 "the first 40" mid; kill -9 "$(program)"; wait $!
@@ -260,7 +260,7 @@ X
   studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; t 20 ls "$R/Studio/Drawings" > /dev/null
   until_ 90 "and everything is as over there" alike "$F" "$OF"
   say "signing out with something that wasn't sent"
-  studio off; until_ 90 "Studio is off" awaynow; echo 'before signing out' > "$R/Studio/Drawings/last.txt"; sleep 4; ls "$HOME/Library/CloudStorage"
+  studio off; until_ 90 "Studio is off" awaynow; echo 'before signing out' > "$R/Studio/Drawings/last.txt"; knows() { [ "$(drive pending)" -gt 0 ]; }; until_ 30 "the app knows that something waits" knows; ls "$HOME/Library/CloudStorage"
   app POST /api/app/signout '{"last_manager":true}'; echo; sleep 3; app GET /api/app/state | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["phase"], d.get("drive"))'
   gone "$R" && ok "the location is gone" || bad "the location is there"; ls "$HOME/Library/CloudStorage"; check "the file is kept" grep -rq 'before signing out' "$HOME/Library/CloudStorage"
   shot 21-signed-out 3

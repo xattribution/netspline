@@ -74,7 +74,7 @@
                 on = true
                 await look()
                 watch()
-                for c in [NSFileProviderError.serverUnreachable, .insufficientQuota, .cannotSynchronize] { try? await m.signalErrorResolved(NSFileProviderError(c)) }
+                await heard("again")
                 try? await m.signalEnumerator(for: .workingSet)
                 return LocationAnswer(path: path?.path(percentEncoded: false), left: left)
             } catch {
@@ -156,6 +156,7 @@
             switch what {
             case "changed": try? await m.signalEnumerator(for: .workingSet)
             case "back": try? await m.signalErrorResolved(NSFileProviderError(.serverUnreachable))
+            case "again": for c in [NSFileProviderError.serverUnreachable, .insufficientQuota, .cannotSynchronize] { try? await m.signalErrorResolved(NSFileProviderError(c)) }
             case "space": try? await m.signalErrorResolved(NSFileProviderError(.insufficientQuota))
             default: break
             }

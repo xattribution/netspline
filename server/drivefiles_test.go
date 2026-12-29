@@ -38,7 +38,7 @@ type macApp struct {
 }
 
 func newMacApp(t *testing.T) *macApp {
-	m := &macApp{T: t, told: map[string]int{}, answer: map[string]any{"path": "/Users/x/Library/CloudStorage/Netspline"}}
+	m := &macApp{T: t, told: map[string]int{}, answer: map[string]any{"path": t.TempDir()}}
 	m.link = &shellLink{wait: map[int]chan shellAnswer{}}
 	m.link.say = func(v any) {
 		x := v.(map[string]any)
@@ -116,6 +116,8 @@ func TestFilesInFinder(t *testing.T) {
 	was := changesEvery
 	changesEvery = 300 * time.Millisecond
 	defer func() { changesEvery = was }()
+	defer func(was time.Duration) { madeEvery = was }(madeEvery)
+	madeEvery = 2 * time.Second
 	srv := brokertest.NewTest(t)
 	const who = "ann@example.test"
 	pc := newDevice(t, srv, "Study PC", "linux", true)
@@ -189,6 +191,22 @@ func TestFilesInFinder(t *testing.T) {
 	app.call("POST", "create", map[string]any{"parent": docs.ID, "name": "new\nline.txt", "content": took.Content, "mtime": 1700000000123}, &no)
 	if no.Code != "refused" || no.Error != "“Study PC” can’t store something with this name." {
 		t.Errorf("%+v", no)
+	}
+	// The system lists only changes to what we know, so what is new and can't be stored is listed
+	// by us, until it is stored or isn't on this Mac any more. Without that nobody is warned.
+	app.call("POST", "take", "odd", &took)
+	app.call("POST", "create", map[string]any{"parent": docs.ID, "name": "out\\side.txt", "content": took.Content, "mtime": 1700000000123}, nil)
+	d.store.StillMade(func(p string) bool { return p == "Study PC/Docs/out\\side.txt" }) // the other one isn't
+	if o := d.Outbox(); len(o) != 1 || o[0].State != "failed" || o[0].Error != no.Error || o[0].Size != 3 || o[0].Path != "Study PC/Docs/out\\side.txt" {
+		t.Errorf("%+v", o)
+	}
+	if err := soon(func() error {
+		if n := d.Status().Failed; n > 0 {
+			return errors.New("it is listed although it isn't there any more")
+		}
+		return nil
+	}); err != nil {
+		t.Error(err)
 	}
 	app.call("POST", "create", map[string]any{"parent": docs.ID, "name": "in\\out", "dir": true}, &no)
 	if no.Code != "refused" {
