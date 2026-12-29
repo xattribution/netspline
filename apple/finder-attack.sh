@@ -2,11 +2,11 @@
 # Tries to lose data in Netspline under Locations in Finder: programs are killed in the middle,
 # the connection hangs and breaks, both sides change the same things, names are odd, someone
 # else on this Mac asks for the files. Like finder-test.sh, only for a Mac nobody needs.
-#   apple/finder-attack.sh [folder for pictures and logs] [part ...]     parts: over kill clash names person
+#   apple/finder-attack.sh [folder for pictures and logs] [part ...]     parts: over kill quit clash names person
 # Each part takes about 10 minutes, and CI doesn't run it.
 MOST=${MOST:-3000}
 export NETSPLINE_WATCH=true # as a server on Linux: on a Mac it only notices by itself when asked to
-PARTS=" ${*:2} "; [ "$PARTS" != "  " ] || PARTS=" over kill clash names person "
+PARTS=" ${*:2} "; [ "$PARTS" != "  " ] || PARTS=" over kill quit clash names person "
 part() { case "$PARTS" in *" $1 "*) say "---------- $1";; *) return 1;; esac; }
 before() { # what the script does before the drive goes on
   case "$PARTS" in *" over "*) ;; *) return;; esac
@@ -120,6 +120,19 @@ if part kill; then
   until_ 700 "all 5000 are there, once and right" alike "$WORK/lots" "$OF/lots"; say "in $(($(date +%s) - B)) s; there: $(ls "$OF/lots" | wc -l), here: $(ls "$F/lots" | wc -l)"
   t 60 mv "$F/lots" "$F/lots of files"; until_ 60 "a folder with 5000 is renamed" test -f "$OF/lots of files/n 4999.txt"
   t 200 rm -r "$F/lots of files"; until_ 200 "and deleted" gone "$OF/lots of files"
+fi
+
+if part quit; then
+  say "the app is quit and opened again, 12 times, with changes in between"
+  t 20 ls "$F/Deep" > /dev/null
+  for i in $(seq 12); do
+    echo "before $i" > "$F/Deep/before $i.txt"; [ $((i % 3)) != 0 ] || cp "$WORK/able" "$F/Deep/able $i" 2> /dev/null
+    osa "tell application id \"$ID\" to quit"; ended() { ! running; }; until_ 30 "it ends" ended
+    sleep "$((i % 4))"; echo "while it was off $i" > "$F/Deep/off $i.txt"; echo "there $i" > "$OF/Deep/there $i.txt"; sleep "0.$((RANDOM % 9))"
+    B=$(date +%s); t 30 open "$APP"
+    sent() { [ "$(cat "$OF/Deep/off $i.txt")" = "while it was off $i" ] && [ "$(cat "$OF/Deep/before $i.txt")" = "before $i" ]; }; until_ 60 "what was written is sent" sent
+  done
+  until_ 90 "both sides are the same" alike "$F/Deep" "$OF/Deep"
 fi
 
 if part clash; then

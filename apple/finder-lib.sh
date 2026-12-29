@@ -55,6 +55,7 @@ finish() {
   t 60 fileproviderctl dump "$ID.files" > "$OUT/dump.txt" 2>&1
   t 60 log show --last 40m --debug --style compact --predicate 'subsystem == "com.netspline.files"' > "$OUT/extension.log" 2>&1
   t 90 log show --last 40m --style compact --predicate 'subsystem == "com.apple.FileProvider" AND (messageType == error OR messageType == fault)' 2> /dev/null | grep -i "$ID" | tail -1500 > "$OUT/system.log"
+  t 60 log show --last 40m --style compact --predicate 'subsystem == "com.apple.FileProvider" AND (eventMessage CONTAINS "database" OR eventMessage CONTAINS "disabling")' > "$OUT/locked.log" 2>&1
   app POST /api/app/drive '{"on":false}' > /dev/null 2>&1
   osascript -e "tell application id \"$ID\" to quit" > /dev/null 2>&1; sleep 3; pkill -f "$APP/Contents/MacOS" 2> /dev/null
   for v in NETSPLINE_STATE NETSPLINE_NO_BROWSER NETSPLINE_DRIVE_TRACE GODEBUG SSL_CERT_FILE NETSPLINE_ADDR; do launchctl unsetenv $v; done

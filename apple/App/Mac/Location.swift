@@ -164,7 +164,7 @@
 
         /// The app ends, and with it the program that has the files. Finder says so in its window.
         func pause() async {
-            guard on, let m = NSFileProviderManager(for: domain) else { return }
+            guard on, ProcessInfo.processInfo.environment["NETSPLINE_TRY"] == nil, let m = NSFileProviderManager(for: domain) else { return }
             try? await m.disconnect(reason: "Open Netspline to see new files and to get those that aren’t on this Mac.", options: .temporary)
         }
 
