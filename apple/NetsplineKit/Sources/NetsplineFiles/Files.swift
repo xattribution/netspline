@@ -109,7 +109,6 @@
             let done = Loose(v: completionHandler), line = line, manager = Loose(v: manager), request = Loose(v: request)
             return work { p in
                 let p = Loose(v: p)
-                await Asked.only.fetched(id.rawValue)
                 let i: Row = try await self.waking(request.v) { try await line.get("item", ["id": FileItem.text(id)]) }
                 p.v.totalUnitCount = max(i.size, 1)
                 let folder = try manager.v.temporaryDirectoryURL()
@@ -225,32 +224,62 @@
         public func performAction(identifier: NSFileProviderExtensionActionIdentifier, onItemsWithIdentifiers ids: [NSFileProviderItemIdentifier], completionHandler: @escaping ((any Error)?) -> Void) -> Progress {
             let done = Loose(v: completionHandler), line = line, manager = Loose(v: manager), keep = identifier.rawValue.hasSuffix(".keep")
             return work(Int64(ids.count)) { p in
-                let began = Date.now
+                var folders: [Row] = []
                 for id in ids {
                     let i: Row = try await line.get("item", ["id": FileItem.text(id)])
                     var e = Extra(i.extra) ?? Extra()
-                    (e.keep, e.told) = (keep ? true : nil, nil)
+                    e.keep = keep ? true : nil
                     _ = try await line.post("extra", Line.Change(id: i.id, extra: e.text))
-                    if keep { try? await manager.v.requestDownloadForItem(withIdentifier: id) } // now, not when the system finds the time
+                    if keep { await Self.fetch(i, manager) } else { await Self.leave(i, manager) }
+                    if keep, i.dir == true, i.package != true { folders.append(i) }
                     p.completedUnitCount += 1
                 }
                 done.v(nil)
-                // Of a file whose download was removed a moment ago the system may still believe that it
-                // is here, and does nothing until something about the file changes. So that is done for
-                // those it hasn't come for. For one that is here it changes nothing.
-                guard keep else { return }
-                for s in [2, 5, 10] {
-                    try? await Task.sleep(for: .seconds(s))
-                    for id in ids where await !Asked.only.came(id.rawValue, since: began) {
-                        guard let i: Row = try? await line.get("item", ["id": FileItem.text(id)]), var e = Extra(i.extra), e.keep == true else { continue }
-                        if i.dir != true || i.package == true {
-                            e.told = (e.told ?? 0) + 1
-                            _ = try? await line.post("extra", Line.Change(id: i.id, extra: e.text))
-                        }
-                        try? await manager.v.requestDownloadForItem(withIdentifier: id)
-                    }
-                }
+                for i in folders { try? await Self.fetchAll(in: i, of: i.id, line, manager) }
             } _: { done.v($0.error()) }
+        }
+
+        /// Has the system fetch it now. What contentPolicy and requestDownloadForItem ask for waits
+        /// until the system's scheduler lets a background task run. Mostly that is at once, but it can
+        /// take minutes. A download that is asked for by the place of the file doesn't wait for that.
+        /// If it can't be fetched now, contentPolicy still has the system do it later.
+        private static func fetch(_ i: Row, _ manager: Loose<NSFileProviderManager>) async {
+            let id = FileItem.id(i.id)
+            do {
+                let u = try await manager.v.getUserVisibleURL(for: id), open = u.startAccessingSecurityScopedResource()
+                defer { if open { u.stopAccessingSecurityScopedResource() } }
+                try FileManager.default.startDownloadingUbiquitousItem(at: u)
+            } catch {
+                log.notice("download \(i.id, privacy: .public): \(error as NSError, privacy: .public)")
+                try? await manager.v.requestDownloadForItem(withIdentifier: id)
+            }
+        }
+
+        /// A file that didn't come yet, because its device is off for example, needn't come any more.
+        /// The system forgets that it was asked for when the download is removed. One that is here stays.
+        private static func leave(_ i: Row, _ manager: Loose<NSFileProviderManager>) async {
+            guard i.dir != true || i.package == true, let u = try? await manager.v.getUserVisibleURL(for: FileItem.id(i.id)) else { return }
+            let open = u.startAccessingSecurityScopedResource()
+            defer { if open { u.stopAccessingSecurityScopedResource() } }
+            var s = stat()
+            guard lstat(u.path(percentEncoded: false), &s) == 0, s.st_flags & UInt32(SF_DATALESS) != 0 else { return }
+            do { try await manager.v.evictItem(identifier: FileItem.id(i.id)) } catch { log.notice("leave \(i.id, privacy: .public): \(error as NSError, privacy: .public)") }
+        }
+
+        /// Fetches all that is in a folder, as long as the person wants to keep it.
+        private static func fetchAll(in f: Row, of kept: String, _ line: Line, _ manager: Loose<NSFileProviderManager>) async throws {
+            var after = ""
+            repeat {
+                let p: Line.Page = try await line.get("children", ["id": f.id].merging(after.isEmpty ? [:] : ["after": after]) { a, _ in a })
+                for i in p.items {
+                    try Task.checkCancellation()
+                    let k: Row = try await line.get("item", ["id": kept])
+                    guard Extra(k.extra)?.keep == true else { return }
+                    await fetch(i, manager)
+                    if i.dir == true, i.package != true { try await fetchAll(in: i, of: kept, line, manager) }
+                }
+                after = p.next ?? ""
+            } while !after.isEmpty
         }
     }
 
@@ -269,19 +298,6 @@
     extension NSFileProviderItemProtocol {
         /// When it was changed, in milliseconds since 1970.
         var stamp: Int64 { Int64(((contentModificationDate ?? nil) ?? .now).timeIntervalSince1970 * 1000) }
-    }
-
-    /// Which files the system came for, and when.
-    actor Asked {
-        static let only = Asked()
-        private var last: [String: Date] = [:]
-
-        func fetched(_ id: String) {
-            if last.count > 1000 { last = last.filter { $0.value.timeIntervalSinceNow > -60 } }
-            last[id] = .now
-        }
-
-        func came(_ id: String, since: Date) -> Bool { last[id].map { $0 >= since } ?? false }
     }
 
     /// Starts the app when someone opens a file and it isn't running.
