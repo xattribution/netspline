@@ -109,9 +109,9 @@ import XCTest
         press("Select")
     }
     /// Beside the list first, where there is room for that.
-    private func full(_ f: String) {
+    private func full(_ f: String, _ wait: UInt32 = 4) {
         guard app.buttons["Full Screen"].firstMatch.waitForExistence(timeout: 2) else { return }
-        sleep(4)
+        sleep(wait)
         shot(f + " beside the list")
         press("Full Screen")
     }
@@ -312,7 +312,7 @@ import XCTest
         part {
             folder("Documents", "Kinds")
             line(n)
-            full(f)
+            full(f, 20) // Quick Look takes long on a slow Mac
             sleep(5)
             shot(f)
             sleep(15) // Quick Look takes long on a slow Mac
