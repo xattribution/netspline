@@ -13,10 +13,16 @@ extension FolderView {
     private var side: Double { min(max(width * 0.42, 320), 640) }
     var columns: Columns? { wide ? Columns(width - (showing ? side : 0), type) : nil }
 
-    func marked(_ e: Entry) -> Bool { wide && !choosing && chosen.contains(e.id) }
+    func marked(_ e: Entry) -> Bool { wide && chosen.contains(e.id) }
+
+    /// The list takes the choice back after a tap that did something, but the preview still shows it.
+    var listed: Binding<Set<String>> { Binding { chosen } set: { if choosing || !wide || !$0.isEmpty { chosen = $0 } } }
 
     /// A folder opens. A file comes beside the list, or over all where there is no preview.
-    func tapped(_ e: Entry) { showing && !e.dir ? chosen = [e.id] : open(e) }
+    func tapped(_ e: Entry) {
+        guard showing, !e.dir else { return open(e) }
+        chosen = [e.id]
+    }
 
     func tell() { if Self.pad { desk.picked = Picked(device: spot.device, entries: picked, folder: spot) } }
 
@@ -32,14 +38,14 @@ extension FolderView {
                 }
             }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-            .background { if wide { Color.clear.toolbarRole(.editor) } }
+            .background { if wide, desk.sidebar { Color.clear.toolbarRole(.editor) } }
         } else { narrowBody }
     }
 
     /// The list with the headings over it and the number of things under it.
     @ViewBuilder var headed: some View {
         if !Self.pad { list } else { list
-            .safeAreaBar(edge: .top, spacing: 0) { if !grid, let columns, !entries.isEmpty { ColumnHeads(columns: columns, sort: sort, up: up(sort), order: order) } }
+            .safeAreaBar(edge: .top, spacing: 0) { if !grid, let columns, !entries.isEmpty { ColumnHeads(columns: columns, sort: sort, up: up(sort), order: order).padding(.leading, choosing ? 38 : 0) } }
             .safeAreaBar(edge: .bottom, spacing: 0) { if wide, !choosing, !entries.isEmpty { Text(count(entries.count, "item")).font(.footnote.weight(.semibold)).padding(.vertical, 8).frame(maxWidth: .infinity) } }
         }
     }
@@ -58,13 +64,10 @@ extension FolderView {
             ToolbarItemGroup(placement: .bottomBar) {
                 let es = picked
                 Spacer()
-                Group {
-                    Button("Share", systemImage: "square.and.arrow.up") { desk.export(model, spot.device, es) }.disabled(es.isEmpty)
-                    Button("Copy", systemImage: "document.on.document") { desk.sheet = .copy(spot.device, es) }.disabled(es.isEmpty)
-                    Button("Move", systemImage: "folder") { desk.sheet = .move(spot.device, es) }.disabled(es.isEmpty || !writable)
-                    Button("Delete", systemImage: "trash") { delete(es) }.disabled(es.isEmpty || !writable)
-                }
-                .labelStyle(.titleAndIcon)
+                Button("Share") { desk.export(model, spot.device, es) }.disabled(es.isEmpty)
+                Button("Copy") { desk.sheet = .copy(spot.device, es) }.disabled(es.isEmpty)
+                Button("Move") { desk.sheet = .move(spot.device, es) }.disabled(es.isEmpty || !writable)
+                Button("Delete") { delete(es) }.disabled(es.isEmpty || !writable)
                 Spacer()
             }
         } else {

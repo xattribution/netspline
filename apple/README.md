@@ -17,6 +17,13 @@ Which way leads to a device, over the home network, Tailscale, another VPN or th
 
 **The Mac** has it as a process of its own next to the app (`Program`), with the folders and the files of the other devices.
 
+## A wide window on an iPad
+
+`Root.swift` says whether a window of an iPad is wide (`\.wide`), and the screens that differ then ask for that. A narrow one is the app of the iPhone.
+
+- A folder has columns with headings that sort (`Columns.swift`, `FolderWide.swift`) and a preview beside it (`Beside.swift`, which the Mac has too). A tap shows a file there, and the button in the preview shows it over the whole window. Without the preview a tap does that.
+- What is chosen and the way one went are kept in `Desk`, so they stay when the window gets narrow or the iPad is turned. The places that only the sidebar has are then a step from Files, and have their own line again when the sidebar is back (`settle`).
+
 ## Looking at files
 
 On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise the app shows it, because a change made to a copy would be lost.

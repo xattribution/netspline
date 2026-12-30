@@ -93,11 +93,16 @@ import XCTest
         sleep(1)
     }
     private func look(_ s: String) {
-        press(wide ? "View" : "More")
+        views()
         press(s)
         sleep(1)
     }
-    /// Whether the folder on screen is that of a wide window.
+    /// Opens the menu with List and Icons. Where the bar has no room for all, it is in More.
+    private func views() {
+        if !wide { press("More") }
+        if button("View").exists { press("View") }
+    }
+    /// Whether the bar has room for all that a wide window has there.
     private var wide: Bool { app.buttons["Select"].firstMatch.exists }
     private func select() {
         if !wide { press("More") }
@@ -138,7 +143,7 @@ import XCTest
             folder("Photos", "Canada 2026")
             if !row("Mac Blue").exists { look("List") }
             shot("10 list")
-            press(wide ? "View" : "More")
+            views()
             shot("11 folder menu")
             press("List")
             select()
@@ -212,7 +217,7 @@ import XCTest
             turn(.landscapeLeft)
             folder("Photos", "Canada 2026")
             if !row("Mac Blue").exists { look("List") }
-            func first() -> String { app.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS '.jpg' OR label CONTAINS '.txt'")).firstMatch.label }
+            func first() -> String { app.collectionViews.cells.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '.jpg' OR label CONTAINS '.txt'")).firstMatch.label }
             if first().contains("Route") { press("Name") }
             XCTAssertTrue(first().contains("iMac Blue"), first())
             press("Name")

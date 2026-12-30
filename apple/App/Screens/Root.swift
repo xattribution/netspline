@@ -58,6 +58,8 @@ struct Main: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.horizontalSizeClass) private var width
+    /// Whether the places that only the sidebar has are there.
+    @State private var all = false
     /// An open iPhone Duo is wide too, but its bar stands at the side and there is no sidebar.
     private var wide: Bool { width == .regular && UIDevice.current.userInterfaceIdiom == .pad }
 
@@ -72,7 +74,7 @@ struct Main: View {
             Tab("Devices", systemImage: "laptopcomputer.and.iphone", value: Tabs.devices) { Place(tab: .devices) { DevicesPlace() } }
                 .badge(model.state?.joins.count ?? 0)
             Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
-            if wide { // in a bar the menu of Files leads to them, so they need no room in it, nor a More
+            if all { // in a bar the menu of Files leads to them, and one that was chosen would stay in it
                 Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
                 Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
                 Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
@@ -93,8 +95,13 @@ struct Main: View {
             .focusedSceneValue(\.desk, desk)
             .environment(\.wide, wide)
             .onChange(of: wide) {
-                if !wide { desk.sidebar = false }
+                if !wide { (desk.atSide, desk.sidebar) = (false, false) }
                 desk.settle()
+            }
+            .onChange(of: desk.atSide, initial: true) {
+                if desk.atSide { return all = true }
+                desk.settle()
+                Task { all = desk.atSide } // the one on screen can't go before another one is there
             }
             .onChange(of: desk.sidebar) { desk.settle() }
             .onChange(of: desk.tab) { desk.settle() }

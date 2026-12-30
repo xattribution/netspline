@@ -81,7 +81,7 @@ struct FolderView: View {
             .navigationTitle(choosing && !chosen.isEmpty ? "\(chosen.count) Selected" : model.title(spot))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarVisibility(choosing ? .hidden : .automatic, for: .tabBar)
+                .toolbarVisibility(choosing && !wide ? .hidden : .automatic, for: .tabBar)
                 .navigationBarBackButtonHidden(choosing)
             #endif
                 .toolbar { if wide { wideTools } else { tools } }
@@ -147,7 +147,7 @@ struct FolderView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 16, alignment: .top)], spacing: 20) {
                     ForEach(entries) { e in
-                        Button { choosing ? flip(e) : tapped(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil, marked: marked(e), lit: landing.lit.contains(e.id)) }
+                        Button { choosing ? flip(e) : tapped(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil, marked: !choosing && marked(e), lit: landing.lit.contains(e.id)) }
                             .accessibilityFocused($spoken, equals: e.id)
                             .buttonStyle(.plain)
                             .modifier(Telling(device: spot.device, entry: e, told: $told))
@@ -160,11 +160,12 @@ struct FolderView: View {
                 if !known, why.isEmpty { waiting }
             }
         } else {
-            List(selection: $chosen) {
+            List(selection: listed) {
                 ForEach(entries) { e in
                     EntryRow(device: spot.device, entry: e, columns: columns, marked: marked(e))
                         .modifier(Telling(device: spot.device, entry: e, told: $told))
                         .listRowBackground(marked(e) ? Color(.main) : nil)
+                        .listRowInsets(.horizontal, columns == nil ? nil : 20)
                         .modifier(Lit(on: landing.lit.contains(e.id), row: true))
                         .tag(e.id)
                         .accessibilityFocused($spoken, equals: e.id)

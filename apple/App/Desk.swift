@@ -40,8 +40,10 @@ struct Wanted: Equatable {
         var tab = Tabs.files
         /// The way one went in each place.
         var paths: [Tabs: [Stop]] = [:]
-        /// Whether the places are at the side, all of them, and not in a bar.
+        /// Whether the sidebar stands beside what is on screen. Held upright it only comes over it.
         var sidebar = false
+        /// Whether the system shows the places as a sidebar just now, in either way.
+        var atSide = false
     #else
         let trail = Trail()
         let look = Look()
@@ -60,7 +62,11 @@ struct Wanted: Equatable {
     /// What is chosen in the list, for the preview beside it.
     var picked = Picked()
     /// Taken by the place of the tab, once it is on screen.
-    var next: Stop?
+    #if os(iOS)
+        var next: [Stop]?
+    #else
+        var next: Stop?
+    #endif
     var sheet: Sheet?
     /// What the folder that comes on screen points at.
     var jump: Jump?
@@ -74,7 +80,7 @@ struct Wanted: Equatable {
     #if os(iOS)
         func go(_ w: Wanted) {
             aim(w)
-            (tab, next, sheet) = (w.tab, w.stop, w.sheet)
+            (tab, next, sheet) = (w.tab, w.stop.map { [$0] }, w.sheet)
         }
 
         /// What only the sidebar has is a step from Files while there is a bar, with all that one
@@ -82,11 +88,12 @@ struct Wanted: Equatable {
         func settle() {
             if sidebar {
                 guard tab == .files, let s = paths[.files]?.first, let t = s.place else { return }
-                (paths[t], paths[.files]) = (Array(paths[.files]!.dropFirst()), [])
-                tab = t
+                (tab, next) = (t, Array(paths[.files]!.dropFirst()))
+                paths[.files] = []
             } else if let s = tab.stop {
-                (paths[.files], paths[tab]) = ([s] + (paths[tab] ?? []), [])
-                tab = .files
+                let was = tab
+                (tab, next) = (.files, [s] + (paths[tab] ?? []))
+                paths[was] = []
             }
         }
 
@@ -257,6 +264,8 @@ struct Place<Root: View>: View {
     @Environment(\.desk) private var desk
     @Environment(\.wide) private var wide
     @Environment(\.tabBarPlacement) private var bar
+    /// Something stands at the side of it.
+    @State private var inset = false
 
     private var path: [Stop] {
         get { desk.paths[tab] ?? [] }
@@ -271,12 +280,15 @@ struct Place<Root: View>: View {
         .focusedSceneValue(\.back, path.isEmpty ? nil : Back(depth: path.count) { path.removeLast() })
         .onChange(of: desk.next, initial: true) { take() }
         .onChange(of: desk.tab) { take() }
-        .onChange(of: wide && bar == .sidebar, initial: true) { _, at in if desk.tab == tab { desk.sidebar = at } }
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.leading + $0.frame(in: .global).minX > 150 } action: { inset = $0 }
+        .onChange(of: [wide && bar == .sidebar, inset, desk.tab == tab], initial: true) { _, now in
+            if now[2] { (desk.atSide, desk.sidebar) = (now[0], now[0] && now[1]) }
+        }
     }
 
     private func take() {
         guard desk.tab == tab, let n = desk.next else { return }
-        (path, desk.next) = ([n], nil)
+        (path, desk.next) = (n, nil)
         desk.settle()
     }
 }

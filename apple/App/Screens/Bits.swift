@@ -71,10 +71,13 @@ extension View {
 
 private struct Readable: ViewModifier {
     @Environment(\.wide) private var wide
-    @State private var width = 0.0
+    @State private var room = Room(side: 0, width: 0)
+    private struct Room: Equatable { var side: Double; var width: Double }
     func body(content: Content) -> some View {
-        content.contentMargins(.horizontal, wide ? max(20, (width - 700) / 2) : nil, for: .scrollContent)
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        let margin = max(20, (room.width - 700) / 2)
+        // the list goes on below the sidebar, and its margin counts from there
+        content.contentMargins(.leading, wide ? room.side + margin : nil, for: .scrollContent).contentMargins(.trailing, wide ? margin : nil, for: .scrollContent)
+            .onGeometryChange(for: Room.self) { Room(side: $0.safeAreaInsets.leading, width: $0.size.width) } action: { room = $0 }
     }
 }
 
