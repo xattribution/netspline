@@ -79,8 +79,8 @@ struct Main: View {
                 Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
                 Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
             }
-            // Not before the four above: with others after it in the same list the system puts the
-            // tabs in order again and again while one types in it.
+            // After the four above. With them after it the app hung as soon as the field had the keys,
+            // because the system put the tabs in order again and again.
             Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
             if all {
                 TabSection("Locations") {

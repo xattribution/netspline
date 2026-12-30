@@ -7,8 +7,7 @@ enum Kind: String, CaseIterable {
 }
 
 #if os(iOS)
-/// The kinds below the field. An empty row of them, for a wide window that has them in the
-/// list, kept the system laying out the screen without end.
+/// The kinds below the field. A wide window has them in the list.
 private struct KindsOfField: ViewModifier {
     @Binding var kind: Kind
     let wide: Bool
