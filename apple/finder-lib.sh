@@ -11,6 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:-$HERE/build/finder}; mkdir -p "$OUT"
 D="$HERE/build/server" ST="$HERE/build/finder-state" S=https://localhost:48824 ID=com.netspline.desktop.test
 APP="/Applications/Netspline.app" WORK=$(mktemp -d) CONF=${CONF:-Debug} # or Release, with the hardened runtime
+export NETSPLINE_WATCH=true # the server notices changes on its disk, as one on Linux does; on a Mac it only does when asked to
 FAILED=0; BEGAN=$(date +%s)
 [ ! -e "$APP" ] || [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "$ID" ] || { echo "there is a real $APP on this Mac"; exit 2; }
 t() { perl -e 'alarm shift; exec @ARGV; exit 127' "$@"; } # a command that may take that long

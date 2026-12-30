@@ -5,7 +5,6 @@
 #   apple/finder-attack.sh [folder for pictures and logs] [part ...]     parts: over kill quit clash names person
 # Each part takes about 10 minutes, and CI doesn't run it.
 MOST=${MOST:-3000}
-export NETSPLINE_WATCH=true # as a server on Linux: on a Mac it only notices by itself when asked to
 PARTS=" ${*:2} "; [ "$PARTS" != "  " ] || PARTS=" over kill quit clash names person "
 part() { case "$PARTS" in *" $1 "*) say "---------- $1";; *) return 1;; esac; }
 before() { # what the script does before the drive goes on
