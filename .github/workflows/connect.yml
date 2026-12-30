@@ -44,6 +44,7 @@ jobs:
           get() { sudo timeout 150 apt-get update -q && sudo timeout 150 apt-get install -y -q fuse3 libgtk-4-dev libwebkitgtk-6.0-dev; }
           get || { sudo dpkg --configure -a; get; } || get
       - run: go vet ./... && go test -race ./internal/...
+      - run: go mod download && ci/licenses.sh --check
       - run: go test -run TestSmallFilesThatGrow ./internal/paper ./internal/picture   # what they cost, which the race detector would distort
       - name: Whole devices against a real Connect server
         run: ONLY='Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Host|Front|Outside|Person|Paired|Receive' RACE=1 SHARDS=4 sh ci/test-shards.sh -test.timeout 15m
@@ -277,12 +278,6 @@ jobs:
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port
-      - name: Netspline under Locations in Finder
-        if: success() || failure()
-        run: apple/finder-test.sh "$RUNNER_TEMP/finder"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: finder, path: "${{ runner.temp }}/finder", if-no-files-found: ignore, retention-days: 2 }
       - name: No test opened a browser
         if: success() || failure()
         run: "! pgrep -xl Safari"
@@ -291,6 +286,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pointer, path: "${{ runner.temp }}/seen", retention-days: 2 }
+
+  # Netspline among Finder's locations, as a person and as the system use it. By itself, because
+  # it takes more than ten minutes and installs an app of its own.
+  mac-finder:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'mac-finder')
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - run: apple/build-go.sh mac node
+      - name: Netspline under Locations in Finder
+        run: apple/finder-test.sh "$RUNNER_TEMP/finder"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: finder, path: "${{ runner.temp }}/finder", if-no-files-found: ignore, retention-days: 2 }
 
   server:
     needs: changes

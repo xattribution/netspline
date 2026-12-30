@@ -3,6 +3,13 @@
 // before is in internal/kept.
 package product
 
+import _ "embed"
+
+// Licenses are those of the software inside this program. ci/licenses.sh writes the file.
+//
+//go:embed licenses.txt
+var Licenses string
+
 const (
 	Name    = "Netspline"
 	ID      = "netspline" // the same for file names and links: lowercase letters only
