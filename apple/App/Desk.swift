@@ -281,8 +281,10 @@ struct Place<Root: View>: View {
         .onChange(of: desk.next, initial: true) { take() }
         .onChange(of: desk.tab) { take() }
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.leading + $0.frame(in: .global).minX > 150 } action: { inset = $0 }
-        .onChange(of: [wide && bar == .sidebar, inset, desk.tab == tab], initial: true) { _, now in
-            if now[2] { (desk.atSide, desk.sidebar) = (now[0], now[0] && now[1]) }
+        .onChange(of: [wide && bar == .sidebar, inset, desk.tab == tab, bar == .topBar], initial: true) { _, now in
+            // While one types in a field, the system says for moments that there is neither. Places that
+            // come and go with that take the keys from the field, and then it says so again, without end.
+            if now[2], tab != .search, now[0] || now[3] { (desk.atSide, desk.sidebar) = (now[0], now[0] && now[1]) }
         }
     }
 
