@@ -45,6 +45,9 @@ func (f driveFS) deviceDirs() map[string]string {
 		if d := f.c.devices[id]; d != nil {
 			name = safeDirName(d.P.Name)
 		}
+		if name == "" { // started without a connection: its folder doesn't get another name for that
+			name = safeDirName(f.c.s.Names[id])
+		}
 		if name == "" {
 			name = kindName(m.Kind)
 		}

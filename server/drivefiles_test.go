@@ -185,6 +185,20 @@ func TestFilesInFinder(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 
+	// started without a connection, nobody has said yet what the devices are called
+	c := mac.n.a.acct
+	c.mu.Lock()
+	was2 := c.devices
+	c.devices = map[string]*acctDevice{}
+	c.mu.Unlock()
+	names := driveFS{c}.deviceDirs()
+	c.mu.Lock()
+	c.devices = was2
+	c.mu.Unlock()
+	if names["Study PC"] != pc.id() {
+		t.Errorf("the folder of the device is called something else: %v", names)
+	}
+
 	// a name the PC won't have: it says so once, and the system doesn't try it forever
 	app.call("POST", "take", "odd", &took)
 	var no struct{ Error, Code string }

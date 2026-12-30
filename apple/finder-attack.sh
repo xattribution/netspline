@@ -133,6 +133,11 @@ if part quit; then
   done
   until_ 90 "both sides are the same" alike "$F/Deep" "$OF/Deep" || { diff -r "$F/Deep" "$OF/Deep"; tell; }
 
+  say "the app starts while the server is away"
+  osa "tell application id \"$ID\" to quit"; until_ 30 "it ends" ended; atlas off; back; sleep 8; t 20 ls "$R"
+  check "the devices are still called the same" test -d "$F/Deep" -a -d "$W"; check "what is here opens" test "$(t 20 cat "$F/Deep/off 1.txt")" = "while it was off 1"
+  echo 'without a server' > "$F/Deep/no server.txt"; sleep 5; atlas on; until_ 100 "it is sent when the server is back" same "$F/Deep/no server.txt" "$OF/Deep/no server.txt"
+
   for w in "while the app runs" "while it doesn't"; do
     say "the system can't open its own list, and switches the location off, $w"
     [ "$w" = "while the app runs" ] || crash
