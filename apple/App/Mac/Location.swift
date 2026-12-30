@@ -89,13 +89,15 @@
         }
 
         /// Says that it can go on. What the system tried a moment before still fails after this, and
-        /// what is told while it starts the location anew is lost. So it hears it a few times.
+        /// what is told while it starts the location anew is lost: the new one can even go by an
+        /// older note that it is disconnected. So it hears it a few times.
         private func insist() {
             again?.cancel()
             again = Task {
                 for s in [0, 1, 3, 6, 10, 20, 40] {
                     try? await Task.sleep(for: .seconds(s))
                     guard !Task.isCancelled, on else { return }
+                    try? await NSFileProviderManager(for: domain)?.reconnect()
                     await heard("again")
                     await heard("changed")
                 }
@@ -210,6 +212,7 @@
 
         /// The app ends, and with it the program that has the files. Finder says so in its window.
         func pause() async {
+            again?.cancel()
             guard on, let m = NSFileProviderManager(for: domain) else { return }
             try? await m.disconnect(reason: "Open Netspline to see new files and to get those that aren’t on this Mac.", options: .temporary)
         }
