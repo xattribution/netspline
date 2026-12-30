@@ -49,11 +49,38 @@ struct Details<C: View>: View {
     @ViewBuilder let content: C
     var body: some View {
         #if os(iOS)
-            List { content }
+            List { content }.readable()
         #else
             Form { content }.formStyle(.grouped)
         #endif
     }
+}
+
+extension View {
+    /// Names and their values stay near each other in a wide window.
+    func readable() -> some View { modifier(Readable()) }
+
+    /// A switch of a few words, over a list.
+    func switchWidth() -> some View { modifier(SwitchWidth()) }
+
+    #if os(iOS)
+        /// A title in the bar where the page below it stands in the middle.
+        func barTitle(_ wide: Bool) -> some View { navigationBarTitleDisplayMode(wide ? .inline : .automatic) }
+    #endif
+}
+
+private struct Readable: ViewModifier {
+    @Environment(\.wide) private var wide
+    @State private var width = 0.0
+    func body(content: Content) -> some View {
+        content.contentMargins(.horizontal, wide ? max(20, (width - 700) / 2) : nil, for: .scrollContent)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+private struct SwitchWidth: ViewModifier {
+    @Environment(\.wide) private var wide
+    func body(content: Content) -> some View { content.frame(maxWidth: wide ? 400 : nil).frame(maxWidth: wide ? .infinity : nil) }
 }
 
 /// A line that leads to another screen, all of it.
@@ -81,6 +108,7 @@ struct Picture: View {
     var large = false
     /// In a table.
     var small = false
+    var radius = 12.0
     @Environment(\.model) private var model
     @State private var image: Image?
     @ScaledMetric private var side = 40.0
@@ -97,7 +125,7 @@ struct Picture: View {
                             }
                         }
                     }
-                    .clipShape(.rect(cornerRadius: 12))
+                    .clipShape(.rect(cornerRadius: radius))
             } else if let image {
                 image.resizable().scaledToFill().frame(width: room, height: room).clipShape(.rect(cornerRadius: small ? 3 : 6))
             } else {

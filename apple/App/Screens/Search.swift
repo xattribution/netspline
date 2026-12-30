@@ -11,6 +11,7 @@ struct SearchPlace: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.go) private var go
+    @Environment(\.wide) private var wide
     @State private var text = ""
     @State private var kind = Kind.all
     @State private var got: SearchResults?
@@ -19,6 +20,10 @@ struct SearchPlace: View {
 
     var body: some View {
         List {
+            if wide, !text.isEmpty { // those of the field would be wider than the field
+                Picker("Kind", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word) } }
+                    .pickerStyle(.segmented).labelsHidden().switchWidth().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+            }
             if text.isEmpty { Latest() }
             ForEach(model.others) { d in
                 let mine = got?.results.filter { $0.device == d.id } ?? []
@@ -42,7 +47,7 @@ struct SearchPlace: View {
         .searchable(text: $text, isPresented: $typing, placement: pad ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "All devices")
         .searchPresentationToolbarBehavior(pad ? .avoidHidingContent : .automatic) // on an iPad the way to the other places stays there
         .onAppear { if pad, text.isEmpty { typing = true } } // an iPhone's bar becomes the field by itself
-        .searchScopes($kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word).tag($0) } }
+        .searchScopes($kind) { ForEach(wide ? [] : Kind.allCases, id: \.self) { Text($0.word).tag($0) } }
         .task(id: text + kind.rawValue) {
             guard text.count > 1 else { return got = nil }
             try? await Task.sleep(for: .milliseconds(250))

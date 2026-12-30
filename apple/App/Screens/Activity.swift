@@ -35,7 +35,7 @@ struct ActivityPage: View {
         let byDay = Dictionary(grouping: some) { Calendar.current.startOfDay(for: $0.at) }.sorted { $0.key > $1.key }
         List {
             Picker("Show", selection: $only) { ForEach(Only.allCases, id: \.self) { Text($0.rawValue) } }
-                .pickerStyle(.segmented).labelsHidden().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                .pickerStyle(.segmented).labelsHidden().switchWidth().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
             if all == nil { ForEach(0..<7, id: \.self) { _ in Row("folder", "Some files were added", "In a folder on a device").redacted(reason: .placeholder) } }
             ForEach(byDay, id: \.key) { d, xs in
                 Section(title(d)) { ForEach(xs) { x in Button { open(x) } label: { line(x) }.lineButton() } }

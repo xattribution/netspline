@@ -3,6 +3,7 @@
     import NetsplineKit
     import QuickLook
     import SwiftUI
+    import UIKit.UIGestureRecognizerSubclass
 
     /// What the system itself shows over the window: Quick Look, its player and its share sheet.
     @MainActor final class Show: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate, @preconcurrency AVPlayerViewControllerDelegate {
@@ -31,6 +32,13 @@
             while let p = v?.presentedViewController, !p.isBeingDismissed { v = p }
             return v
         }
+
+        fileprivate static let pad = UIDevice.current.userInterfaceIdiom == .pad
+        /// Where the window was touched last, and where that was when something to share was asked for.
+        /// A menu is a window of its own, so of a file with a menu it is the file.
+        fileprivate var touched: CGPoint?
+        private var from: CGPoint?
+        func mark() { from = touched }
 
         // MARK: photos
 
@@ -64,6 +72,11 @@
             // by itself it opens a picture without its bars, and nobody sees how to leave
             let n = UINavigationController(rootViewController: c)
             n.modalPresentationStyle = .fullScreen
+            if Self.pad { // a page is white in the dark too, and what is in the bar is white then
+                let bar = UINavigationBarAppearance()
+                bar.configureWithOpaqueBackground()
+                (c.navigationItem.standardAppearance, c.navigationItem.scrollEdgeAppearance) = (bar, bar)
+            }
             c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self, weak n] _ in n?.dismiss(animated: true) { self?.end() } })
             top?.present(n, animated: true)
         }
@@ -232,16 +245,48 @@
 
         // MARK: sharing
 
-        func share(_ urls: [URL]) {
+        func share(_ urls: [URL], at item: (any UIPopoverPresentationControllerSourceItem)? = nil) {
             guard let top else { return }
             #if DEBUG
                 if let f = See.handed { return f(urls.first, "another app") }
             #endif
             let c = UIActivityViewController(activityItems: urls, applicationActivities: nil)
             if let p = c.popoverPresentationController { // an iPad wants to know from where
-                (p.sourceView, p.sourceRect, p.permittedArrowDirections) = (top.view, CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1), [])
+                if let item { p.sourceItem = item } else if let from, let window {
+                    (p.sourceView, p.sourceRect) = (top.view, CGRect(origin: top.view.convert(from, from: window), size: .zero).insetBy(dx: -12, dy: -12))
+                } else { (p.sourceView, p.sourceRect, p.permittedArrowDirections) = (top.view, CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1), []) }
             }
             top.present(c, animated: true)
+        }
+    }
+
+    /// Tells Show where its window is touched, and takes nothing from anyone.
+    private final class Watch: UIView {
+        private weak var show: Show?
+        private lazy var touch = Touch(show)
+        init(_ s: Show) {
+            show = s
+            super.init(frame: .zero)
+        }
+        @available(*, unavailable) required init?(coder _: NSCoder) { fatalError() }
+        override func willMove(toWindow w: UIWindow?) {
+            super.willMove(toWindow: w)
+            guard let w, touch.view !== w else { return } // it stays while something covers the view
+            touch.view?.removeGestureRecognizer(touch)
+            w.addGestureRecognizer(touch)
+        }
+
+        private final class Touch: UIGestureRecognizer {
+            private weak var show: Show?
+            init(_ s: Show?) {
+                show = s
+                super.init(target: nil, action: nil)
+                (cancelsTouchesInView, delaysTouchesEnded) = (false, false)
+            }
+            override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
+                show?.touched = touches.first?.location(in: nil)
+                state = .failed
+            }
         }
     }
 
@@ -250,6 +295,7 @@
         let show: Show
         func makeUIViewController(context _: Context) -> UIViewController {
             let c = UIViewController()
+            if Show.pad { c.view = Watch(show) }
             c.view.isUserInteractionEnabled = false
             show.under = c
             return c

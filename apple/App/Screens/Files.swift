@@ -40,7 +40,7 @@ struct FilesPlace: View {
                 .menuIndicator(.hidden)
             }
             #if os(iOS) // on the Mac the sidebar is always there
-                ToolbarItem {
+                if !desk.sidebar { ToolbarItem {
                     Menu("More", systemImage: "ellipsis") {
                         Button("Activity", systemImage: "clock") { go(.activity) }
                         Button("AIs", systemImage: "sparkles") { go(.ais) }
@@ -48,7 +48,7 @@ struct FilesPlace: View {
                         Divider()
                         Button("Settings", systemImage: "gear") { go(.settings) }
                     }
-                }
+                } }
             #endif
         }
     }
@@ -201,11 +201,12 @@ struct DeviceFolders: View {
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.go) private var go
     @Environment(\.model) private var model
+    @ScaledMetric private var least = 190.0
 
     var body: some View {
         if let l = model.tops[device.id] {
             if l.entries.isEmpty { Text("No folders are shared").foregroundStyle(.secondary) } else if said, width != .compact {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 20, alignment: .leading)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: least), spacing: 20, alignment: .leading)], spacing: 8) {
                     ForEach(l.entries) { e in
                         Button { go(.folder(Spot(device: device.id, path: e.path))) } label: {
                             FolderLabel(name: e.name, gray: !device.online).frame(minHeight: 36).contentShape(.rect)

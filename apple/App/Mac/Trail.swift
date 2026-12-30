@@ -53,14 +53,6 @@
         }
     }
 
-    /// What is chosen in a list.
-    struct Picked: Equatable {
-        var device = ""
-        var entries: [Entry] = []
-        /// The folder they are in, shown when nothing is chosen.
-        var folder: Spot?
-    }
-
     extension Spot {
         var top: Spot { Spot(device: device, path: path.split(separator: "/").first.map(String.init) ?? "") }
         func within(_ s: Spot) -> Bool { device == s.device && (path == s.path || path.hasPrefix(s.path + "/")) }

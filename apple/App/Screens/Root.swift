@@ -73,18 +73,15 @@ struct Main: View {
                 .badge(model.state?.joins.count ?? 0)
             Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
             if wide { // in a bar the menu of Files leads to them, so they need no room in it, nor a More
-                TabSection("Devices") {
+                Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
+                Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
+                Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
+                Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
+                TabSection("Locations") {
                     ForEach(model.others) { d in
-                        Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { DeviceFiles(device: d) } }
+                        Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { FolderView(spot: Spot(device: d.id, path: "")) } }
                             .tabPlacement(.sidebarOnly)
                     }
-                }
-                .tabPlacement(.sidebarOnly)
-                TabSection("More") {
-                    Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
-                    Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
-                    Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
-                    Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
                 }
                 .tabPlacement(.sidebarOnly)
             }
@@ -94,18 +91,13 @@ struct Main: View {
         .background(Anchor(show: desk.show))
             .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
             .focusedSceneValue(\.desk, desk)
+            .environment(\.wide, wide)
             .onChange(of: wide) {
-                // what only the sidebar has is reached another way in a narrow window
-                guard !wide else { return }
-                switch desk.tab {
-                case .activity: desk.go(Wanted(tab: .files, stop: .activity))
-                case .ais: desk.go(Wanted(tab: .files, stop: .ais))
-                case .deleted: desk.go(Wanted(tab: .files, stop: .deleted))
-                case .settings: desk.go(Wanted(tab: .files, stop: .settings))
-                case .device: desk.tab = .files
-                default: break
-                }
+                if !wide { desk.sidebar = false }
+                desk.settle()
             }
+            .onChange(of: desk.sidebar) { desk.settle() }
+            .onChange(of: desk.tab) { desk.settle() }
     }
 }
 

@@ -14,6 +14,11 @@
         fileprivate weak var show: Show?
         fileprivate private(set) var bars = true
         private let pull = UIPanGestureRecognizer()
+        private let pad = UIDevice.current.userInterfaceIdiom == .pad
+        /// On an iPad: the name on glass, and small pictures of the others at the foot.
+        private let name = Name()
+        private let at = At()
+        private var strip: UIHostingController<Strip>?
         private let ended: () -> Void
 
         init(_ model: Model, _ device: String, _ files: [Entry], _ first: Entry, _ show: Show, ended: @escaping () -> Void) {
@@ -46,6 +51,43 @@
                 k.wantsPriorityOverSystemBehavior = true
                 addKeyCommand(k)
             }
+            if pad {
+                // the picture goes as far as the edge, with nothing but the buttons over it
+                let bar = UINavigationBarAppearance()
+                bar.configureWithTransparentBackground()
+                (navigationItem.standardAppearance, navigationItem.scrollEdgeAppearance) = (bar, bar)
+                for s in view.subviews.compactMap({ $0 as? UIScrollView }) { s.topEdgeEffect.isHidden = true }
+                navigationItem.titleView = name
+                if files.count > 1 { addStrip() }
+            }
+            named()
+        }
+
+        private func addStrip() {
+            let h = UIHostingController(rootView: Strip(files: files, device: device, model: model, at: at) { [weak self] i in self?.jump(to: i) })
+            strip = h
+            h.view.backgroundColor = .clear
+            h.sizingOptions = .intrinsicContentSize
+            h.safeAreaRegions = []
+            addChild(h)
+            h.view.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(h.view)
+            NSLayoutConstraint.activate([
+                h.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                h.view.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -40),
+                h.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
+            ])
+            h.didMove(toParent: self)
+        }
+
+        override func viewWillLayoutSubviews() {
+            super.viewWillLayoutSubviews()
+            strip?.view.isHidden = traitCollection.horizontalSizeClass != .regular
+        }
+
+        private func jump(to i: Int) {
+            guard let p = page, p.index != i else { return }
+            setViewControllers([Page(self, i, files[i])], direction: i > p.index ? .forward : .reverse, animated: false)
             named()
         }
 
@@ -60,6 +102,8 @@
         private func named() {
             guard let p = page else { return }
             (navigationItem.title, navigationItem.subtitle) = (p.entry.name, p.entry.mtime > .distantPast ? p.entry.mtime.plain : nil)
+            name.show(navigationItem.title ?? "", navigationItem.subtitle ?? "")
+            at.index = p.index
         }
 
         func leave() { presentingViewController?.dismiss(animated: true, completion: ended) }
@@ -70,7 +114,7 @@
             Task {
                 await model.run { m in
                     let u = try await Opened.fetch(m, self.device, p.entry) { n in Task { @MainActor in p.came(n) } }
-                    self.show?.share([u])
+                    self.show?.share([u], at: self.pad ? self.navigationItem.rightBarButtonItem : nil)
                 }
                 p.wait(false)
             }
@@ -80,6 +124,7 @@
             bars = on ?? !bars
             UIView.animate(withDuration: 0.2) { [self] in
                 navigationController?.setNavigationBarHidden(!bars, animated: true)
+                strip?.view.alpha = bars ? 1 : 0
                 setNeedsStatusBarAppearanceUpdate()
                 setNeedsUpdateOfHomeIndicatorAutoHidden()
             }
@@ -120,6 +165,73 @@
         }
     }
 
+    /// Which one is on screen.
+    @MainActor @Observable private final class At { var index = 0 }
+
+    private final class Name: UIView {
+        private let glass = UIVisualEffectView(effect: UIGlassEffect()), title = UILabel(), when = UILabel()
+        init() {
+            super.init(frame: .zero)
+            (title.font, when.font) = (.preferredFont(forTextStyle: .headline), .preferredFont(forTextStyle: .caption1))
+            title.lineBreakMode = .byTruncatingMiddle
+            let s = UIStackView(arrangedSubviews: [title, when])
+            (s.axis, s.alignment) = (.vertical, .center)
+            for l in [title, when] { l.textColor = .label }
+            glass.cornerConfiguration = .capsule()
+            glass.contentView.addSubview(s)
+            addSubview(glass)
+            for v in [glass, s] { v.translatesAutoresizingMaskIntoConstraints = false }
+            NSLayoutConstraint.activate([
+                glass.topAnchor.constraint(equalTo: topAnchor), glass.bottomAnchor.constraint(equalTo: bottomAnchor), glass.leadingAnchor.constraint(equalTo: leadingAnchor), glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+                s.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 4), s.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -4),
+                s.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 18), s.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -18),
+            ])
+        }
+        @available(*, unavailable) required init?(coder _: NSCoder) { fatalError() }
+        func show(_ a: String, _ b: String) {
+            (title.text, when.text, when.isHidden) = (a, b, b.isEmpty)
+            invalidateIntrinsicContentSize()
+        }
+    }
+
+    /// The small pictures at the foot. A tap goes to one.
+    private struct Strip: View {
+        let files: [Entry]
+        let device: String
+        let model: Model
+        let at: At
+        let go: (Int) -> Void
+        private let side = 44.0
+
+        var body: some View {
+            ScrollViewReader { s in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 4) {
+                        ForEach(files.indices, id: \.self) { i in
+                            Button { go(i) } label: {
+                                Picture(device: device, entry: files[i], large: true, radius: 6).frame(width: side, height: side)
+                                    .overlay { if i == at.index { RoundedRectangle(cornerRadius: 6).strokeBorder(.white, lineWidth: 3) } }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(files[i].name)
+                            .accessibilityAddTraits(i == at.index ? .isSelected : [])
+                            .id(i)
+                        }
+                    }
+                    .padding(6)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of: at.index, initial: true) { s.scrollTo(at.index, anchor: .center) }
+            }
+            .frame(idealWidth: min(Double(files.count) * (side + 4) + 8, 900), maxWidth: min(Double(files.count) * (side + 4) + 8, 900))
+            .frame(height: side + 12)
+            .clipShape(.rect(cornerRadius: 14))
+            .glassEffect(.regular, in: .rect(cornerRadius: 14))
+            .environment(\.model, model)
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
     /// One photo, or the picture of a film with a button to play it.
     @MainActor private final class Page: UIViewController, UIScrollViewDelegate {
         let index: Int
@@ -147,6 +259,7 @@
             scroll.delegate = self
             (scroll.showsVerticalScrollIndicator, scroll.showsHorizontalScrollIndicator, scroll.contentInsetAdjustmentBehavior, scroll.decelerationRate) = (false, false, .never, .fast)
             image.preferredImageDynamicRange = .high
+            if UIDevice.current.userInterfaceIdiom == .pad { (scroll.topEdgeEffect.isHidden, scroll.bottomEdgeEffect.isHidden) = (true, true) }
             (image.contentMode, image.isAccessibilityElement, image.accessibilityLabel, image.accessibilityTraits) = (.scaleAspectFit, true, entry.name, .image)
             turning.color = .white
             for v in [scroll, turning] as [UIView] {

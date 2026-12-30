@@ -38,11 +38,13 @@ struct Wanted: Equatable {
 
     #if os(iOS)
         var tab = Tabs.files
+        /// The way one went in each place.
+        var paths: [Tabs: [Stop]] = [:]
+        /// Whether the places are at the side, all of them, and not in a bar.
+        var sidebar = false
     #else
         let trail = Trail()
         let look = Look()
-        /// What is chosen in the list, for the preview beside it.
-        var picked = Picked()
         /// A search over all devices, in place of what is on screen.
         var query = ""
         var finding = false
@@ -55,6 +57,8 @@ struct Wanted: Equatable {
             set { trail.visit(newValue) }
         }
     #endif
+    /// What is chosen in the list, for the preview beside it.
+    var picked = Picked()
     /// Taken by the place of the tab, once it is on screen.
     var next: Stop?
     var sheet: Sheet?
@@ -71,6 +75,25 @@ struct Wanted: Equatable {
         func go(_ w: Wanted) {
             aim(w)
             (tab, next, sheet) = (w.tab, w.stop, w.sheet)
+        }
+
+        /// What only the sidebar has is a step from Files while there is a bar, with all that one
+        /// went from there, and has its own place again when the sidebar is back.
+        func settle() {
+            if sidebar {
+                guard tab == .files, let s = paths[.files]?.first, let t = s.place else { return }
+                (paths[t], paths[.files]) = (Array(paths[.files]!.dropFirst()), [])
+                tab = t
+            } else if let s = tab.stop {
+                (paths[.files], paths[tab]) = ([s] + (paths[tab] ?? []), [])
+                tab = .files
+            }
+        }
+
+        /// Goes up to a folder, back along the way one came if it is on it.
+        func up(_ s: Spot) {
+            let way = paths[tab] ?? []
+            if let i = way.lastIndex(of: .folder(s)) { paths[tab] = Array(way[...i]) } else if tab == .device(s.device), s.path.isEmpty { paths[tab] = [] } else { paths[tab] = way + [.folder(s)] }
         }
     #else
         init() {
@@ -132,6 +155,9 @@ struct Wanted: Equatable {
 
     /// Fetches files and hands them to the system's share sheet.
     func export(_ model: Model, _ device: String, _ es: [Entry]) {
+        #if os(iOS)
+            show.mark()
+        #endif
         get(model, device, es) { [weak self] urls in
             #if os(iOS)
                 self?.show.share(urls)
@@ -170,6 +196,44 @@ struct Wanted: Equatable {
     }
 }
 
+/// What is chosen in a list.
+struct Picked: Equatable {
+    var device = ""
+    var entries: [Entry] = []
+    /// The folder they are in, shown when nothing is chosen.
+    var folder: Spot?
+}
+
+#if os(iOS)
+extension Tabs {
+    /// How one gets there from Files.
+    var stop: Stop? {
+        switch self {
+        case .activity: .activity
+        case .ais: .ais
+        case .deleted: .deleted
+        case .settings: .settings
+        case .device(let id): .folder(Spot(device: id, path: ""))
+        default: nil
+        }
+    }
+}
+
+extension Stop {
+    /// The place in the sidebar that is the same.
+    var place: Tabs? {
+        switch self {
+        case .activity: .activity
+        case .ais: .ais
+        case .deleted: .deleted
+        case .settings: .settings
+        case .folder(let s) where s.path.isEmpty: .device(s.device)
+        default: nil
+        }
+    }
+}
+#endif
+
 /// Goes to a screen from wherever one is.
 struct Go: Equatable {
     var id = UUID()
@@ -178,30 +242,42 @@ struct Go: Equatable {
     static func == (a: Go, b: Go) -> Bool { a.id == b.id }
 }
 
-extension EnvironmentValues { @Entry var go = Go() }
+extension EnvironmentValues {
+    @Entry var go = Go()
+    /// A window of an iPad with room for more than an iPhone shows.
+    @Entry var wide = false
+}
 
 #if os(iOS)
 /// One of the places, with the way one went from it.
 struct Place<Root: View>: View {
     let tab: Tabs
     @ViewBuilder let root: Root
-    @State private var path: [Stop] = []
     @State private var id = UUID()
     @Environment(\.desk) private var desk
+    @Environment(\.wide) private var wide
+    @Environment(\.tabBarPlacement) private var bar
+
+    private var path: [Stop] {
+        get { desk.paths[tab] ?? [] }
+        nonmutating set { desk.paths[tab] = newValue }
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: Binding { path } set: { path = $0 }) {
             root.navigationDestination(for: Stop.self) { StopView(stop: $0) }
         }
         .environment(\.go, Go(id: id) { path.append($0) })
         .focusedSceneValue(\.back, path.isEmpty ? nil : Back(depth: path.count) { path.removeLast() })
         .onChange(of: desk.next, initial: true) { take() }
         .onChange(of: desk.tab) { take() }
+        .onChange(of: wide && bar == .sidebar, initial: true) { _, at in if desk.tab == tab { desk.sidebar = at } }
     }
 
     private func take() {
         guard desk.tab == tab, let n = desk.next else { return }
         (path, desk.next) = ([n], nil)
+        desk.settle()
     }
 }
 

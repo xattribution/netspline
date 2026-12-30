@@ -29,6 +29,7 @@ struct DevicePage: View {
     @Environment(\.model) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.desk) private var desk
+    @Environment(\.wide) private var wide
     @State private var naming = false
     @State private var named = ""
     @State private var ending = false
@@ -60,6 +61,9 @@ struct DevicePage: View {
             } else { ContentUnavailableView("This device isn’t on your account any more", systemImage: "desktopcomputer") }
         }
         .navigationTitle(model.device(id)?.name ?? "")
+        #if os(iOS)
+            .barTitle(wide)
+        #endif
         .task(id: model.reach) { if let d = model.device(id), d.online, d.kind.hasFiles { await model.readTop(id) } }
         .alert("Name of This Device", isPresented: $naming) {
             TextField("Name", text: $named)
@@ -97,6 +101,7 @@ struct ApproveSheet: View {
     let join: AppState.Join
     @Environment(\.model) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.wide) private var wide
     @State private var digits = ""
     @State private var why = ""
     @State private var busy = false
@@ -126,7 +131,7 @@ struct ApproveSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Approve") { answer { try await $0.approve(join.id, digits: digits) } }.mainButton().disabled(digits.count != 6 || busy) }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(wide ? [.large] : [.medium, .large])
         .task {
             typing = true
             do { try await model.calls.openJoin(join.id) } catch { why = error.localizedDescription }
