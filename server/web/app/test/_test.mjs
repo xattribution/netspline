@@ -423,7 +423,7 @@ await test('viewer: pictures, text, sound, PDF, a broken file, next and previous
   await until(async () => !await p.locator('.viewer').count(), 'Escape closes it');
   assert.equal(await p.evaluate(() => document.activeElement.textContent.includes('export.js')), true, 'focus goes back to the file');
   await p.getByRole('link', { name: 'Broken picture.jpg' }).dblclick();
-  await p.getByText('didn\u2019t send this file').waitFor();
+  await p.getByText('This file isn\u2019t there any more, or it isn\u2019t shared now.').waitFor();
   await p.keyboard.press('ArrowRight');
   await p.locator('.viewer .v-paper p', { hasText: 'It is dark in the evening.' }).waitFor(); assert.equal(await p.locator('.viewer a').count(), 0, 'an address that runs something is only text');
   await p.locator('.viewer').getByRole('button', { name: 'Close' }).click();
@@ -562,6 +562,9 @@ await test('links: one that opens only on the computer is said to before, and re
   await p.getByRole('switch', { name: 'Message' }).click(); await p.getByLabel('Message', { exact: true }).last().fill('For Friday');
   await btn('Make link').click(); await p.getByText('This link only opens on Studio PC itself.').waitFor();
   assert.equal(await btn('Make a link that opens anywhere').count(), 0, 'nobody could make one');
+  // the same for names only the router at home knows, and for Tailscale's numbers
+  const say = await p.evaluate(async () => { const { reach } = await import(new URL('share.js', document.querySelector('script[type=module]').src).href); return ['http://nas.local:8080', 'http://truenas:47823', 'http://192.168.1.4', 'http://100.101.102.103', 'https://10.example.com', 'https://nas.example.com'].map(u => reach(u + '/s/x', 'd-desk')); });
+  assert.deepEqual(say.map(x => /own network/.test(x) ? 'home' : /Tailscale/.test(x) ? 'tail' : x), ['home', 'home', 'home', 'tail', '', '']);
   // the server is new now
   Object.assign(w.people, { devices: true, address: 'https://atlas.example.com' }); delete w.own;
   const old = w.ds[1].shares[0];

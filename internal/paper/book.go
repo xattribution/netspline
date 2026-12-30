@@ -19,21 +19,21 @@ import (
 
 func (p *Paper) epub(z *zip.Reader) error {
 	root := ""
-	walk(open(z, "META-INF/container.xml"), func(n string, a func(string) string) bool {
+	p.walk(p.open(z, "META-INF/container.xml"), func(n string, a func(string) string) bool {
 		if n == "rootfile" && root == "" {
 			root = a("full-path")
 		}
 		return true
 	}, nil, nil)
-	opf := open(z, root)
+	opf := p.open(z, root)
 	if opf == nil {
 		return ErrKind
 	}
-	if b := open(z, "META-INF/encryption.xml"); bytes.Contains(b, []byte("EncryptedKey")) {
+	if b := p.open(z, "META-INF/encryption.xml"); bytes.Contains(b, []byte("EncryptedKey")) {
 		return ErrLocked // sold with copy protection
 	}
 	items, spine, in := map[string]string{}, []string{}, ""
-	walk(opf, func(n string, a func(string) string) bool {
+	p.walk(opf, func(n string, a func(string) string) bool {
 		switch in = n; n {
 		case "item":
 			if to, err := url.PathUnescape(a("href")); err == nil {
@@ -55,7 +55,7 @@ func (p *Paper) epub(z *zip.Reader) error {
 			break
 		}
 		name := items[id]
-		b := open(z, name)
+		b := p.open(z, name)
 		if b == nil {
 			continue
 		}

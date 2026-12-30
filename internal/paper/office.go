@@ -18,20 +18,21 @@ import (
 
 // walk calls down for each element that begins, up for each that ends, and say for the
 // text between them. down says false to leave out all of an element.
-func walk(b []byte, down func(n string, a func(string) string) bool, up func(n string), say func(string)) {
+func (p *Paper) walk(b []byte, down func(n string, a func(string) string) bool, up func(n string), say func(string)) {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	d.Strict = false
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
-	for {
+	for i := 0; ; i++ {
 		t, err := d.Token()
-		if err != nil {
+		if err != nil || i&4095 == 4095 && p.late() {
 			return
 		}
 		switch t := t.(type) {
 		case xml.StartElement:
 			if !down(t.Name.Local, func(k string) string {
+				k, far := strings.CutPrefix(k, "r:") // one that leads to another file, next to a plain one of that name
 				for _, a := range t.Attr {
-					if a.Name.Local == k {
+					if a.Name.Local == k && (!far || a.Name.Space != "") {
 						return a.Value
 					}
 				}
@@ -47,7 +48,7 @@ func walk(b []byte, down func(n string, a func(string) string) bool, up func(n s
 			}
 		case xml.CharData:
 			if say != nil {
-				say(string(t))
+				say(string(t[:min(len(t), maxWords)]))
 			}
 		}
 	}
@@ -56,9 +57,9 @@ func walk(b []byte, down func(n string, a func(string) string) bool, up func(n s
 func yes(v string) bool { return v != "0" && v != "false" && v != "none" && v != "off" }
 
 // rels is where the names used inside name lead.
-func rels(z *zip.Reader, name string) map[string]string {
+func (p *Paper) rels(z *zip.Reader, name string) map[string]string {
 	m := map[string]string{}
-	walk(open(z, path.Join(path.Dir(name), "_rels", path.Base(name)+".rels")), func(n string, a func(string) string) bool {
+	p.walk(p.open(z, path.Join(path.Dir(name), "_rels", path.Base(name)+".rels")), func(n string, a func(string) string) bool {
 		if n == "Relationship" {
 			to := a("Target")
 			if a("TargetMode") != "External" {
@@ -77,23 +78,25 @@ func rels(z *zip.Reader, name string) map[string]string {
 
 func (p *Paper) about(z *zip.Reader) {
 	in := ""
-	walk(open(z, "docProps/core.xml"), func(n string, _ func(string) string) bool { in = n; return true }, func(string) { in = "" }, func(s string) {
+	var title, by strings.Builder
+	p.walk(p.open(z, "docProps/core.xml"), func(n string, _ func(string) string) bool { in = n; return true }, func(string) { in = "" }, func(s string) {
 		if in == "title" {
-			p.Title += s
+			some(&title, s)
 		} else if in == "creator" {
-			p.By += s
+			some(&by, s)
 		}
 	})
+	p.Title, p.By = title.String(), by.String()
 }
 
 func (p *Paper) docx(z *zip.Reader) error {
-	doc := open(z, "word/document.xml")
+	doc := p.open(z, "word/document.xml")
 	if doc == nil {
 		return ErrKind
 	}
 	p.about(z)
 	level, id := map[string]int{}, ""
-	walk(open(z, "word/styles.xml"), func(n string, a func(string) string) bool {
+	p.walk(p.open(z, "word/styles.xml"), func(n string, a func(string) string) bool {
 		switch n {
 		case "style":
 			id = a("styleId")
@@ -112,14 +115,14 @@ func (p *Paper) docx(z *zip.Reader) error {
 		}
 		return true
 	}, nil, nil)
-	rel := rels(z, "word/document.xml")
+	rel := p.rels(z, "word/document.xml")
 	w := p.write("")
 	var run Run
 	var rows [][]string
 	var cell strings.Builder
 	deep := 0 // in how many tables
 	in := false
-	walk(doc, func(n string, a func(string) string) bool {
+	p.walk(doc, func(n string, a func(string) string) bool {
 		if p.full() {
 			return false
 		}
@@ -165,7 +168,7 @@ func (p *Paper) docx(z *zip.Reader) error {
 				if deep == 0 {
 					w.text(Run{S: "\n"})
 				} else {
-					cell.WriteByte('\n')
+					some(&cell, "\n")
 				}
 			}
 		case "blip":
@@ -181,7 +184,7 @@ func (p *Paper) docx(z *zip.Reader) error {
 				rows = nil
 			}
 		case "tr":
-			if deep == 1 {
+			if deep == 1 && len(rows) <= maxRows {
 				rows = append(rows, nil)
 			}
 		case "del", "moveFrom", "Fallback", "instrText", "footnotePr", "pPrChange", "rPrChange", "sectPr":
@@ -194,16 +197,17 @@ func (p *Paper) docx(z *zip.Reader) error {
 			if deep == 0 {
 				w.end()
 			} else {
-				cell.WriteByte('\n')
+				some(&cell, "\n")
 			}
 		case "t":
 			in = false
 		case "hyperlink":
 			run.A = ""
 		case "tc":
-			if deep == 1 && len(rows) > 0 && len(rows[len(rows)-1]) < maxCells {
-				rows[len(rows)-1] = append(rows[len(rows)-1], strings.TrimSpace(cell.String()))
-				p.words += cell.Len()
+			if deep == 1 {
+				if n := len(rows); n > 0 && n <= maxRows && len(rows[n-1]) < maxCells && p.cell(cell.String()) {
+					rows[n-1] = append(rows[n-1], strings.TrimSpace(cell.String()))
+				}
 				cell.Reset()
 			}
 		case "tbl":
@@ -213,7 +217,7 @@ func (p *Paper) docx(z *zip.Reader) error {
 		}
 	}, func(s string) {
 		if in && deep > 0 {
-			cell.WriteString(s)
+			some(&cell, s)
 		} else if in {
 			r := run
 			r.S = s
@@ -226,7 +230,7 @@ func (p *Paper) docx(z *zip.Reader) error {
 
 func (p *Paper) table(w *writer, rows [][]string) {
 	if len(rows) > maxRows {
-		rows = rows[:maxRows]
+		rows, p.short = rows[:maxRows], true
 	}
 	if len(rows) > 0 {
 		w.add(Block{K: "table", Rows: rows})
@@ -235,17 +239,17 @@ func (p *Paper) table(w *writer, rows [][]string) {
 
 func (p *Paper) pptx(z *zip.Reader) error {
 	p.Kind = "slides"
-	rel := rels(z, "ppt/presentation.xml")
+	rel := p.rels(z, "ppt/presentation.xml")
 	var names []string
-	walk(open(z, "ppt/presentation.xml"), func(n string, a func(string) string) bool {
+	p.walk(p.open(z, "ppt/presentation.xml"), func(n string, a func(string) string) bool {
 		if n == "sldId" {
-			names = append(names, rel[lastAttr(a)])
+			names = append(names, rel[a("r:id")])
 		}
 		return true
 	}, nil, nil)
 	names = slices.DeleteFunc(names, func(s string) bool { return s == "" })
 	if len(names) == 0 {
-		for i := 1; open(z, fmt.Sprintf("ppt/slides/slide%d.xml", i)) != nil && i < 2000; i++ {
+		for i := 1; p.open(z, fmt.Sprintf("ppt/slides/slide%d.xml", i)) != nil && i < 2000; i++ {
 			names = append(names, fmt.Sprintf("ppt/slides/slide%d.xml", i))
 		}
 	}
@@ -257,14 +261,14 @@ func (p *Paper) pptx(z *zip.Reader) error {
 		if p.full() {
 			break
 		}
-		rel := rels(z, name)
+		rel := p.rels(z, name)
 		w := p.write(strconv.Itoa(i + 1))
 		title, body, in, seen := false, false, false, false
 		var run Run
 		var rows [][]string
 		var cell strings.Builder
 		table := false
-		walk(open(z, name), func(n string, a func(string) string) bool {
+		p.walk(p.open(z, name), func(n string, a func(string) string) bool {
 			switch n {
 			case "sp":
 				title, body = false, false
@@ -305,9 +309,11 @@ func (p *Paper) pptx(z *zip.Reader) error {
 				w.end()
 				table, rows = true, nil
 			case "tr":
-				rows = append(rows, nil)
+				if len(rows) <= maxRows {
+					rows = append(rows, nil)
+				}
 			}
-			return true
+			return !p.full()
 		}, func(n string) {
 			switch n {
 			case "p":
@@ -317,24 +323,24 @@ func (p *Paper) pptx(z *zip.Reader) error {
 					}
 					w.end()
 				} else {
-					cell.WriteByte('\n')
+					some(&cell, "\n")
 				}
 			case "r":
 				run = Run{}
 			case "t":
 				in = false
 			case "tc":
-				if len(rows) > 0 {
-					rows[len(rows)-1] = append(rows[len(rows)-1], strings.TrimSpace(cell.String()))
-					cell.Reset()
+				if n := len(rows); n > 0 && n <= maxRows && len(rows[n-1]) < maxCells && p.cell(cell.String()) {
+					rows[n-1] = append(rows[n-1], strings.TrimSpace(cell.String()))
 				}
+				cell.Reset()
 			case "tbl":
 				table = false
 				p.table(w, rows)
 			}
 		}, func(s string) {
 			if in && table {
-				cell.WriteString(s)
+				some(&cell, s)
 			} else if in {
 				r := run
 				r.S = s
@@ -363,7 +369,7 @@ func lastAttr(a func(string) string) string {
 
 func (p *Paper) xlsx(z *zip.Reader) error {
 	p.Kind = "sheets"
-	book := open(z, "xl/workbook.xml")
+	book := p.open(z, "xl/workbook.xml")
 	if book == nil {
 		return ErrKind
 	}
@@ -372,7 +378,7 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 	{
 		var s strings.Builder
 		in := false
-		walk(open(z, "xl/sharedStrings.xml"), func(n string, _ func(string) string) bool {
+		p.walk(p.open(z, "xl/sharedStrings.xml"), func(n string, _ func(string) string) bool {
 			if n == "si" {
 				s.Reset()
 			}
@@ -385,13 +391,13 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 			in = false
 		}, func(t string) {
 			if in {
-				s.WriteString(t)
+				some(&s, t)
 			}
 		})
 	}
 	// how numbers are written
 	own, form, cells := map[int]string{}, []int{}, false
-	walk(open(z, "xl/styles.xml"), func(n string, a func(string) string) bool {
+	p.walk(p.open(z, "xl/styles.xml"), func(n string, a func(string) string) bool {
 		switch n {
 		case "numFmt":
 			id, _ := strconv.Atoi(a("numFmtId"))
@@ -410,10 +416,10 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 			cells = false
 		}
 	}, nil)
-	rel, from1904 := rels(z, "xl/workbook.xml"), false
+	rel, from1904 := p.rels(z, "xl/workbook.xml"), false
 	type sheet struct{ name, at string }
 	var sheets []sheet
-	walk(book, func(n string, a func(string) string) bool {
+	p.walk(book, func(n string, a func(string) string) bool {
 		if n == "workbookPr" {
 			from1904 = a("date1904") == "1" || a("date1904") == "true"
 		}
@@ -427,10 +433,11 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 			break
 		}
 		part := Part{Name: clean(s.name), Rows: [][]string{}}
-		var kind, val string
+		var kind string
+		var said strings.Builder
 		var style, col, row int
 		in := false
-		walk(open(z, s.at), func(n string, a func(string) string) bool {
+		p.walk(p.open(z, s.at), func(n string, a func(string) string) bool {
 			switch n {
 			case "row":
 				if v, err := strconv.Atoi(a("r")); err == nil {
@@ -445,7 +452,8 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 				}
 				col = -1
 			case "c":
-				kind, val = a("t"), ""
+				kind = a("t")
+				said.Reset()
 				style, _ = strconv.Atoi(a("s"))
 				if at := a("r"); at != "" {
 					col = column(at)
@@ -465,6 +473,7 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 			case "row":
 				row++
 			case "c":
+				val := said.String()
 				if val == "" || col < 0 || col >= maxCells || row >= len(part.Rows) {
 					return
 				}
@@ -484,16 +493,20 @@ func (p *Paper) xlsx(z *zip.Reader) error {
 					val = numeral(val, id, own[id], from1904)
 				}
 				r := part.Rows[row]
+				p.cells += max(col-len(r), 0)
+				if !p.cell(val) {
+					part.More = true
+					return
+				}
 				for len(r) <= col {
 					r = append(r, "")
 				}
 				r[col] = val
 				part.Rows[row] = r
-				p.words += len(val)
 			}
 		}, func(t string) {
 			if in {
-				val += t
+				some(&said, t)
 			}
 		})
 		p.Parts = append(p.Parts, part)
@@ -620,21 +633,23 @@ func unquote(s string) string {
 // ---- OpenDocument ----
 
 func (p *Paper) odf(z *zip.Reader, e string) error {
-	b := open(z, "content.xml")
+	b := p.open(z, "content.xml")
 	if b == nil {
 		return ErrKind
 	}
-	if bytes.Contains(open(z, "META-INF/manifest.xml"), []byte("encryption-data")) {
+	if bytes.Contains(p.open(z, "META-INF/manifest.xml"), []byte("encryption-data")) {
 		return ErrLocked
 	}
 	in := ""
-	walk(open(z, "meta.xml"), func(n string, _ func(string) string) bool { in = n; return true }, func(string) { in = "" }, func(s string) {
+	var title, by strings.Builder
+	p.walk(p.open(z, "meta.xml"), func(n string, _ func(string) string) bool { in = n; return true }, func(string) { in = "" }, func(s string) {
 		if in == "title" {
-			p.Title += s
+			some(&title, s)
 		} else if in == "creator" {
-			p.By += s
+			some(&by, s)
 		}
 	})
+	p.Title, p.By = title.String(), by.String()
 	if e == "ods" {
 		p.Kind = "sheets"
 		p.odfSheets(b)
@@ -653,7 +668,7 @@ func (p *Paper) odf(z *zip.Reader, e string) error {
 	lists, tables, body := 0, 0, false
 	var rows [][]string
 	var cell strings.Builder
-	walk(b, func(n string, a func(string) string) bool {
+	p.walk(b, func(n string, a func(string) string) bool {
 		if p.full() {
 			return false
 		}
@@ -724,7 +739,9 @@ func (p *Paper) odf(z *zip.Reader, e string) error {
 				rows = nil
 			}
 		case "table-row":
-			rows = append(rows, nil)
+			if len(rows) <= maxRows {
+				rows = append(rows, nil)
+			}
 		}
 		return true
 	}, func(n string) {
@@ -736,7 +753,7 @@ func (p *Paper) odf(z *zip.Reader, e string) error {
 			if tables == 0 {
 				w.end()
 			} else {
-				cell.WriteByte('\n')
+				some(&cell, "\n")
 			}
 		case "span", "a":
 			if k := len(stack); k > 0 {
@@ -745,11 +762,10 @@ func (p *Paper) odf(z *zip.Reader, e string) error {
 		case "list":
 			lists--
 		case "table-cell":
-			if len(rows) > 0 {
-				rows[len(rows)-1] = append(rows[len(rows)-1], strings.TrimSpace(cell.String()))
-				p.words += cell.Len()
-				cell.Reset()
+			if n := len(rows); n > 0 && n <= maxRows && len(rows[n-1]) < maxCells && p.cell(cell.String()) {
+				rows[n-1] = append(rows[n-1], strings.TrimSpace(cell.String()))
 			}
+			cell.Reset()
 		case "table":
 			if tables--; tables == 0 {
 				p.table(w, rows)
@@ -760,7 +776,7 @@ func (p *Paper) odf(z *zip.Reader, e string) error {
 			return
 		}
 		if tables > 0 {
-			cell.WriteString(s)
+			some(&cell, s)
 			return
 		}
 		r := run
@@ -780,7 +796,7 @@ func (p *Paper) odfSheets(b []byte) {
 	var cell strings.Builder
 	cells, again := 1, 1
 	number := func(s string, most int) int { v, _ := strconv.Atoi(s); return min(max(v, 1), most) }
-	walk(b, func(n string, a func(string) string) bool {
+	p.walk(b, func(n string, a func(string) string) bool {
 		switch n {
 		case "table":
 			if len(p.Parts) > 100 || p.full() {
@@ -803,7 +819,7 @@ func (p *Paper) odfSheets(b []byte) {
 			return false
 		case "p":
 			if cell.Len() > 0 {
-				cell.WriteByte('\n')
+				some(&cell, "\n")
 			}
 		}
 		return true
@@ -817,7 +833,6 @@ func (p *Paper) odfSheets(b []byte) {
 					row = append(row, s)
 				}
 			}
-			p.words += len(s) * cells
 		case "table-row":
 			for len(row) > 0 && row[len(row)-1] == "" {
 				row = row[:len(row)-1]
@@ -825,7 +840,15 @@ func (p *Paper) odfSheets(b []byte) {
 			if row == nil {
 				row = []string{}
 			}
+			size := 0
+			for _, s := range row {
+				size += len(s)
+			}
 			for range again {
+				if p.words, p.cells = p.words+size, p.cells+len(row); p.cells > maxField || p.full() {
+					p.More, part.More = true, true
+					break
+				}
 				if len(part.Rows) < maxRows && (len(row) > 0 || again < 1000) {
 					part.Rows = append(part.Rows, row)
 				}
@@ -840,7 +863,7 @@ func (p *Paper) odfSheets(b []byte) {
 		}
 	}, func(s string) {
 		if part != nil {
-			cell.WriteString(s)
+			some(&cell, s)
 		}
 	})
 }

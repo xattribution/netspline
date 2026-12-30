@@ -15,6 +15,8 @@ nonisolated enum Shown {
         case page
         /// A picture the device makes of it.
         case picture
+        /// A drawing, on a page it can load nothing from.
+        case drawing
         /// A typeface, on a page with its letters.
         case letters
         /// A model for the system's own viewer of those.
@@ -24,6 +26,8 @@ nonisolated enum Shown {
     /// Measured with a sample of every kind: ci/view, docs/DESIGN.md section 10.
     static func way(_ e: Entry) -> Way {
         if Kinds.archive(e) || Kinds.books.subtracting(kept).contains(e.ext) { return .page }
+        if ["html", "htm", "xhtml", "shtml", "mht", "mhtml"].contains(e.ext) { return .text } // as a page it could call home
+        if e.ext == "svg" { return .drawing } // and so could this
         if e.ext == "3mf" || ["gcode", "bgcode"].contains(e.ext) && e.kind == "3d" { return .picture }
         #if os(iOS)
             if ["stl", "obj"].contains(e.ext) { return .model }
@@ -36,7 +40,7 @@ nonisolated enum Shown {
     #if os(iOS)
         private static let kept: Set<String> = []
     #else
-        private static let kept: Set<String> = ["odt", "epub"] // the Mac reads these
+        private static let kept: Set<String> = ["odt"] // the Mac reads these; of a book it only shows the front
     #endif
 
     /// Something for Quick Look that stands for e, or nil when nothing here can show it. picture:
@@ -66,6 +70,7 @@ nonisolated enum Shown {
         let u = try await Opened.fetch(calls, device, e, progress: progress)
         switch way {
         case .text: return try reads(u, e) ? text(u, try made("txt")) : nil
+        case .drawing: return try drawing(u, try made("html"))
         case .letters: return try letters(u, e, try made("html")) ?? u
         case .model:
             #if os(iOS)
@@ -113,6 +118,29 @@ nonisolated enum Shown {
     private static func text(_ u: URL, _ to: URL) throws -> URL {
         if !FileManager.default.fileExists(atPath: to.path) { try FileManager.default.linkItem(at: u, to: to) }
         return to
+    }
+
+    /// Quick Look follows the addresses in a drawing: whoever made it would learn that it was
+    /// looked at, and from where. As a picture on a page it follows none and runs nothing.
+    private static func drawing(_ u: URL, _ to: URL) throws -> URL? {
+        guard let d = try? Data(contentsOf: u), d.count < 30 << 20 else { return nil }
+        let page = """
+        <!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+        body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff}img{max-width:100vw;max-height:100vh}</style><img alt="" src="data:image/svg+xml;base64,\(d.base64EncodedString())">
+        """
+        try Data(page.utf8).write(to: to, options: .atomic)
+        return to
+    }
+
+    /// What Quick Look would let load something from elsewhere, so that it isn't given the file
+    /// itself, also when it lies on this Mac.
+    static func calls(_ e: Entry) -> Bool { way(e) == .drawing || ["html", "htm", "xhtml", "shtml", "mht", "mhtml"].contains(e.ext) }
+
+    /// Where the file will be until it is there. The one itself may lie there from before, and
+    /// mustn't be shown in the meantime when it could load something.
+    static func place(_ device: String, _ e: Entry) -> URL {
+        let u = Opened.file(device, e)
+        return calls(e) ? u.deletingLastPathComponent().appending(path: way(e) == .drawing ? "Shown.html" : "Shown.txt") : u
     }
 
     /// A page with the letters of a typeface. Only its own bytes are in it, nothing it could load.
@@ -171,7 +199,7 @@ nonisolated enum Shot {
     #endif
 
     /// Whether the system can read it, and not only recognize it.
-    static func opens(_ u: URL) -> Bool { source(CGImageSourceCreateWithURL(u as CFURL, nil)).flatMap { thumb($0, 160) } != nil }
+    static func opens(_ u: URL) -> Bool { source(CGImageSourceCreateWithURL(u as CFURL, nil)).flatMap { s in size(s).flatMap { _ in thumb(s, 160) } } != nil }
 
     /// An AVIF in motion as a PNG in motion. False when it doesn't move, or is too much for that.
     static func moves(_ u: URL, _ to: URL) -> Bool {
@@ -187,7 +215,7 @@ nonisolated enum Shot {
     private static func source(_ s: CGImageSource?) -> CGImageSource? { s.flatMap { CGImageSourceGetCount($0) > 0 ? $0 : nil } }
     static func size(_ s: CGImageSource) -> CGSize? {
         let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any]
-        guard let w = p?[kCGImagePropertyPixelWidth] as? Double, let h = p?[kCGImagePropertyPixelHeight] as? Double, w > 0, h > 0 else { return nil }
+        guard let w = p?[kCGImagePropertyPixelWidth] as? Double, let h = p?[kCGImagePropertyPixelHeight] as? Double, w > 0, h > 0, w * h < 1e9 else { return nil } // with more of them the system works for minutes
         return CGSize(width: w, height: h)
     }
     static func thumb(_ s: CGImageSource, _ most: Int, _ i: Int = 0) -> CGImage? {

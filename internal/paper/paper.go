@@ -11,6 +11,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"time"
 	"unicode"
 
 	"netspline/internal/picture"
@@ -26,6 +27,11 @@ const (
 	maxRows  = 2000 // of one table at a time
 	maxCells = 200
 	maxItems = 10000 // of an archive
+
+	maxAll   = 256 << 20 // of everything that is unpacked for one document
+	maxCell  = 32 << 10  // of the words in one cell; no program writes more
+	maxField = 1 << 20   // cells of all its tables together
+	maxTime  = 20 * time.Second
 )
 
 // Run is a piece of text that looks the same from end to end.
@@ -73,7 +79,12 @@ type Paper struct {
 	Size  int64  `json:"size,omitempty"`  // of all of them
 	More  bool   `json:"more,omitempty"`
 
-	words, runs int
+	words, runs, cells int
+
+	files  map[string]*zip.File // in small letters
+	opened int64
+	until  time.Time
+	short  bool // a table was cut, and the rest goes on
 }
 
 // Exts are the endings of what Read reads.
@@ -92,7 +103,7 @@ func Read(r io.ReaderAt, size int64, name string) (p *Paper, err error) {
 	head := make([]byte, 8)
 	n, _ := r.ReadAt(head, 0)
 	head = head[:n]
-	p = &Paper{Kind: "text"}
+	p = &Paper{Kind: "text", until: time.Now().Add(maxTime)}
 	switch e := ext(name); {
 	case string(head) == "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
 		if e == "docx" || e == "xlsx" || e == "pptx" { // only ones with a password lie in this
@@ -130,7 +141,7 @@ func Read(r io.ReaderAt, size int64, name string) (p *Paper, err error) {
 	if err != nil {
 		return nil, err
 	}
-	p.Title, p.By = clean(p.Title), clean(p.By)
+	p.Title, p.By, p.More = clean(p.Title), clean(p.By), p.More || p.short
 	return p, nil
 }
 
@@ -152,14 +163,58 @@ func Picture(r io.ReaderAt, size int64, name string, side int) ([]byte, error) {
 	return nil, picture.ErrNone
 }
 
-func open(z *zip.Reader, name string) []byte {
-	for _, f := range z.File {
-		if strings.EqualFold(f.Name, name) {
-			b, _ := picture.Unzip(f, maxPart)
-			return b
+// open unpacks one file of the document. A small file can hold much, and name the same thing
+// a thousand times: all of it together has a limit.
+func (p *Paper) open(z *zip.Reader, name string) []byte {
+	if p.files == nil {
+		p.files = make(map[string]*zip.File, len(z.File))
+		for _, f := range z.File {
+			if k := strings.ToLower(f.Name); p.files[k] == nil {
+				p.files[k] = f
+			}
 		}
 	}
-	return nil
+	f := p.files[strings.ToLower(name)]
+	if f == nil {
+		return nil
+	}
+	if p.opened >= maxAll || p.late() {
+		p.More = true
+		return nil
+	}
+	b, err := picture.Unzip(f, maxPart)
+	if p.opened += int64(len(b)); errors.Is(err, picture.ErrLarge) {
+		p.opened += maxPart
+	}
+	return b
+}
+
+// late says that enough time went into this document.
+func (p *Paper) late() bool {
+	if time.Now().After(p.until) {
+		p.More = true
+		return true
+	}
+	return false
+}
+
+// some adds s to the words of a cell, a title or the like, as far as one has room for it.
+func some(b *strings.Builder, s string) {
+	if n := maxCell - b.Len(); n > 0 {
+		if len(s) > n {
+			s = strings.ToValidUTF8(s[:n], "")
+		}
+		b.WriteString(s)
+	}
+}
+
+// cell counts a cell with s in it, and says whether there is room for it.
+func (p *Paper) cell(s string) bool {
+	if p.cells++; p.cells > maxField {
+		p.More = true
+	}
+	p.words += len(s)
+	return !p.full()
 }
 
 func clean(s string) string {
@@ -197,6 +252,7 @@ type writer struct {
 	part *Part
 	b    Block
 	open bool
+	last []byte // what the last run of b says so far
 }
 
 func (p *Paper) write(name string) *writer {
@@ -222,15 +278,26 @@ func (w *writer) text(r Run) {
 	w.p.words += len(r.S)
 	if n := len(w.b.T); n > 0 {
 		if l := &w.b.T[n-1]; l.B == r.B && l.I == r.I && l.U == r.U && l.C == r.C && l.A == r.A {
-			l.S += r.S
+			w.last = append(w.last, r.S...)
 			return
 		}
 	}
+	w.said()
+	w.last = append(w.last, r.S...)
 	w.p.runs++
 	w.b.T = append(w.b.T, r)
 }
 
+// said puts the words that were gathered into their run.
+func (w *writer) said() {
+	if n := len(w.b.T); n > 0 && len(w.last) > 0 {
+		w.b.T[n-1].S = string(w.last)
+	}
+	w.last = w.last[:0]
+}
+
 func (w *writer) end() {
+	w.said()
 	if w.open && (len(w.b.T) > 0 || w.b.K == "img" || w.b.K == "table" || w.b.K == "hr") {
 		w.part.Blocks = append(w.part.Blocks, w.b)
 	}

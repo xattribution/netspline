@@ -107,7 +107,7 @@ final class Canned: Wire, @unchecked Sendable {
     }
 
     @Test func whereALinkOpens() {
-        for (u, r) in [("http://127.0.0.1/s/x", LinkReach.device), ("http://127.0.0.1:47822/s/x", .device), ("https://localhost:48824/s/x", .device), ("http://[::1]/s/x", .device), ("http://192.168.1.4/s/x", .home), ("http://172.20.0.2/s/x", .home), ("http://[fd00::4]/s/x", .home),
+        for (u, r) in [("http://127.0.0.1/s/x", LinkReach.device), ("http://127.0.0.1:47822/s/x", .device), ("https://localhost:48824/s/x", .device), ("http://[::1]/s/x", .device), ("http://192.168.1.4/s/x", .home), ("http://172.20.0.2/s/x", .home), ("http://[fd00::4]/s/x", .home), ("http://nas.local:8080/s/x", .home), ("http://truenas:47823/s/x", .home), ("http://nas.home.arpa/s/x", .home), ("http://100.101.102.103:47823/s/x", .tailnet), ("https://100.example.com/s/x", .anywhere), ("https://10.example.com/s/x", .anywhere),
                        ("http://172.40.0.2/s/x", .anywhere), ("https://fdroid.example.com/s/x", .anywhere), ("https://nas.example.com/s/x", .anywhere), ("https://connect.example.com/l#127.0.0.1/x", .anywhere), ("", .anywhere)] {
             #expect(LinkReach(u) == r, "\(u)")
         }

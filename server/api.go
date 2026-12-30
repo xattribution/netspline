@@ -41,6 +41,7 @@ type App struct {
 	thumbSem  chan struct{}
 	mediaSem  chan struct{} // pieces of films on their way
 	paperSem  chan struct{}
+	lookers   crowd
 	films     films
 	noPicture sync.Map // files that turned out to have none, and when
 	setupKey  string

@@ -63,8 +63,10 @@ public enum LinkReach: Sendable {
     case device, home, tailnet, anywhere
 
     public init(_ address: String, tailnet: Bool = false) {
-        let h = URL(string: address)?.host() ?? ""
-        self = if h == "localhost" || h == "::1" || h.hasPrefix("127.") { .device } else if h.hasPrefix("10.") || h.hasPrefix("192.168.") || h.contains(/^172\.(1[6-9]|2\d|3[01])\./) || h.contains(":") && h.contains(/^f[cde]/) { .home } else if tailnet { .tailnet } else { .anywhere }
+        let h = (URL(string: address)?.host() ?? "").lowercased(), number = h.contains(/^[\d.]+$/)
+        let home = number && h.contains(/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/) || h.contains(":") && h.contains(/^f[cde]/)
+            || !h.isEmpty && !h.contains(":") && !h.contains(".") || h.contains(/\.(local|lan|home|internal|localdomain|home\.arpa)$/) // names only the router at home knows
+        self = if h == "localhost" || h == "::1" || number && h.hasPrefix("127.") { .device } else if home { .home } else if tailnet || number && h.contains(/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./) { .tailnet } else { .anywhere }
     }
 }
 

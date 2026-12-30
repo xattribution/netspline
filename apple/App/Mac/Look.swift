@@ -95,7 +95,7 @@
         private func fetch(_ i: Int) {
             guard let model, files.indices.contains(i) else { return }
             let e = files[i], d = device, id = d + "/" + e.path
-            guard model.own(d, e.path) == nil, shown[id] == nil, coming[id] == nil else { return }
+            guard Shown.calls(e) || model.own(d, e.path) == nil, shown[id] == nil, coming[id] == nil else { return }
             // one that failed stays, or it would be tried without end
             let opening = opening
             coming[id] = Task { [weak self] in
@@ -222,7 +222,7 @@
         }
 
         private func fill() {
-            let all = files.map { e in Item(model?.own(device, e.path) ?? shown[device + "/" + e.path] ?? cards[device + "/" + e.path], e.name) }
+            let all = files.map { e in Item((Shown.calls(e) ? nil : model?.own(device, e.path)) ?? shown[device + "/" + e.path] ?? cards[device + "/" + e.path], e.name) }
             items.withLock { $0 = all }
         }
 

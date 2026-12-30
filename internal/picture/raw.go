@@ -314,6 +314,7 @@ func openScan(r io.ReaderAt, size int64, d *directory) (drawn, func(), error) {
 	}
 	out := image.NewRGBA(image.Rect(0, 0, c.Width, c.Height))
 	across := (c.Width + pw - 1) / pw
+	left := 3*n + 1<<20 // pixels in all the parts together, whatever each of them says
 	for i := range at {
 		b := d.t.read(at[i], ns[i])
 		if len(b) < 4 {
@@ -324,6 +325,12 @@ func openScan(r io.ReaderAt, size int64, d *directory) (drawn, func(), error) {
 		}
 		if d.num(262) == 2 { // red, green and blue as they are: said the way JPEG decoders know
 			b = append([]byte("\xff\xd8\xff\xee\x00\x0eAdobe\x00\x64\x00\x00\x00\x00\x00"), b[2:]...)
+		}
+		h := readJPEGHead(bytes.NewReader(b), int64(len(b)))
+		if k := int64(h.w) * int64(h.h); k > 2*int64(pw)*int64(ph)+1<<16 {
+			continue
+		} else if left -= k; left < 0 {
+			break
 		}
 		m, err := jpeg.Decode(bytes.NewReader(b))
 		if err != nil {

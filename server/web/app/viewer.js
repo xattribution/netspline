@@ -1,6 +1,6 @@
 // Looking at one file in place, with the ones beside it one key, tap or swipe away.
 import { h, put, iconBtn, btn, busy, peerURL, size, when, say, icon, keepToast, shown, store, menu, post, toast } from './util.js';
-import { S, go, nameOf, device } from './state.js';
+import { S, go, nameOf, device, reachable, onState } from './state.js';
 import { download, remove, fileMenu } from './actions.js';
 import { shareSheet } from './share.js';
 import { kindIcon } from './list.js';
@@ -58,7 +58,7 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
   const cur = () => items[i];
   const here = t => (S.state?.shell ? t.replace('his browser', 'his app') : t); // the app's window is a browser, and nobody knows
   let handed = ''; // the file that was given to the computer's own program last
-  let ctl, done = false, pic = null, player = null, media = null, kind = '', ahead = [];
+  let ctl, done = false, resume = null, pic = null, player = null, media = null, kind = '', ahead = [];
 
   async function drop() {
     const x = cur();
@@ -84,6 +84,8 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
   }
 
   function show(way = 0) {
+    const back = resume?.key === spot(cur().dev, cur().e) ? resume : null;
+    resume = null;
     clear();
     const { dev, e } = cur(), src = peerURL(dev, 'raw', { path: e.path });
     kind = kindOf(e);
@@ -105,25 +107,45 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
       // in the app's window the computer's own program gets it without another question, if someone
       // chose this very file: not on the way through a folder, and not when the app starts with it
       const b = n.querySelector('.none-do .primary');
-      if (token.aborted || way || !S.state?.shell || !b || handed === spot(dev, e) || why === lost || !navigator.userActivation?.hasBeenActive) return;
+      if (token.aborted || way || !S.state?.shell || !b || handed === spot(dev, e) || !navigator.userActivation?.hasBeenActive) return;
       handed = spot(dev, e);
       if (b.classList.contains('hand')) openOutside(dev, e, b);
     };
-    const lost = `${nameOf(dev)} didn\u2019t send this file, or it\u2019s damaged.`;
-    const try_ = fn => fn().then(el => (el ? swap(el) : cant('')), x => { if (x.name !== 'AbortError' && !token.aborted) cant(x.said || (x.message === 'gone' ? `${nameOf(dev)} didn\u2019t send this file.` : 'This file is damaged, or it\u2019s of another kind than its name says.')); });
+    // before a file is called damaged it is asked whether anything of it comes at all
+    const broken = async why => {
+      const what = await fetch(src, { signal: token, headers: { Range: 'bytes=0-0' } }).then(r => { r.body?.cancel().catch(() => {}); return r.ok || r.status === 416 ? '' : r.status < 500 ? 'gone' : 'away'; }, () => 'away');
+      if (token.aborted) return;
+      if (what === 'away') away(); else cant(what ? 'This file isn\u2019t there any more, or it isn\u2019t shared now.' : why);
+    };
+    // the device went off, or the way to it: it is tried again when the device is back
+    const away = () => {
+      if (token.aborted) return;
+      let off, bad = false;
+      const draw = () => {
+        const now = !reachable(device(dev));
+        if (now === off) return;
+        off = now;
+        swap(h('div', { class: 'none', role: 'status' }, icon(kindIcon(e)), h('h3', {}, e.name), h('p', {}, off ? `${nameOf(dev)} is offline. The file opens here when it\u2019s back.` : `${nameOf(dev)} didn\u2019t answer, or the connection broke off.`), h('div', { class: 'none-do' }, btn('Try again', () => show(), { cls: 'primary' }))));
+      };
+      const look = () => { const was = bad; bad = S.down || !reachable(device(dev)); if (was && !bad) show(); else draw(); }, over = onState(look), net = () => show();
+      addEventListener('online', net);
+      token.addEventListener('abort', () => { over(); removeEventListener('online', net); });
+      look();
+    };
+    const try_ = fn => fn().then(el => (el ? swap(el) : cant('')), x => { if (x.name === 'AbortError' || token.aborted) return; if (x.said) cant(x.said); else broken('This file is damaged, or it\u2019s of another kind than its name says.'); });
     wake();
     if (!e.size && kind !== 'text') { cant('This file is empty.'); return; }
     if (kind === 'image' || kind === 'cover') {
       const srcs = kind === 'cover' ? { small: picture(dev, e), main: picture(dev, e, 'screen') } : sources(dev, e);
-      pic = photo({ srcs, alt: e.name, step, tap: () => wake(true), failed: () => { pic?.stop(); pic = null; cant(kind === 'cover' ? '' : needsMade(e) ? 'This picture can\u2019t be shown here. It may be damaged, or of a kind without a preview in it.' : lost); }, ready: () => { ready(); if (!token.aborted) beside(); } });
+      pic = photo({ srcs, alt: e.name, step, tap: () => wake(true), failed: () => { pic?.stop(); pic = null; broken(kind === 'cover' ? '' : needsMade(e) ? 'This picture can\u2019t be shown here. It may be damaged, or of a kind without a preview in it.' : 'This picture can\u2019t be shown here. It may be damaged, too large, or of another kind than its name says.'); }, ready: () => { ready(); if (!token.aborted) beside(); } });
       stage.replaceChildren(pic.node);
       if (way) pic.node.classList.add(way > 0 ? 'from-right' : 'from-left');
       if (kind === 'cover') told('This is the preview that is saved in the document.');
       live(dev, e);
       return;
     }
-    if (kind === 'video' || kind === 'audio') { play(dev, e, src, swap, cant); return; }
-    if (kind === 'pdf') { if (navigator.pdfViewerEnabled === false) cant('This window can\u2019t show PDF files.'); else pdf(e, src, token, swap, () => cant(lost)); return; }
+    if (kind === 'video' || kind === 'audio') { play(dev, e, src, swap, cant, away, back); return; }
+    if (kind === 'pdf') { if (navigator.pdfViewerEnabled === false) cant('This window can\u2019t show PDF files.'); else pdf(e, src, token, swap, () => broken('This file can\u2019t be shown here.')); return; }
     if (kind === 'text') { try_(() => words(dev, e, src, token)); return; }
     if (kind === 'paper') { try_(() => read(dev, e, token)); return; }
     if (kind === 'font') { try_(() => font(src, e.name, token)); return; }
@@ -137,9 +159,9 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
   }
 
   // ---- films and sound ----
-  function play(dev, e, src, swap, cant) {
+  function play(dev, e, src, swap, cant, away, back) {
     const film_ = kind === 'video', key = spot(dev, e), vol = store('volume') || {};
-    const el = media = h(kind, { class: film_ ? 'film' : '', controls: true, autoplay: true, playsinline: true, preload: 'auto', 'aria-label': e.name, ...(film_ && hasSmall(e) && { poster: picture(dev, e, 'screen') }) });
+    const el = media = h(kind, { class: film_ ? 'film' : '', controls: true, autoplay: !back?.still, playsinline: true, preload: 'auto', 'aria-label': e.name, ...(film_ && hasSmall(e) && { poster: picture(dev, e, 'screen') }) });
     if (vol.v != null) el.volume = vol.v;
     el.muted = !!vol.m;
     el.addEventListener('volumechange', () => store('volume', { v: el.volume, m: el.muted }));
@@ -147,9 +169,13 @@ export function openViewer(items, i, { canWrite, at, out, gone }) {
     const stem = e.name.replace(/\.[^.]*$/, ''), sidecars = film_ ? items.filter(y => y.dev === dev && /^(srt|vtt|ass)$/.test(y.e.ext) && y.e.size < 5e6 && y.e.name.startsWith(stem + '.') && y.e.path.slice(0, -y.e.name.length) === e.path.slice(0, -e.name.length)).map(y => { const l = y.e.name.slice(stem.length + 1).split('.').slice(0, -1).join(' '); return { src: peerURL(dev, 'raw', { path: y.e.path }), label: l && names([{ lang: l }])[0] !== 'Track 1' ? safe(l) : 'Subtitles', lang: /^[a-z]{2,3}(-\w+)?$/i.test(l) ? l : '' }; }) : [];
     const mine = ctl.signal;
     player = film(el, { raw: src, ext: e.ext, size: e.size, sidecars, ask: (what, more) => peerURL(dev, 'media', { path: e.path, t: e.mtime, what, ...more }),
-      failed: why => { player = media = null; cant(here(why.startsWith('The connection') ? `${why} Close it and open it again to go on.` : why)); }, told: t => { if (!mine.aborted) told(here(t)); }, ready: () => { if (!mine.aborted) tracks(); } });
+      failed: why => { player = media = null; if (why.startsWith('The connection')) { resume = { key, t: now, still }; away(); } else cant(here(why)); }, told: t => { if (!mine.aborted) told(here(t)); }, ready: () => { if (!mine.aborted) tracks(); } });
+    let now = back?.t || 0, still = !!back?.still;
+    el.addEventListener('timeupdate', () => { if (el.currentTime) now = el.currentTime; });
+    el.addEventListener('play', () => { still = false; }); el.addEventListener('pause', () => { if (!mine.aborted && el.readyState && !el.error) still = true; });
     const was = placeOf(key);
     el.addEventListener('loadedmetadata', () => {
+      if (back?.t) { el.currentTime = back.t; return; }
       if (was && el.duration > 300 && was < el.duration - 60 && el.currentTime < 5) { el.currentTime = was; told(`Going on at ${clock(was)}.`, 'Start over', () => { el.currentTime = 0; keepPlace(key, 0); }); }
     }, { once: true });
     let at = 0;

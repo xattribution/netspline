@@ -17,9 +17,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"netspline/internal/media"
@@ -104,11 +106,80 @@ func (s *seekAt) ReadAt(b []byte, off int64) (n int, err error) {
 	return
 }
 
+// watched notes whether a file could be read. What a device that is just going off didn't
+// send says nothing about the file, and mustn't be remembered as if it did.
+type watched struct {
+	io.ReaderAt
+	broke atomic.Bool
+}
+
+func (x *watched) ReadAt(b []byte, off int64) (int, error) {
+	n, err := x.ReaderAt.ReadAt(b, off)
+	if err != nil && !errors.Is(err, io.EOF) {
+		x.broke.Store(true)
+	}
+	return n, err
+}
+
+// give sends what was made. done gives the place for making back before that, and whoever
+// takes nothing or next to nothing of it is let go: what is made lies in memory until then.
+func give(w http.ResponseWriter, r *http.Request, b []byte, done func()) {
+	done()
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(giveStall + time.Duration(len(b))*time.Second/giveSlow))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+	_ = rc.SetWriteDeadline(time.Time{})
+}
+
+const (
+	giveStall = time.Minute
+	giveSlow  = 16 << 10 // bytes a second
+	lookEach  = 12       // things one address has made and sent at a time; more wait
+)
+
+// crowd has each address wait for its own.
+type crowd struct {
+	mu sync.Mutex
+	at map[string]*queue
+}
+
+type queue struct {
+	places chan struct{}
+	users  int
+}
+
+func (c *crowd) turn(ctx context.Context, addr string) (func(), bool) {
+	c.mu.Lock()
+	if c.at == nil {
+		c.at = map[string]*queue{}
+	}
+	q := c.at[addr]
+	if q == nil {
+		q = &queue{places: make(chan struct{}, lookEach)}
+		c.at[addr] = q
+	}
+	q.users++
+	c.mu.Unlock()
+	leave := func() {
+		c.mu.Lock()
+		if q.users--; q.users == 0 {
+			delete(c.at, addr)
+		}
+		c.mu.Unlock()
+	}
+	free, ok := turn(ctx, q.places)
+	if !ok {
+		leave()
+		return nil, false
+	}
+	return func() { free(); leave() }, true
+}
+
 // turn waits for one of few places, as long as whoever asked is still there.
 func turn(ctx context.Context, places chan struct{}) (func(), bool) {
 	select {
 	case places <- struct{}{}:
-		return func() { <-places }, true
+		return sync.OnceFunc(func() { <-places }), true
 	case <-ctx.Done():
 		return nil, false
 	}
@@ -166,9 +237,12 @@ func (a *App) servePicture(w http.ResponseWriter, r *http.Request, f lookAt) {
 		return
 	}
 	defer shut()
-	b, err := picture.Make(in, f.size, f.name, side)
+	from := &watched{ReaderAt: in}
+	b, err := picture.Make(from, f.size, f.name, side)
 	if err != nil {
-		a.noPicture.Store(key, time.Now())
+		if !from.broke.Load() {
+			a.noPicture.Store(key, time.Now())
+		}
 		no()
 		return
 	}
@@ -176,8 +250,7 @@ func (a *App) servePicture(w http.ResponseWriter, r *http.Request, f lookAt) {
 		a.saveThumb(cache, b)
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
-	_, _ = w.Write(b)
+	give(w, r, b, done)
 }
 
 // ---- films and sound ----
@@ -230,6 +303,13 @@ func (x *films) get(key string) *film {
 	return f
 }
 
+// forget has the file looked through again the next time.
+func (x *films) forget(f *film) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.all = slices.DeleteFunc(x.all, func(o *film) bool { return o == f })
+}
+
 // serveMedia answers what a player asks about a film or a sound: info (what is in it),
 // setup and piece (a part of it), lines (the subtitles of a part), list (all of it for a
 // player that takes HLS) and still (one picture, for whoever has a decoder for it).
@@ -256,8 +336,21 @@ func (a *App) serveMedia(w http.ResponseWriter, r *http.Request, f lookAt) {
 		return
 	}
 	defer shut()
+	from := &watched{ReaderAt: in}
+	in = from
+	const away = "The file can't be read right now."
 	m := a.films.get(f.key)
-	m.once.Do(func() { m.f, m.err = media.Open(in, f.size, f.name) })
+	m.once.Do(func() {
+		if m.f, m.err = media.Open(in, f.size, f.name); from.broke.Load() {
+			if a.films.forget(m); m.err != nil {
+				m.err = errPeerOffline
+			}
+		}
+	})
+	if errors.Is(m.err, errPeerOffline) {
+		fail(http.StatusServiceUnavailable, away)
+		return
+	}
 	if errors.Is(m.err, media.ErrCut) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnsupportedMediaType)
@@ -332,6 +425,10 @@ func (a *App) serveMedia(w http.ResponseWriter, r *http.Request, f lookAt) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if err != nil && from.broke.Load() {
+		fail(http.StatusServiceUnavailable, away)
+		return
+	}
 	if err != nil {
 		fail(http.StatusUnsupportedMediaType, "This part of the file can't be read.")
 		return
@@ -341,7 +438,7 @@ func (a *App) serveMedia(w http.ResponseWriter, r *http.Request, f lookAt) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, max-age=3600")
 	h.Set("ETag", `"`+sha(f.key + "|" + r.URL.RawQuery)[:32]+`"`)
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(out.Bytes()))
+	give(w, r, out.Bytes(), done)
 }
 
 // ---- documents and archives ----
@@ -362,7 +459,7 @@ func (a *App) openPaper(w http.ResponseWriter, r *http.Request, f lookAt) (in io
 		paperNo(w, http.StatusNotFound, "The file isn't there any more.", "gone")
 		return nil, nil, false
 	}
-	return in, func() { shut(); free() }, true
+	return in, sync.OnceFunc(func() { shut(); free() }), true
 }
 
 func paperNo(w http.ResponseWriter, code int, what, why string) {
@@ -381,8 +478,11 @@ func (a *App) paperHead(w http.ResponseWriter, r *http.Request, f lookAt) {
 }
 
 func readPaper(w http.ResponseWriter, in io.ReaderAt, f lookAt) *paper.Paper {
-	p, err := paper.Read(in, f.size, f.name)
-	if errors.Is(err, paper.ErrLocked) {
+	from := &watched{ReaderAt: in}
+	p, err := paper.Read(from, f.size, f.name)
+	if from.broke.Load() { // half of it would look like all of it
+		paperNo(w, http.StatusServiceUnavailable, "The file can't be read right now.", "away")
+	} else if errors.Is(err, paper.ErrLocked) {
 		paperNo(w, http.StatusUnsupportedMediaType, "This document is protected with a password.", "locked")
 	} else if err != nil {
 		paperNo(w, http.StatusUnsupportedMediaType, "This document can't be read.", "kind")
@@ -406,7 +506,7 @@ func (a *App) servePaper(w http.ResponseWriter, r *http.Request, f lookAt) {
 			return
 		}
 		w.Header().Set("Content-Type", "image/jpeg")
-		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+		give(w, r, b, done)
 		return
 	}
 	p := readPaper(w, in, f)
@@ -419,7 +519,7 @@ func (a *App) servePaper(w http.ResponseWriter, r *http.Request, f lookAt) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+	give(w, r, b, done)
 }
 
 // servePage is the same as one HTML file with its pictures in it, for the apps on phones and
@@ -445,7 +545,7 @@ func (a *App) servePage(w http.ResponseWriter, r *http.Request, f lookAt) {
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(b))
+	give(w, r, b, done)
 }
 
 func (a *App) apiThumb(w http.ResponseWriter, r *http.Request) { a.looks(w, r, a.servePicture) }
@@ -484,8 +584,15 @@ func (a *App) serveLook(w http.ResponseWriter, r *http.Request, s Share, sub, ac
 		http.NotFound(w, r)
 		return true
 	}
-	if lookMore(action, r) && !a.gateDownload(w, r, s, cleanRel(sub), false) {
-		return true
+	if lookMore(action, r) {
+		done, ok := a.lookers.turn(r.Context(), limitIP(a.clientIP(r)))
+		if !ok {
+			return true
+		}
+		defer done()
+		if !a.gateDownload(w, r, s, cleanRel(sub), false) {
+			return true
+		}
 	}
 	a.look(w, r, action, a.lookHere(abs, info))
 	return true

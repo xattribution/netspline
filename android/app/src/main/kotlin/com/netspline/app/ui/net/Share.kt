@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
+import com.netspline.app.core.Opens
 import com.netspline.app.core.Entry
 import com.netspline.app.core.Share
 import com.netspline.app.core.ShareEvent
@@ -353,6 +354,12 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
             s.takesFiles && s.reach == "old" -> "The server $name connects through runs an older Netspline. Update the server to receive files there."
             else -> null
         }
+        val opens = when (s.opens) {
+            Opens.DEVICE -> "This link only opens on $name itself. It has no address other people can reach right now."
+            Opens.HOME -> "This link only opens on your own network."
+            Opens.TAILNET -> "This link only opens in your Tailscale network."
+            Opens.ANYWHERE -> null
+        }
         val moved by g.transfers.changed.collectAsState()
         var sending by remember(s.id) { mutableStateOf(false) }
         LaunchedEffect(s.id, moved) { sending = s.pushed && placed(place, quickDir(s.id)).let { to -> g.db.transferQueries.waiting().executeAsList().any { it.remote_dir == to } } }
@@ -367,6 +374,7 @@ fun LinkView(place: String, share: Share, onOff: () -> Unit, onChange: (Share) -
         }).joinToString(", ").cap()
         // the line is there either way, so nothing moves when a date is set
         if (warn != null) Note(warn, Modifier.padding(top = 10.dp), color = look.bad) else Note(facts, Modifier.padding(top = 10.dp))
+        if (warn == null && opens != null) Note(opens, Modifier.padding(top = 4.dp), color = look.bad)
         Trouble(run.error, Modifier.padding(top = 8.dp))
         if (s.mode != "link") {
             var label by remember(s.id) { mutableStateOf(s.label) }

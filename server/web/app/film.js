@@ -25,7 +25,7 @@ export function names(tracks) {
 
 export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () => {}, told = () => {}, ready = () => {}, first = false }) {
   const life = new AbortController(), { signal } = life, video = el.tagName === 'VIDEO';
-  let cut = false, deaf = false, info = null, engine = null, over = false, sound = null, asked = null;
+  let cut = false, away = false, deaf = false, info = null, engine = null, over = false, sound = null, asked = null;
   const on = (k, fn, o) => el.addEventListener(k, fn, { signal, ...o });
   const fail = why => { if (over || signal.aborted) return; over = true; stop(); failed(why, info); };
   const stop = () => { engine?.stop(); engine = null; life.abort(); el.pause(); el.removeAttribute('src'); el.load(); };
@@ -53,18 +53,22 @@ export function film(el, { raw, ask, ext, size = 0, sidecars = [], failed = () =
     return true;
   }
   const silent = () => { if (video && sound && !plays(sound) && !(!engine && PLAIN.includes(sound.name))) told(`The sound is in ${sound.name}, which this browser can\u2019t play.`); };
+  const LOST = 'The connection broke off, or the device is off.';
   function why() {
+    if (away) return LOST;
     if (cut) return 'This file is incomplete. The end is missing, and with it the part that says how to play it.';
     const v = picture(), kind = !info && KINDS[ext];
     if (kind) return `This ${video ? 'video' : 'sound'} is in ${kind}, which this browser can\u2019t ${video ? 'show' : 'play'}.`;
     if (video && v && !(v.codec && can('video', v.codec))) return `This video is in ${v.name}, which this browser can\u2019t show.`;
     if (!video && sounds().length) return `This sound is in ${sounds()[0].name}, which this browser can\u2019t play.`;
-    return video ? 'This browser can\u2019t play this kind of video.' : 'This browser can\u2019t play this kind of sound.';
+    return `This ${video ? 'video' : 'sound'} is damaged, or of a kind this browser can\u2019t play.`;
   }
 
   async function learn() {
     if (!ask) return null;
-    const r = await fetch(ask('info'), { signal });
+    let r;
+    try { r = await fetch(ask('info'), { signal }); } catch { away = true; return null; }
+    if (r.status > 499) { away = true; return null; }
     if (!/json/.test(r.headers.get('Content-Type'))) return null;
     if (!r.ok) { cut = (await r.json()).code === 'cut'; return null; }
     const i = await r.json();
@@ -271,8 +275,8 @@ export function read(b, cut) {
   if (a[0] === 0xfe && a[1] === 0xff) return new TextDecoder('utf-16be').decode(a);
   try { return new TextDecoder('utf-8', { fatal: true }).decode(a); } catch { return new TextDecoder('windows-1252').decode(a); }
 }
-const clock = s => { const m = /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(s); return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + +`0.${m[4]}` : NaN; };
-const bare = s => s.replace(/\{[^}]*\}/g, '').replace(/<\/?[a-z][^>]*>/gi, '').trim();
+const clock = s => { const m = s?.length < 60 && /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(s); return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] + +`0.${m[4]}` : NaN; };
+const bare = s => s.slice(0, 2000).replace(/\{[^}]*\}/g, '').replace(/<\/?[a-z][^>]*>/gi, '').trim();
 // subs takes .srt, .vtt and .ass apart.
 export function subs(text) {
   const out = [];

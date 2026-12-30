@@ -103,8 +103,30 @@ data class Share(
     @SerialName("copy_error") val copyError: String = "",
     /** The device is off, so the link opens later. */
     val waiting: Boolean = false,
+    /** It opens only in the owner's Tailscale network. */
+    val tailnet: Boolean = false,
 ) {
     val takesFiles get() = mode == "receive" || mode == "drop"
+    val opens get() = whereItOpens(url, tailnet)
+}
+
+/** Where a link opens, as far as its address tells. */
+enum class Opens { DEVICE, HOME, TAILNET, ANYWHERE }
+
+private val HOME_NUMBER = Regex("""(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+""")
+private val TAIL_NUMBER = Regex("""100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.[\d.]+""")
+private val HOME_NAME = Regex("""[^.:\[\]]+|.+\.(local|lan|home|internal|localdomain|home\.arpa)|\[f[cde].*""") // names only the router at home knows
+
+fun whereItOpens(url: String, tailnet: Boolean = false): Opens {
+    val at = url.substringAfter("://", "").substringBefore('/').substringBefore('#').lowercase()
+    val h = if (at.startsWith("[")) at.substringBefore("]") + "]" else at.substringBefore(':')
+    return when {
+        h.isEmpty() -> Opens.ANYWHERE
+        h == "localhost" || h == "[::1]" || Regex("""127\.[\d.]+""").matches(h) -> Opens.DEVICE
+        HOME_NUMBER.matches(h) || HOME_NAME.matches(h) -> Opens.HOME
+        tailnet || TAIL_NUMBER.matches(h) -> Opens.TAILNET
+        else -> Opens.ANYWHERE
+    }
 }
 
 /** One sender at a link that takes files, and how far it is. */

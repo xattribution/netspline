@@ -10,6 +10,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SEE=$(cd "$1" && pwd) ON=$2
 OUT="$HERE/build/see/$ON"
 mkdir -p "$OUT"
+# files made to do harm, and whoever they want to talk to: nobody may get there
+python3 -u -c '
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(s): print("CALLED", s.path); s.send_response(200); s.end_headers()
+    do_HEAD = do_GET
+    def log_message(*a): pass
+http.server.ThreadingHTTPServer(("127.0.0.1", 48899), H).serve_forever()' > "$OUT/called" & CALLS=$!
+trap 'kill $CALLS' EXIT
+rm -rf "$SEE/hard"; node "$HERE/../ci/view/hard.mjs" "$SEE/hard" http://127.0.0.1:48899
 shoot() { # a picture whenever the app asks for one
   while :; do
     for W in "$1"/*.want; do
@@ -22,7 +32,7 @@ shoot() { # a picture whenever the app asks for one
 }
 if [ "$ON" = mac ]; then
   shoot "$HERE/build/mac-tour" & S=$!
-  trap 'kill $S' EXIT
+  trap 'kill $S $CALLS' EXIT
   SEE="$SEE" "$HERE/mac-tour.sh" fresh see
   cp "$HERE/build/mac-tour/"* "$OUT/"
 else
@@ -35,8 +45,9 @@ else
   xcrun simctl install "$ON" "$HERE/build/dd/Build/Products/Debug-iphonesimulator/Netspline.app"
   CODE=$(curl -sSfk -b "$D/cookies" $S/api/app/invites -H "Origin: $S" -H 'X-Netspline: 1' -H 'Content-Type: application/json' -d '{"hours":1}' | sed 's/.*"code":"\([^"]*\)".*/\1/')
   shoot "$OUT" & P=$!
-  trap 'kill $P' EXIT
+  trap 'kill $P $CALLS' EXIT
   SIMCTL_CHILD_SEE="$OUT" SIMCTL_CHILD_SEE_SERVER=$S SIMCTL_CHILD_SEE_CODE="$CODE" xcrun simctl launch --console-pty --terminate-running-process "$ON" com.netspline.app | tee "$OUT/said"
 fi
 grep -q '^SEE done' "$OUT/said" || { echo "it didn't get to the end"; exit 1; }
+[ ! -s "$OUT/called" ] || { echo "A file loaded something from elsewhere:"; cat "$OUT/called"; exit 1; }
 [ -z "${CHECK:-}" ] || python3 "$HERE/../ci/view/seen.py" "$OUT/said" "$ON"
