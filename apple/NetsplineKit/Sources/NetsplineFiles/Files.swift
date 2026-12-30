@@ -109,6 +109,7 @@
             let done = Loose(v: completionHandler), line = line, manager = Loose(v: manager), request = Loose(v: request)
             return work { p in
                 let p = Loose(v: p)
+                await Asked.only.fetched(id.rawValue)
                 let i: Row = try await self.waking(request.v) { try await line.get("item", ["id": FileItem.text(id)]) }
                 p.v.totalUnitCount = max(i.size, 1)
                 let folder = try manager.v.temporaryDirectoryURL()
@@ -224,21 +225,30 @@
         public func performAction(identifier: NSFileProviderExtensionActionIdentifier, onItemsWithIdentifiers ids: [NSFileProviderItemIdentifier], completionHandler: @escaping ((any Error)?) -> Void) -> Progress {
             let done = Loose(v: completionHandler), line = line, manager = Loose(v: manager), keep = identifier.rawValue.hasSuffix(".keep")
             return work(Int64(ids.count)) { p in
+                let began = Date.now
                 for id in ids {
                     let i: Row = try await line.get("item", ["id": FileItem.text(id)])
                     var e = Extra(i.extra) ?? Extra()
-                    e.keep = keep ? true : nil
+                    (e.keep, e.told) = (keep ? true : nil, nil)
                     _ = try await line.post("extra", Line.Change(id: i.id, extra: e.text))
                     if keep { try? await manager.v.requestDownloadForItem(withIdentifier: id) } // now, not when the system finds the time
                     p.completedUnitCount += 1
                 }
                 done.v(nil)
-                // Of a file whose download was removed a moment ago the system still believes that it is
-                // here, and does nothing. Asked again for one that is here it does nothing either.
+                // Of a file whose download was removed a moment ago the system may still believe that it
+                // is here, and does nothing until something about the file changes. So that is done for
+                // those it hasn't come for. For one that is here it changes nothing.
                 guard keep else { return }
-                for s in [2, 5] {
+                for s in [2, 5, 10] {
                     try? await Task.sleep(for: .seconds(s))
-                    for id in ids { try? await manager.v.requestDownloadForItem(withIdentifier: id) }
+                    for id in ids where await !Asked.only.came(id.rawValue, since: began) {
+                        guard let i: Row = try? await line.get("item", ["id": FileItem.text(id)]), var e = Extra(i.extra), e.keep == true else { continue }
+                        if i.dir != true || i.package == true {
+                            e.told = (e.told ?? 0) + 1
+                            _ = try? await line.post("extra", Line.Change(id: i.id, extra: e.text))
+                        }
+                        try? await manager.v.requestDownloadForItem(withIdentifier: id)
+                    }
                 }
             } _: { done.v($0.error()) }
         }
@@ -259,6 +269,19 @@
     extension NSFileProviderItemProtocol {
         /// When it was changed, in milliseconds since 1970.
         var stamp: Int64 { Int64(((contentModificationDate ?? nil) ?? .now).timeIntervalSince1970 * 1000) }
+    }
+
+    /// Which files the system came for, and when.
+    actor Asked {
+        static let only = Asked()
+        private var last: [String: Date] = [:]
+
+        func fetched(_ id: String) {
+            if last.count > 1000 { last = last.filter { $0.value.timeIntervalSinceNow > -60 } }
+            last[id] = .now
+        }
+
+        func came(_ id: String, since: Date) -> Bool { last[id].map { $0 >= since } ?? false }
     }
 
     /// Starts the app when someone opens a file and it isn't running.
