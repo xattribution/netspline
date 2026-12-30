@@ -256,3 +256,15 @@ func (f *lostFS) Replace(ctx context.Context, p string, r io.Reader, n int64, m 
 	_, _ = f.FS.Replace(ctx, p, r, n, m, v)
 	return drive.Info{}, drive.ErrOffline
 }
+
+// A device comes back, and a folder on it changed: that is two reasons to look at the folder.
+func TestLookedAtTwiceAtOnce(t *testing.T) {
+	w := newWorld(t, map[string]string{"Study/Docs/a.txt": "a"})
+	docs := w.at("Study/Docs")
+	w.write("Study/Docs/b.txt", "b")
+	n, _ := parseID(docs.ID)
+	must(t, w.s.look(ctx, n, n))
+	if got := names(w.ls(docs.ID)); !slices.Equal(got, []string{"a.txt", "b.txt"}) {
+		t.Errorf("%q", got)
+	}
+}

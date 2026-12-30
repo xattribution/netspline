@@ -133,6 +133,24 @@ if part quit; then
     sent() { [ "$(cat "$OF/Deep/off $i.txt")" = "while it was off $i" ] && [ "$(cat "$OF/Deep/before $i.txt")" = "before $i" ]; }; until_ 60 "what was written is sent" sent
   done
   until_ 90 "both sides are the same" alike "$F/Deep" "$OF/Deep" || { diff -r "$F/Deep" "$OF/Deep"; tell; }
+
+  for w in "while the app runs" "while it doesn't"; do
+    say "the system can't open its own list, and switches the location off, $w"
+    [ "$w" = "while the app runs" ] || crash
+    cat > "$WORK/hold.py" <<'X'
+import glob, os, sqlite3, subprocess, time
+subprocess.run(["killall", "-9", "fileproviderd"]); held = []
+for p in glob.glob(os.path.expanduser("~/Library/Application Support/FileProvider/*/database/db")):
+    for i in range(200):
+        try:
+            c = sqlite3.connect(p, timeout=0.02, isolation_level=None); c.execute("PRAGMA locking_mode=EXCLUSIVE"); c.execute("BEGIN EXCLUSIVE"); held.append(c); break
+        except sqlite3.Error: time.sleep(0.01)
+print("held", len(held)); subprocess.Popen(["ls", os.environ["R"]]); time.sleep(12)
+X
+    R="$R" python3 "$WORK/hold.py"; echo "after $w" > "$F/Deep/off $w.txt" || say "       (it can't be written to now)"; echo "there $w" > "$OF/Deep/there $w.txt"
+    [ "$w" = "while the app runs" ] || back
+    until_ 150 "it comes back, and both sides are the same" alike "$F/Deep" "$OF/Deep" || tell
+  done
 fi
 
 if part clash; then

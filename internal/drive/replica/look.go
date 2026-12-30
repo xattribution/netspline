@@ -79,7 +79,12 @@ func (s *Store) ask(ctx context.Context, ids []int64) (got []seen, absent map[in
 	var wg sync.WaitGroup
 	absent = map[int64]string{}
 	slots := make(chan struct{}, 8)
+	asked := map[int64]bool{} // a folder that is written down twice at once has all that is new twice
 	for _, id := range ids {
+		if asked[id] {
+			continue
+		}
+		asked[id] = true
 		s.mu.Lock()
 		r, err := s.get(id)
 		p := ""
@@ -312,9 +317,16 @@ func (s *Store) write(got []seen) (redo []int64, err error) {
 			names = append(names, w.id)
 			known := map[string]row{}
 			for _, r := range rs {
-				if s.working[join(w.path, r.name)] == 0 {
-					known[r.name] = r
+				if s.working[join(w.path, r.name)] > 0 {
+					continue
 				}
+				if _, twice := known[r.name]; twice {
+					if err := s.drop(tx, r); err != nil {
+						return err
+					}
+					continue
+				}
+				known[r.name] = r
 			}
 			dev := s.deviceRow(w.id)
 			if w.keys != nil {

@@ -18,6 +18,8 @@
         @ObservationIgnored private var watching: [any NSObjectProtocol] = []
         @ObservationIgnored private var report: (@Sendable (Data) -> Void)?
         @ObservationIgnored private var asking = false
+        @ObservationIgnored private var told: LocationAsk?
+        @ObservationIgnored private var mended = Date.distantPast
         @ObservationIgnored private var again: Task<Void, Never>?
 
         private static let id = NSFileProviderDomainIdentifier("main")
@@ -51,6 +53,41 @@
 
         func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer { on ? try await add(l) : try await remove() }
 
+        /// Tells the extension the way, and brings the location back if the system switched it off.
+        private func reach(_ l: LocationAsk, had: Bool) async throws {
+            let m = NSFileProviderManager(for: domain)!
+            // Until then the extension of one that was disconnected can't be reached.
+            if had { try? await m.reconnect() }
+            do { try await hand(l, new: !had) } catch where had {
+                // The system starts all of its locations anew whenever an app was installed or
+                // opened. If the old one took too long to end, it switched this one off, and being
+                // told of the extension again makes it start once more.
+                log.error("the location is there and doesn't answer, so the system is told of it again: \(error.localizedDescription, privacy: .public)")
+                register()
+                try await Task.sleep(for: .seconds(3))
+                try? await m.reconnect()
+                do { try await hand(l, new: false) } catch {
+                    log.error("it still doesn't answer, so it is added again: \(error.localizedDescription, privacy: .public)")
+                    try await known { try await NSFileProviderManager.add(domain) }
+                    try await hand(l, new: false)
+                }
+            }
+            told = l
+        }
+
+        /// The system can switch it off while the app runs, too.
+        private func mend(_ e: any Error) {
+            guard on, let told, mended.timeIntervalSinceNow < -60 else { return }
+            mended = .now
+            log.error("the system doesn't take what it is told: \(e.localizedDescription, privacy: .public)")
+            Task {
+                do {
+                    try await reach(told, had: true)
+                    insist()
+                } catch { log.error("it can't be brought back: \(error.localizedDescription, privacy: .public)") }
+            }
+        }
+
         /// Says that it can go on. What the system tried a moment before still fails after this, and
         /// what is told while it starts the location anew is lost. So it hears it a few times.
         private func insist() {
@@ -78,22 +115,7 @@
                 // open. Now and then it can't, and then it shows nothing until minutes later.
                 if !had { try await known { try await NSFileProviderManager.add(domain) } }
                 let m = NSFileProviderManager(for: domain)!
-                // Until then the extension can't be reached, so this comes before it is told the way.
-                if had { try? await m.reconnect() }
-                do { try await hand(l, new: !had) } catch where had {
-                    // The system starts all of its locations anew whenever an app was installed or
-                    // opened. If the old one took too long to end, it switched this one off, and
-                    // being told of the extension again makes it start once more.
-                    log.error("the location is there and doesn't answer, so the system is told of it again: \(error.localizedDescription, privacy: .public)")
-                    register()
-                    try await Task.sleep(for: .seconds(3))
-                    try? await m.reconnect()
-                    do { try await hand(l, new: false) } catch {
-                        log.error("it still doesn't answer, so it is added again: \(error.localizedDescription, privacy: .public)")
-                        try await known { try await NSFileProviderManager.add(domain) }
-                        try await hand(l, new: false)
-                    }
-                }
+                try await reach(l, had: had)
                 path = try await m.getUserVisibleURL(for: .rootContainer)
                 UserDefaults.standard.set(l.list, forKey: Self.list)
                 on = true
@@ -177,10 +199,8 @@
 
         func heard(_ what: String) async {
             guard on, let m = NSFileProviderManager(for: domain) else { return }
-            log.debug("tells the system: \(what, privacy: .public)")
-            defer { log.debug("told the system: \(what, privacy: .public)") }
             switch what {
-            case "changed": try? await m.signalEnumerator(for: .workingSet)
+            case "changed": do { try await m.signalEnumerator(for: .workingSet) } catch { mend(error) }
             case "back": try? await m.signalErrorResolved(NSFileProviderError(.serverUnreachable))
             case "again": for c in [NSFileProviderError.serverUnreachable, .insufficientQuota, .cannotSynchronize] { try? await m.signalErrorResolved(NSFileProviderError(c)) }
             case "space": try? await m.signalErrorResolved(NSFileProviderError(.insufficientQuota))
