@@ -113,12 +113,13 @@ if part kill; then
   exec 7> "$F/open.txt"; echo one >&7; sleep 2; rm "$F/open.txt"; echo two >&7; exec 7>&-; until_ 60 "it is gone" gone "$OF/open.txt"
 
   say "5000 files, with the app killed in the middle"
+  atlas off; NETSPLINE_WATCH=false atlas on # on a Mac watching takes an open file for each of them, until there are too many
   mkdir "$WORK/lots"; (cd "$WORK/lots" && python3 -c 'for i in range(5000): open("n %04d.txt" % i, "w").write("content %d\n" % i)')
   B=$(date +%s); (cp -R "$WORK/lots" "$F/lots") & CP=$!
   some() { [ "$(ls "$OF/lots" | wc -l)" -gt 1000 ]; }; until_ 200 "the first 1000" some; crash; back; wait $CP
   until_ 700 "all 5000 are there, once and right" alike "$WORK/lots" "$OF/lots"; say "in $(($(date +%s) - B)) s; there: $(ls "$OF/lots" | wc -l), here: $(ls "$F/lots" | wc -l)"
   t 60 mv "$F/lots" "$F/lots of files"; until_ 60 "a folder with 5000 is renamed" test -f "$OF/lots of files/n 4999.txt"
-  t 200 rm -r "$F/lots of files"; until_ 200 "and deleted" gone "$OF/lots of files"
+  t 200 rm -r "$F/lots of files"; until_ 200 "and deleted" gone "$OF/lots of files"; atlas off; atlas on
 fi
 
 if part quit; then
