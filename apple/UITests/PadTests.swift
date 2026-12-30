@@ -258,7 +258,8 @@ import XCTest
             shot("a8 a tap opens then")
             close()
             press("Preview")
-            title("Canada 2026").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // the name is no element of its own; it stands in the middle beside the sidebar
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (app.frame.width + 280) / 2, dy: 81)).tap()
             sleep(1)
             shot("a9 the way up")
             XCTAssertTrue(app.buttons["Atlas"].firstMatch.exists, "the device is in the menu of the name")

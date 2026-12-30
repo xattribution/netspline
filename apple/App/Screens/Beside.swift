@@ -241,22 +241,30 @@ extension Entry {
             func previewController(_: QLPreviewController, previewItemAt _: Int) -> any QLPreviewItem { url }
         }
         func makeCoordinator() -> Source { Source(url) }
-        /// A document is laid out for the width there is when it is loaded, so it waits for that.
+        /// The system shows the page of a text document as large as on paper, also where only half
+        /// of it has room. So it gets the width of a page, and what it shows is made smaller.
         final class Holder: UIViewController {
             let look = QLPreviewController()
-            override func viewDidLayoutSubviews() {
-                super.viewDidLayoutSubviews()
-                guard look.parent == nil, view.window != nil, view.bounds.width > 0 else { return }
+            var page = 0.0
+            override func viewDidLoad() {
+                super.viewDidLoad()
+                view.clipsToBounds = true
                 addChild(look)
-                look.view.frame = view.bounds
-                look.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                 view.addSubview(look.view)
                 look.didMove(toParent: self)
+            }
+            override func viewDidLayoutSubviews() {
+                super.viewDidLayoutSubviews()
+                let b = view.bounds, k = min(1, b.width / max(page, 1))
+                guard k > 0 else { return }
+                look.view.transform = CGAffineTransform(scaleX: k, y: k)
+                (look.view.bounds.size, look.view.center) = (CGSize(width: b.width / k, height: b.height / k), CGPoint(x: b.midX, y: b.midY))
             }
         }
         func makeUIViewController(context c: Context) -> Holder {
             let h = Holder()
             h.look.dataSource = c.coordinator
+            if ["doc", "docx", "rtf", "odt", "pages"].contains(url.pathExtension.lowercased()) { h.page = 660 }
             return h
         }
         func updateUIViewController(_ h: Holder, context c: Context) {
