@@ -76,6 +76,8 @@ apple/more.sh "iPhone 18 Pro" photos share approve "iPad Pro 11-inch (M5)"
 
 `tour.sh "iPhone 18 Pro" many jump audit away` runs `LookTests`: a folder with 5000 files and how long it takes, Show in Folder for a link and for one of those files, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
 
+`apple/pad.sh "iPad Pro 11-inch (M5)" portrait across across-dark portrait-large window` does it for an iPad (`PadTests`): held upright or across, in the dark, with large type, and with a window as narrow as an iPhone's over another app. `PAD_ONLY="Folder Share"` takes only some screens. `welcome` and `empty` are the screens before signing in and those with nothing on them, and `apple` takes the same of Apple's own Files, to compare. On GitHub's Macs one of these takes about 40 minutes, so give each a run of its own.
+
 The pictures in the folders are the system's own, made once in `build/pictures`. `tour.sh` starts its own server with links, visits and two AIs on it (`test-server.sh scene`) and signs in once for each simulator. `more.sh` tests photo backup, sharing from the Photos app and approving the Mac of `knock.sh`, which signs in as an earlier version did.
 
 For the Mac, also over SSH with nobody signed in at its screen:
