@@ -7,6 +7,16 @@ enum Kind: String, CaseIterable {
 }
 
 #if os(iOS)
+/// The kinds below the field. An empty row of them, for a wide window that has them in the
+/// list, kept the system laying out the screen without end.
+private struct KindsOfField: ViewModifier {
+    @Binding var kind: Kind
+    let wide: Bool
+    func body(content: Content) -> some View {
+        if wide { content } else { content.searchScopes($kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word).tag($0) } } }
+    }
+}
+
 struct SearchPlace: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
@@ -47,7 +57,7 @@ struct SearchPlace: View {
         .searchable(text: $text, isPresented: $typing, placement: pad ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "All devices")
         .searchPresentationToolbarBehavior(pad ? .avoidHidingContent : .automatic) // on an iPad the way to the other places stays there
         .onAppear { if pad, text.isEmpty { typing = true } } // an iPhone's bar becomes the field by itself
-        .searchScopes($kind) { ForEach(wide ? [] : Kind.allCases, id: \.self) { Text($0.word).tag($0) } }
+        .modifier(KindsOfField(kind: $kind, wide: wide))
         .task(id: text + kind.rawValue) {
             guard text.count > 1 else { return got = nil }
             try? await Task.sleep(for: .milliseconds(250))
