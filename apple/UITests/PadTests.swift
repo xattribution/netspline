@@ -221,7 +221,7 @@ import XCTest
             turn(.landscapeLeft)
             folder("Photos", "Canada 2026")
             if !row("Mac Blue").exists { look("List") }
-            func first() -> String { app.collectionViews.cells.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '.jpg' OR label CONTAINS '.txt'")).firstMatch.label }
+            @MainActor func first() -> String { app.collectionViews.cells.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '.jpg' OR label CONTAINS '.txt'")).firstMatch.label }
             if first().contains("Route") { press("Name") }
             XCTAssertTrue(first().contains("iMac Blue"), first())
             press("Name")
@@ -546,7 +546,7 @@ import XCTest
             line("iMac Pink")
             var corner = CGVector(dx: app.frame.width - 6, dy: app.frame.height - 6)
             let origin = app.coordinate(withNormalizedOffset: .zero), whole = corner
-            func drag(_ x: Double, _ name: String) {
+            @MainActor func drag(_ x: Double, _ name: String) {
                 let to = CGVector(dx: x, dy: whole.dy - 60)
                 origin.withOffset(corner).press(forDuration: 0.4, thenDragTo: origin.withOffset(to), withVelocity: .slow, thenHoldForDuration: 0.3)
                 corner = to
