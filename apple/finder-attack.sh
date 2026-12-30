@@ -287,7 +287,7 @@ X
   app POST /api/app/drive '{"on":false}'; echo; E=$(drive error); echo "$E"; P=${E##* are in }; find "$P" | head -40; gone "$R" && ok "the location is gone" || bad "the location is there"
   slow off 2>> "$OUT/errors"; { cmp "$WORK/up.bin" "$P/Atlas/Family/up.bin" || cmp "$WORK/up.bin" "$OF/up.bin"; } 2>> "$OUT/errors" && ok "the 1 GB is somewhere, whole" || bad "the 1 GB is lost"
   check "the file for Studio is kept" grep -rq 'for Studio' "$P"; check "and the one in a new folder" grep -rq 'in a new folder' "$P"
-  studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; t 20 ls "$R/Studio/Drawings" > /dev/null
+  studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; until_ 90 "Studio too" t 20 ls "$R/Studio/Drawings"
   until_ 200 "and everything is as over there" alike "$F" "$OF" || diff -r "$F" "$OF"
   say "signing out with something that wasn't sent"
   studio off; until_ 90 "Studio is off" awaynow; echo 'before signing out' > "$R/Studio/Drawings/last.txt"; knows() { [ "$(drive pending)" -gt 0 ]; }; until_ 30 "the app knows that something waits" knows; ls "$HOME/Library/CloudStorage"
