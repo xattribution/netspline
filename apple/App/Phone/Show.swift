@@ -40,6 +40,16 @@
         private var from: CGPoint?
         func mark() { from = touched }
 
+        func nudge() {
+            guard Self.pad, let root else { return }
+            var all = [root]
+            while let c = all.popLast() {
+                if let n = c as? UINavigationController { n.navigationBar.setNeedsLayout() }
+                c.viewIfLoaded?.setNeedsLayout()
+                all += c.children
+            }
+        }
+
         // MARK: photos
 
         func album(_ model: Model, _ device: String, _ files: [Entry], _ first: Entry) {

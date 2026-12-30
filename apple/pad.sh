@@ -65,7 +65,7 @@ for M in "$@"; do
     continue
   fi
   "$HERE/knock.sh" > /dev/null & K=$!
-  ALL=${PAD_ONLY:-Home Folder Many Documents ViewPhoto ViewFilm ViewSmallFilm ViewPDF ViewDocument ViewTable ViewText ViewArchive ViewSound ViewNothing EmptyFolder Share SystemShare Links Link Places Approve Activity AIs Deleted Settings $([ "$W" = window ] || echo Sidebar Wide Turned) Search} # a narrow window has none
+  ALL=${PAD_ONLY:-Home Folder Many Documents ViewPhoto ViewFilm ViewSmallFilm ViewPDF ViewDocument ViewTable ViewText ViewArchive ViewSound ViewNothing EmptyFolder Share SystemShare Links Link Places Approve Activity AIs Deleted Settings $([ "$W" = window ] || echo Sidebar Wide Turned Resize) Search} # a narrow window has none
   T=$(for X in $ALL; do echo "PadTests/test$X"; done)
   H=$W; [ "$W" != window ] || { H=${PAD_WAY:-portrait}; for X in Shrink Beside; do run PadTests/test$X TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"; done; }
   run "$T" TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"

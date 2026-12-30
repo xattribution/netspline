@@ -29,7 +29,7 @@ extension FolderView {
     @ViewBuilder var wideBody: some View {
         if Self.pad {
             HStack(spacing: 0) {
-                narrowBody
+                narrowBody.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if showing {
                     Divider().ignoresSafeArea(edges: .bottom)
                     Beside(picked: Picked(device: spot.device, entries: picked, folder: spot)) { e in desk.open(model, spot.device, e, among: entries) }
@@ -38,7 +38,6 @@ extension FolderView {
                 }
             }
             .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-            .background { if wide, desk.sidebar { Color.clear.toolbarRole(.editor) } }
         } else { narrowBody }
     }
 

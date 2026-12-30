@@ -112,7 +112,13 @@ private struct One: View {
                     #if os(iOS)
                         .onTapGesture { full(entry) }
                     #endif
-                } else if let film { Player(player: film.player).clipShape(.rect(cornerRadius: 10)) } else if let file { Preview(url: file).clipShape(.rect(cornerRadius: 10)) } else {
+                } else if let film {
+                    Player(player: film.player)
+                    #if os(iOS)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                    #endif
+                        .clipShape(.rect(cornerRadius: 10))
+                } else if let file { Preview(url: file).clipShape(.rect(cornerRadius: 10)) } else {
                     Picture(device: device, entry: entry, large: true).aspectRatio(4 / 3, contentMode: .fit)
                 }
             }

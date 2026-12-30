@@ -101,8 +101,9 @@
 
         private func named() {
             guard let p = page else { return }
-            (navigationItem.title, navigationItem.subtitle) = (p.entry.name, p.entry.mtime > .distantPast ? p.entry.mtime.plain : nil)
-            name.show(navigationItem.title ?? "", navigationItem.subtitle ?? "")
+            let when = p.entry.mtime > .distantPast ? p.entry.mtime.plain : nil
+            (navigationItem.title, navigationItem.subtitle) = (p.entry.name, pad ? nil : when)
+            name.show(p.entry.name, when ?? "")
             at.index = p.index
         }
 

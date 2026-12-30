@@ -203,6 +203,10 @@ import XCTest
         }
     }
 
+    private func close() {
+        app.buttons.matching(NSPredicate(format: "label ==[c] 'close'")).firstMatch.tap()
+        sleep(1)
+    }
     private func title(_ s: String) -> XCUIElement { app.navigationBars[s].firstMatch }
     private func isChosen(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND isSelected == true", s)).firstMatch.waitForExistence(timeout: 5) }
     private func turn(_ o: UIDeviceOrientation) {
@@ -244,7 +248,7 @@ import XCTest
             turn(.portrait)
             shot("a6 photo upright")
             XCTAssertTrue(title("Mac Blue.jpg").exists)
-            press("Close")
+            close()
             turn(.landscapeLeft)
             press("Preview")
             sleep(1)
@@ -252,7 +256,7 @@ import XCTest
             line("iMac Pink")
             sleep(2)
             shot("a8 a tap opens then")
-            press("Close")
+            close()
             press("Preview")
             app.navigationBars.staticTexts["Canada 2026"].firstMatch.tap()
             sleep(1)
@@ -532,6 +536,31 @@ import XCTest
         sleep(2)
         print("WINDOW after", app.frame)
         shot("00 after")
+    }
+
+    /// A window made smaller step by step, and large again: the folder and the choice stay.
+    func testResize() {
+        part {
+            folder("Photos", "Canada 2026")
+            if !row("Mac Blue").exists { look("List") }
+            line("iMac Pink")
+            var corner = CGVector(dx: app.frame.width - 6, dy: app.frame.height - 6)
+            let origin = app.coordinate(withNormalizedOffset: .zero), whole = corner
+            func drag(_ x: Double, _ name: String) {
+                let to = CGVector(dx: x, dy: whole.dy - 60)
+                origin.withOffset(corner).press(forDuration: 0.4, thenDragTo: origin.withOffset(to), withVelocity: .slow, thenHoldForDuration: 0.3)
+                corner = to
+                sleep(3)
+                print("WINDOW", name, app.frame)
+                XCTAssertTrue(title("Canada 2026").exists, name)
+                shot("c \(name)")
+            }
+            drag(860, "1 middle")
+            drag(640, "2 smaller")
+            drag(400, "3 narrow")
+            drag(whole.dx, "4 large again")
+            XCTAssertTrue(isChosen("iMac Pink"))
+        }
     }
 
     /// The small window next to one of another app.

@@ -288,8 +288,20 @@ struct Place<Root: View>: View {
 
     private func take() {
         guard desk.tab == tab, let n = desk.next else { return }
-        (path, desk.next) = (n, nil)
-        desk.settle()
+        desk.next = nil
+        guard n.count > 1 else {
+            path = n
+            return desk.settle()
+        }
+        Task { // several at once leave the screen empty while an iPad is being turned
+            for i in n.indices where i == 0 || path == Array(n[..<i]) {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { path = Array(n[...i]) }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            desk.settle()
+        }
     }
 }
 
