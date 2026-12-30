@@ -241,15 +241,28 @@ extension Entry {
             func previewController(_: QLPreviewController, previewItemAt _: Int) -> any QLPreviewItem { url }
         }
         func makeCoordinator() -> Source { Source(url) }
-        func makeUIViewController(context c: Context) -> QLPreviewController {
-            let v = QLPreviewController()
-            v.dataSource = c.coordinator
-            return v
+        /// A document is laid out for the width there is when it is loaded, so it waits for that.
+        final class Holder: UIViewController {
+            let look = QLPreviewController()
+            override func viewDidLayoutSubviews() {
+                super.viewDidLayoutSubviews()
+                guard look.parent == nil, view.window != nil, view.bounds.width > 0 else { return }
+                addChild(look)
+                look.view.frame = view.bounds
+                look.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                view.addSubview(look.view)
+                look.didMove(toParent: self)
+            }
         }
-        func updateUIViewController(_ v: QLPreviewController, context c: Context) {
+        func makeUIViewController(context c: Context) -> Holder {
+            let h = Holder()
+            h.look.dataSource = c.coordinator
+            return h
+        }
+        func updateUIViewController(_ h: Holder, context c: Context) {
             guard c.coordinator.url as URL != url else { return }
             c.coordinator.url = url as NSURL
-            v.reloadData()
+            h.look.reloadData()
         }
     }
 

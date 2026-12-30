@@ -35,10 +35,11 @@
 
         fileprivate static let pad = UIDevice.current.userInterfaceIdiom == .pad
         /// Where the window was touched last, and where that was when something to share was asked for.
-        /// A menu is a window of its own, so of a file with a menu it is the file.
-        fileprivate var touched: CGPoint?
+        private var touched: CGPoint?
         private var from: CGPoint?
         func mark() { from = touched }
+        /// What is touched in a menu doesn't count: of a file with a menu it is the file.
+        fileprivate func touch(_ t: UITouch) { if let v = t.view, let top, v.isDescendant(of: top.view) { touched = t.location(in: nil) } }
 
         /// Sometimes the system finds no room beside the places in the bar when the app starts, and
         /// puts the buttons of each page in a line below them. It looks again when the bar comes anew.
@@ -300,7 +301,7 @@
                 (cancelsTouchesInView, delaysTouchesEnded) = (false, false)
             }
             override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
-                show?.touched = touches.first?.location(in: nil)
+                if let t = touches.first { show?.touch(t) }
                 state = .failed
             }
         }

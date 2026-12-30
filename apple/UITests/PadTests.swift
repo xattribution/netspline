@@ -99,7 +99,7 @@ import XCTest
     }
     /// Opens the menu with List and Icons. Where the bar has no room for all, it is in More.
     private func views() {
-        if !wide { press("More") }
+        if !button("View").exists { press("More") }
         if button("View").exists { press("View") }
     }
     /// Whether the bar has room for all that a wide window has there.
@@ -258,8 +258,7 @@ import XCTest
             shot("a8 a tap opens then")
             close()
             press("Preview")
-            let name = app.navigationBars.descendants(matching: .any).matching(NSPredicate(format: "label == 'Canada 2026'")).allElementsBoundByIndex.last { $0.isHittable }
-            name?.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 12, dy: 0)).tap() // on its arrow
+            title("Canada 2026").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             sleep(1)
             shot("a9 the way up")
             XCTAssertTrue(app.buttons["Atlas"].firstMatch.exists, "the device is in the menu of the name")
