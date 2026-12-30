@@ -102,6 +102,9 @@ private struct One: View {
     @State private var file: URL?
     @State private var image: Image?
     @State private var film: Film?
+    #if os(iOS)
+        @State private var cover: UIImage?
+    #endif
     @State private var holds: (items: Int64, bytes: Int64)?
 
     var body: some View {
@@ -113,11 +116,11 @@ private struct One: View {
                         .onTapGesture { full(entry) }
                     #endif
                 } else if let film {
-                    Player(player: film.player)
                     #if os(iOS)
-                        .aspectRatio(16 / 9, contentMode: .fit)
+                        Player(player: film.player, cover: cover).aspectRatio(16 / 9, contentMode: .fit).clipShape(.rect(cornerRadius: 10))
+                    #else
+                        Player(player: film.player).clipShape(.rect(cornerRadius: 10))
                     #endif
-                        .clipShape(.rect(cornerRadius: 10))
                 } else if let file { Preview(url: file).clipShape(.rect(cornerRadius: 10)) } else {
                     Picture(device: device, entry: entry, large: true).aspectRatio(4 / 3, contentMode: .fit)
                 }
@@ -155,6 +158,9 @@ private struct One: View {
                 let own = Opened.here(device, entry), plays = true
             #endif
             if Film.plays(entry), plays {
+                #if os(iOS)
+                    if Kinds.sound(entry), let d = try? await Pictures.shared.data(model.calls, device, entry) { cover = UIImage(data: d) }
+                #endif
                 let f = Film(model.calls, device, entry)
                 do { try await f.load(here: own) } catch { return f.stop() } // its picture stays
                 if Task.isCancelled { return f.stop() }
@@ -249,9 +255,16 @@ extension Entry {
 
     private struct Player: UIViewControllerRepresentable {
         let player: AVPlayer
+        /// What a sound shows.
+        var cover: UIImage?
         func makeUIViewController(context _: Context) -> AVPlayerViewController {
             let v = AVPlayerViewController()
             v.player = player
+            if let cover, let o = v.contentOverlayView {
+                let i = UIImageView(image: cover)
+                (i.contentMode, i.frame, i.autoresizingMask) = (.scaleAspectFit, o.bounds, [.flexibleWidth, .flexibleHeight])
+                o.addSubview(i)
+            }
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             return v
         }

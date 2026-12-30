@@ -40,12 +40,18 @@
         private var from: CGPoint?
         func mark() { from = touched }
 
-        func nudge() {
-            guard Self.pad, let root else { return }
+        /// Sometimes the system finds no room beside the places in the bar when the app starts, and
+        /// puts the buttons of each page in a line below them. It looks again when the bar comes anew.
+        func settleBar() {
+            guard Self.pad, let root, root.traitCollection.horizontalSizeClass == .regular else { return }
             var all = [root]
             while let c = all.popLast() {
-                if let n = c as? UINavigationController { n.navigationBar.setNeedsLayout() }
-                c.viewIfLoaded?.setNeedsLayout()
+                if let t = c as? UITabBarController, t.sidebar.isHidden {
+                    for hidden in [true, false] {
+                        t.setTabBarHidden(hidden, animated: false)
+                        t.view.layoutIfNeeded()
+                    }
+                }
                 all += c.children
             }
         }

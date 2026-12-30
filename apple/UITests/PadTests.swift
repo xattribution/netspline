@@ -258,7 +258,7 @@ import XCTest
             shot("a8 a tap opens then")
             close()
             press("Preview")
-            app.navigationBars.staticTexts["Canada 2026"].firstMatch.tap()
+            app.navigationBars.descendants(matching: .any).matching(NSPredicate(format: "label == 'Canada 2026'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
             sleep(1)
             shot("a9 the way up")
             press("Photos")
@@ -547,17 +547,18 @@ import XCTest
             var corner = CGVector(dx: app.frame.width - 6, dy: app.frame.height - 6)
             let origin = app.coordinate(withNormalizedOffset: .zero), whole = corner
             @MainActor func drag(_ x: Double, _ name: String) {
-                let to = CGVector(dx: x, dy: whole.dy - 60)
+                let to = CGVector(dx: x, dy: name.hasPrefix("4") ? whole.dy : whole.dy - 60)
                 origin.withOffset(corner).press(forDuration: 0.4, thenDragTo: origin.withOffset(to), withVelocity: .slow, thenHoldForDuration: 0.3)
-                corner = to
                 sleep(3)
+                // it stays in the middle, so both of its sides move
+                corner = CGVector(dx: whole.dx / 2 + app.frame.width / 2 - 6, dy: app.frame.height - 6)
                 print("WINDOW", name, app.frame)
                 XCTAssertTrue(title("Canada 2026").exists, name)
                 shot("c \(name)")
             }
-            drag(860, "1 middle")
-            drag(640, "2 smaller")
-            drag(400, "3 narrow")
+            drag(whole.dx / 2 + 430, "1 middle")
+            drag(whole.dx / 2 + 360, "2 smaller")
+            drag(whole.dx / 2 + 190, "3 narrow")
             drag(whole.dx, "4 large again")
             XCTAssertTrue(isChosen("iMac Pink"))
         }

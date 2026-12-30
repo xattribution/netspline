@@ -13,7 +13,7 @@ extension FolderView {
     private var side: Double { min(max(width * 0.42, 320), 640) }
     var columns: Columns? { wide ? Columns(width - (showing ? side : 0), type) : nil }
 
-    func marked(_ e: Entry) -> Bool { wide && chosen.contains(e.id) }
+    func marked(_ e: Entry) -> Bool { Self.pad && (wide || !choosing) && chosen.contains(e.id) }
 
     /// The list takes the choice back after a tap that did something, but the preview still shows it.
     var listed: Binding<Set<String>> { Binding { chosen } set: { if choosing || !wide || !$0.isEmpty { chosen = $0 } } }

@@ -104,7 +104,10 @@ struct Main: View {
                 Task { all = desk.atSide } // the one on screen can't go before another one is there
             }
             .onChange(of: desk.sidebar) { desk.settle() }
-            .task(id: desk.paths) { try? await Task.sleep(for: .milliseconds(600)); desk.show.nudge() }
+            .task {
+                try? await Task.sleep(for: .milliseconds(500))
+                desk.show.settleBar()
+            }
             .onChange(of: desk.tab) { desk.settle() }
     }
 }
