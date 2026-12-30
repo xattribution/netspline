@@ -366,19 +366,19 @@ struct EntryRow: View {
     }
 
     @ViewBuilder private var rest: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name).lineLimit(2).truncationMode(.middle).foregroundStyle(marked ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                HStack(spacing: 6) {
-                    Text(note.isEmpty ? entry.mtime.day + (entry.dir ? "" : ", " + entry.size.bytes) : note).lineLimit(1)
-                    if model.links(device, entry) > 0 { Image(systemName: "link").accessibilityLabel("Has a link") }
-                }
-                .font(.subheadline).foregroundStyle(marked ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.secondary))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entry.name).lineLimit(2).truncationMode(.middle).foregroundStyle(marked ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            HStack(spacing: 6) {
+                Text(note.isEmpty ? entry.mtime.day + (entry.dir ? "" : ", " + entry.size.bytes) : note).lineLimit(1)
+                if model.links(device, entry) > 0 { Image(systemName: "link").accessibilityLabel("Has a link") }
             }
-            Spacer(minLength: 0)
-            Coming(device: device, entry: entry)
-            #if os(iOS)
-                if entry.dir, !device.isEmpty { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
-            #endif
+            .font(.subheadline).foregroundStyle(marked ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.secondary))
+        }
+        Spacer(minLength: 0)
+        Coming(device: device, entry: entry)
+        #if os(iOS)
+            if entry.dir, !device.isEmpty { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
+        #endif
     }
 }
 

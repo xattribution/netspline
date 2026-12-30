@@ -178,6 +178,7 @@ struct Favorites: View {
     }
 }
 
+#if os(macOS)
 /// One device from the sidebar.
 struct DeviceFiles: View {
     let device: Device
@@ -192,6 +193,7 @@ struct DeviceFiles: View {
             .task(id: model.reach) { if device.online { await model.readTop(device.id) } }
     }
 }
+#endif
 
 struct DeviceFolders: View {
     let device: Device

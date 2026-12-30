@@ -33,7 +33,6 @@ extension FolderView {
                 if showing {
                     Divider().ignoresSafeArea(edges: .bottom)
                     Beside(picked: Picked(device: spot.device, entries: picked, folder: spot)) { e in desk.open(model, spot.device, e, among: entries) }
-                        .environment(\.changing, Changing(rename: rename, delete: delete))
                         .frame(width: side)
                 }
             }
