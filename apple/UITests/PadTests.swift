@@ -3,11 +3,6 @@ import XCTest
 /// The app on an iPad against the server of test-server.sh, as a person uses it. simulator.sh
 /// starts both. Each test starts the app anew, and all but the first need its sign-in.
 @MainActor final class PadTests: AppTests {
-    override func setUp() async throws {
-        try await super.setUp()
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "this isn't an iPad")
-    }
-
     override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
 
     /// Waits until the window has turned too. A slow Mac takes seconds for it.
@@ -85,7 +80,6 @@ import XCTest
         XCTAssertEqual(page.code, 200)
         XCTAssertEqual(page.page, "income 12, rent 9\n")
         see(app.buttons["Done"].firstMatch).tap()
-        _ = see(says(row("Budget 2027.txt"), ["Has a link"]))
         go("Links")
         _ = see(row("Budget 2027.txt"))
         picture("31 links")

@@ -49,6 +49,23 @@ import XCTest
         sleep(1)
     }
 
+    /// The page may be slower than the test, and what is typed then lands in the other field. So it
+    /// looks at both before it sends them, and types them again if they aren't right.
+    private func fill(_ name: XCUIElement, _ pass: XCUIElement) {
+        let right = { name.value as? String == "mara" && (pass.value as? String)?.count == self.password.count } // it says a dot for each letter
+        let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30)
+        for i in 0..<3 {
+            name.tap()
+            name.typeText((i > 0 ? clear : "") + "mara")
+            app.typeText("\t") // the keyboard may cover the next field
+            sleep(1)
+            app.typeText((i > 0 ? clear : "") + password)
+            for _ in 0..<10 where !right() { usleep(500_000) }
+            if right() { return }
+        }
+        XCTFail("the page has “\(name.value ?? "")” and “\(pass.value ?? "")”")
+    }
+
     /// From the first screen to the files, on a server of their own.
     func signIn() {
         app.launch()
@@ -71,11 +88,8 @@ import XCTest
         let web = see(app.webViews.firstMatch, 120), add = web.buttons["Add this device"] // long on a simulator that was just started
         if !add.waitForExistence(timeout: 8) { // else the page still knows her
             _ = see(web.textFields.firstMatch, 40)
-            web.textFields.firstMatch.tap()
-            web.textFields.firstMatch.typeText("mara")
-            app.typeText("\t") // the keyboard may cover the next field
-            sleep(1)
-            app.typeText(password + "\n")
+            fill(web.textFields.firstMatch, web.secureTextFields.firstMatch)
+            app.typeText("\n")
             if app.buttons["Not Now"].waitForExistence(timeout: 25) { app.buttons["Not Now"].tap() } // the system offers to save the password, over the page, and on a slow Mac only after a while
         }
         _ = see(add)
