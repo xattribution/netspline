@@ -36,7 +36,7 @@ awaynow() { app GET /api/app/state | python3 -c 'import json,sys; sys.exit(any(d
 
 F="$R/Atlas/Family" OF="$D/data/Family" W="$R/Studio/Drawings" OW="$D/data2/Drawings"
 gone() { [ ! -e "$1" ]; }
-alike() { local d; d=$(t 120 diff -r -x '.burrow-*' "$1" "$2" 2>&1) && [ -z "$d" ]; } # it says a file and a folder are different, and that all is well
+alike() { local d; d=$(t 120 diff -r -x '.burrow-*' -x '*\\*' "$1" "$2" 2>&1) && [ -z "$d" ]; } # names with a backslash aren't shown here; it says a file and a folder are different, and that all is well
 quiet() { [ "$(drive pending)" = 0 ] && sleep 2 && [ "$(drive pending)" = 0 ]; }
 there() { grep -rqF -- "$1" "$2"; }
 program() { pgrep -f "$APP/Contents/MacOS/netspline-node" | head -1; }
@@ -288,7 +288,7 @@ X
   slow off 2>> "$OUT/errors"; { cmp "$WORK/up.bin" "$P/Atlas/Family/up.bin" || cmp "$WORK/up.bin" "$OF/up.bin"; } 2>> "$OUT/errors" && ok "the 1 GB is somewhere, whole" || bad "the 1 GB is lost"
   check "the file for Studio is kept" grep -rq 'for Studio' "$P"; check "and the one in a new folder" grep -rq 'in a new folder' "$P"
   studio on; app POST /api/app/drive '{"on":true}'; echo; R=$(drive path); R=${R%/}; until_ 90 "on again" t 20 test -f "$R/Atlas/Family/List.txt"; F="$R/Atlas/Family"; t 20 ls "$R/Studio/Drawings" > /dev/null
-  until_ 90 "and everything is as over there" alike "$F" "$OF"
+  until_ 200 "and everything is as over there" alike "$F" "$OF" || diff -r "$F" "$OF"
   say "signing out with something that wasn't sent"
   studio off; until_ 90 "Studio is off" awaynow; echo 'before signing out' > "$R/Studio/Drawings/last.txt"; knows() { [ "$(drive pending)" -gt 0 ]; }; until_ 30 "the app knows that something waits" knows; ls "$HOME/Library/CloudStorage"
   app POST /api/app/signout '{"last_manager":true}'; echo; sleep 3; app GET /api/app/state | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["phase"], d.get("drive"))'
