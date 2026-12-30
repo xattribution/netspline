@@ -15,7 +15,9 @@
         fileprivate private(set) var bars = true
         private let pull = UIPanGestureRecognizer()
         private let pad = UIDevice.current.userInterfaceIdiom == .pad
-        /// On an iPad: the name on glass, and small pictures of the others at the foot.
+        /// In a wide window of an iPad the picture goes as far as the edge, with the name on glass
+        /// over it and small pictures of the others at the foot.
+        fileprivate private(set) var roomy = false
         private let name = Name()
         private let at = At()
         private var strip: UIHostingController<Strip>?
@@ -51,15 +53,7 @@
                 k.wantsPriorityOverSystemBehavior = true
                 addKeyCommand(k)
             }
-            if pad {
-                // the picture goes as far as the edge, with nothing but the buttons over it
-                let bar = UINavigationBarAppearance()
-                bar.configureWithTransparentBackground()
-                (navigationItem.standardAppearance, navigationItem.scrollEdgeAppearance) = (bar, bar)
-                for s in view.subviews.compactMap({ $0 as? UIScrollView }) { s.topEdgeEffect.isHidden = true }
-                navigationItem.titleView = name
-                if files.count > 1 { addStrip() }
-            }
+            if pad, files.count > 1 { addStrip() }
             named()
         }
 
@@ -82,7 +76,15 @@
 
         override func viewWillLayoutSubviews() {
             super.viewWillLayoutSubviews()
-            strip?.view.isHidden = traitCollection.horizontalSizeClass != .regular
+            let now = pad && traitCollection.horizontalSizeClass == .regular
+            strip?.view.isHidden = !now
+            guard now != roomy else { return }
+            roomy = now
+            let bar = now ? UINavigationBarAppearance() : nil
+            bar?.configureWithTransparentBackground()
+            (navigationItem.standardAppearance, navigationItem.scrollEdgeAppearance, navigationItem.titleView) = (bar, bar, now ? name : nil)
+            for s in view.subviews.compactMap({ $0 as? UIScrollView }) { s.topEdgeEffect.isHidden = now }
+            named()
         }
 
         private func jump(to i: Int) {
@@ -102,7 +104,7 @@
         private func named() {
             guard let p = page else { return }
             let when = p.entry.mtime > .distantPast ? p.entry.mtime.plain : nil
-            (navigationItem.title, navigationItem.subtitle) = (p.entry.name, pad ? nil : when)
+            (navigationItem.title, navigationItem.subtitle) = (p.entry.name, roomy ? nil : when)
             name.show(p.entry.name, when ?? "")
             at.index = p.index
         }
@@ -260,7 +262,6 @@
             scroll.delegate = self
             (scroll.showsVerticalScrollIndicator, scroll.showsHorizontalScrollIndicator, scroll.contentInsetAdjustmentBehavior, scroll.decelerationRate) = (false, false, .never, .fast)
             image.preferredImageDynamicRange = .high
-            if UIDevice.current.userInterfaceIdiom == .pad { (scroll.topEdgeEffect.isHidden, scroll.bottomEdgeEffect.isHidden) = (true, true) }
             (image.contentMode, image.isAccessibilityElement, image.accessibilityLabel, image.accessibilityTraits) = (.scaleAspectFit, true, entry.name, .image)
             turning.color = .white
             for v in [scroll, turning] as [UIView] {
@@ -381,6 +382,7 @@
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
+            (scroll.topEdgeEffect.isHidden, scroll.bottomEdgeEffect.isHidden) = (album.roomy, album.roomy)
             if laid != view.bounds.size { fit() }
         }
         private var laid = CGSize.zero
