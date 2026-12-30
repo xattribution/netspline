@@ -3,6 +3,7 @@ package replica
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -263,8 +264,11 @@ func TestLookedAtTwiceAtOnce(t *testing.T) {
 	docs := w.at("Study/Docs")
 	w.write("Study/Docs/b.txt", "b")
 	n, _ := parseID(docs.ID)
-	must(t, w.s.look(ctx, n, n))
-	if got := names(w.ls(docs.ID)); !slices.Equal(got, []string{"a.txt", "b.txt"}) {
+	for i := range 20 { // which of the two is ready first is chance
+		w.write(fmt.Sprintf("Study/Docs/b%d.txt", i), "b")
+		must(t, w.s.look(ctx, n, n))
+	}
+	if got := names(w.ls(docs.ID)); len(got) != 22 || slices.ContainsFunc(got, func(n string) bool { return strings.Contains(n, "(2)") }) {
 		t.Errorf("%q", got)
 	}
 }
