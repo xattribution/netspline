@@ -259,7 +259,7 @@ import XCTest
             close()
             press("Preview")
             // the name is no element of its own; it stands in the middle beside the sidebar
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (app.frame.width + 280) / 2, dy: 81)).tap()
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (app.frame.width + 280) / 2, dy: 54)).tap()
             sleep(1)
             shot("a9 the way up")
             XCTAssertTrue(app.buttons["Atlas"].firstMatch.exists, "the device is in the menu of the name")
