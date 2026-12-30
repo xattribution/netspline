@@ -93,9 +93,22 @@ import XCTest
         sleep(1)
     }
     private func look(_ s: String) {
-        press("More")
+        press(wide ? "View" : "More")
         press(s)
         sleep(1)
+    }
+    /// Whether the folder on screen is that of a wide window.
+    private var wide: Bool { app.buttons["Select"].firstMatch.exists }
+    private func select() {
+        if !wide { press("More") }
+        press("Select")
+    }
+    /// Beside the list first, where there is room for that.
+    private func full(_ f: String) {
+        guard app.buttons["Full Screen"].firstMatch.waitForExistence(timeout: 2) else { return }
+        sleep(4)
+        shot(f + " beside the list")
+        press("Full Screen")
     }
     private func part(_ f: () -> Void) {
         let t = Date()
@@ -110,9 +123,11 @@ import XCTest
             press("New")
             shot("02 new")
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
-            press("More")
-            shot("03 more")
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+            if button("More").exists { // the sidebar has it all
+                press("More")
+                shot("03 more")
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+            }
             list.swipeUp()
             shot("04 home below")
         }
@@ -123,9 +138,10 @@ import XCTest
             folder("Photos", "Canada 2026")
             if !row("Mac Blue").exists { look("List") }
             shot("10 list")
-            press("More")
+            press(wide ? "View" : "More")
             shot("11 folder menu")
-            press("Select")
+            press("List")
+            select()
             line("Mac Blue")
             line("iMac Orange")
             shot("12 selected in the list")
@@ -136,9 +152,8 @@ import XCTest
             shot("14 file menu")
             press("Get Info")
             shot("15 info")
-            press("Done")
-            press("More")
-            press("Select")
+            if button("Done").exists { press("Done") } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap(); sleep(1) }
+            select()
             tap("Mac Blue") { self.app.buttons.matching(self.labeled("Mac Blue")).firstMatch }
             tap("iMac Pink") { self.app.buttons.matching(self.labeled("iMac Pink")).firstMatch }
             shot("16 selected in icons")
@@ -177,8 +192,103 @@ import XCTest
         part {
             folder("Photos", "Canada 2026")
             line("Mac Blue")
+            full("21 photo")
             sleep(3)
             shot("21 photo")
+        }
+    }
+
+    private func title(_ s: String) -> XCUIElement { app.navigationBars[s].firstMatch }
+    private func isChosen(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND isSelected == true", s)).firstMatch.waitForExistence(timeout: 5) }
+    private func turn(_ o: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = o
+        sleep(3)
+    }
+
+    /// What only a wide window has: headings that sort, the preview and what becomes of it all when
+    /// the iPad is turned.
+    func testWide() {
+        part {
+            turn(.landscapeLeft)
+            folder("Photos", "Canada 2026")
+            if !row("Mac Blue").exists { look("List") }
+            func first() -> String { app.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS '.jpg' OR label CONTAINS '.txt'")).firstMatch.label }
+            if first().contains("Route") { press("Name") }
+            XCTAssertTrue(first().contains("iMac Blue"), first())
+            press("Name")
+            XCTAssertTrue(first().contains("Route"), first())
+            shot("a1 names the other way")
+            press("Size")
+            XCTAssertTrue(first().contains("Mac Blue"), first())
+            shot("a2 by size")
+            press("Name")
+            line("iMac Pink")
+            XCTAssertTrue(isChosen("iMac Pink"))
+            sleep(2)
+            shot("a3 chosen")
+            turn(.portrait)
+            XCTAssertTrue(title("Canada 2026").exists)
+            XCTAssertTrue(isChosen("iMac Pink"))
+            shot("a4 upright")
+            turn(.landscapeLeft)
+            XCTAssertTrue(isChosen("iMac Pink"))
+            press("Full Screen")
+            sleep(2)
+            tap("Mac Blue") { self.app.buttons["Mac Blue.jpg"].firstMatch }
+            shot("a5 another from the foot")
+            turn(.portrait)
+            shot("a6 photo upright")
+            XCTAssertTrue(title("Mac Blue.jpg").exists)
+            press("Close")
+            turn(.landscapeLeft)
+            press("Preview")
+            sleep(1)
+            shot("a7 without the preview")
+            line("iMac Pink")
+            sleep(2)
+            shot("a8 a tap opens then")
+            press("Close")
+            press("Preview")
+            app.navigationBars.staticTexts["Canada 2026"].firstMatch.tap()
+            sleep(1)
+            shot("a9 the way up")
+            press("Photos")
+            sleep(1)
+            XCTAssertTrue(title("Photos").exists)
+            press("Search")
+            sleep(1)
+            app.typeText("wint")
+            sleep(2)
+            shot("b0 looking in a folder")
+        }
+    }
+
+    /// A place that only the sidebar has, and a device, when the iPad is turned.
+    func testTurned() {
+        part {
+            turn(.landscapeLeft)
+            place("Settings")
+            shot("b1 settings at the side")
+            turn(.portrait)
+            XCTAssertTrue(title("Settings").exists)
+            shot("b2 settings upright")
+            turn(.landscapeLeft)
+            XCTAssertTrue(title("Settings").exists)
+            shot("b3 settings again")
+            tap("Atlas") { self.app.cells.containing(self.labeled("Atlas")).firstMatch }
+            sleep(2)
+            shot("b4 a device")
+            line("Documents")
+            sleep(2)
+            turn(.portrait)
+            XCTAssertTrue(title("Documents").exists)
+            shot("b5 its folder upright")
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
+            sleep(1)
+            XCTAssertTrue(title("Atlas").exists)
+            turn(.landscapeLeft)
+            XCTAssertTrue(title("Atlas").exists)
+            shot("b6 the device again")
         }
     }
 
@@ -193,6 +303,7 @@ import XCTest
         part {
             folder("Documents", "Kinds")
             line(n)
+            full(f)
             sleep(5)
             shot(f)
             sleep(15) // Quick Look takes long on a slow Mac
@@ -317,8 +428,10 @@ import XCTest
 
     private func more(_ n: String, _ k: String, _ f: () -> Void = {}) {
         part {
-            press("More")
-            press(n)
+            if button("More").exists {
+                press("More")
+                press(n)
+            } else { place(n) }
             sleep(3)
             shot(k)
             f()
@@ -375,8 +488,10 @@ import XCTest
         }
         for (n, k) in [("Activity", "83 no activity"), ("AIs", "84 no ais"), ("Recently Deleted", "85 nothing deleted")] {
             start()
-            press("More")
-            press(n)
+            if button("More").exists {
+                press("More")
+                press(n)
+            } else { place(n) }
             sleep(3)
             shot(k)
         }
