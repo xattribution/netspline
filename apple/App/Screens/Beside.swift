@@ -262,7 +262,7 @@ extension Entry {
             v.player = player
             if let cover, let o = v.contentOverlayView {
                 let i = UIImageView(image: cover)
-                (i.contentMode, i.frame, i.autoresizingMask) = (.scaleAspectFit, o.bounds, [.flexibleWidth, .flexibleHeight])
+                (i.contentMode, i.backgroundColor, i.frame, i.autoresizingMask) = (.scaleAspectFit, .black, o.bounds, [.flexibleWidth, .flexibleHeight])
                 o.addSubview(i)
             }
             try? AVAudioSession.sharedInstance().setCategory(.playback)

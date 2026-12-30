@@ -258,9 +258,11 @@ import XCTest
             shot("a8 a tap opens then")
             close()
             press("Preview")
-            app.navigationBars.descendants(matching: .any).matching(NSPredicate(format: "label == 'Canada 2026'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+            let name = app.navigationBars.descendants(matching: .any).matching(NSPredicate(format: "label == 'Canada 2026'")).allElementsBoundByIndex.last { $0.isHittable }
+            name?.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 12, dy: 0)).tap() // on its arrow
             sleep(1)
             shot("a9 the way up")
+            XCTAssertTrue(app.buttons["Atlas"].firstMatch.exists, "the device is in the menu of the name")
             press("Photos")
             sleep(1)
             XCTAssertTrue(title("Photos").exists)
