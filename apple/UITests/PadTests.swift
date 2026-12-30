@@ -99,6 +99,7 @@ import XCTest
         _ = see(bar("Route"))
         turn(.landscapeRight)
         XCTAssertTrue(bar("Route").exists, "the file closed")
+        sleep(10)
         picture("41 a file turned")
         app.terminate()
         start()

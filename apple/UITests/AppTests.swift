@@ -14,7 +14,10 @@ import XCTest
     }
 
     func picture(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIDevice.shared.hinge == nil ? XCUIScreen.main.screenshot() : app.screenshot()) // a Duo has two screens, and only one is on
+        let s = XCUIDevice.shared.hinge == nil ? XCUIScreen.main.screenshot() : app.screenshot() // a Duo has two screens, and only one is on
+        let i = s.image
+        // drawn anew, or one of an iPad held across lies on its side
+        let a = i.imageOrientation == .up ? XCTAttachment(screenshot: s) : XCTAttachment(image: UIGraphicsImageRenderer(size: i.size).image { _ in i.draw(at: .zero) })
         a.name = name
         a.lifetime = .keepAlways
         add(a)
