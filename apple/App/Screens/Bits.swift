@@ -72,7 +72,7 @@ extension View {
 private struct Readable: ViewModifier {
     @Environment(\.wide) private var wide
     @State private var room = Room(side: 0, width: 0)
-    private struct Room: Equatable { var side: Double; var width: Double }
+    private nonisolated struct Room: Equatable { var side: Double; var width: Double }
     func body(content: Content) -> some View {
         let margin = max(20, (room.width - 700) / 2)
         // the list goes on below the sidebar, and its margin counts from there
