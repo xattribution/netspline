@@ -1,7 +1,7 @@
 // Activity: what changed in the folders and who opened the links, day by day. Changes that
 // belong together are one line, with the pictures among them.
 import { h, put, icon, api, segmented, select, empty, plural, base, parent, when, btn } from './util.js';
-import { devices, href, fileHref } from './state.js';
+import { devices, href, fileHref, itemsHref } from './state.js';
 import { thumb, skeleton } from './list.js';
 import { entryOf } from './files.js';
 import { cache } from './cache.js';
@@ -56,7 +56,7 @@ export function activityScreen(main) {
   const time = ts => h('span', { class: 'visits num' }, when(ts).split(', ')[1]);
   function change(g) {
     const one = g.items.length === 1 && g.items[0], es = g.items.map(entryOf), pics = es.filter(e => e.kind === 'image').slice(0, 7);
-    const to = one && g.kind !== 'deleted' ? fileHref(me, g.dir, { see: base(one.path) }) : fileHref(me, g.dir);
+    const to = g.kind !== 'deleted' ? itemsHref(me, g.dir, g.items.map(c => base(c.path))) : fileHref(me, g.dir);
     return h('a', { class: 'row act-row', href: to }, one ? thumb(me, g.kind === 'deleted' ? { ...es[0], ext: '', kind: es[0].kind } : es[0]) : h('span', { class: 'pic k-folder' }, icon('folder')),
       h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, one ? `${es[0].name} ${VERB[g.kind]}` : `${plural(g.items.length, 'file')} ${VERB[g.kind]}`), h('span', { class: 'note' }, `In ${g.dir.replaceAll('/', ' / ')}`),
         !one && g.kind !== 'deleted' && pics.length > 1 && h('span', { class: 'pics' }, pics.map(e => thumb(me, e)))), time(g.ts));

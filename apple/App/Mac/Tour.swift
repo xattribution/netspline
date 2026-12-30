@@ -74,7 +74,8 @@
             d.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
             Task {
                 do {
-                    try await CommandLine.arguments.contains("hands") ? hands(m, d) : walk(m, d)
+                    let a = CommandLine.arguments
+                    if a.contains("reveal") { try await jumps(m) } else if a.contains("see") { try await see(m) } else if a.contains("hands") { try await hands(m, d) } else { try await walk(m, d) }
                 } catch { print("TOUR FAILED", error) }
                 m.engine.stop()
                 print("ENDED")
@@ -362,20 +363,134 @@
             await until("the drive is there") { await m.refresh(); return m.state?.drive?.path.isEmpty == false && m.state?.drive?.on == true }
             let there = await m.real(nas, note)
             check(there.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "note", "with the drive another device's file is opened in it: \(there?.path ?? "nothing")")
+            if let film = try await n.list(nas, "Films").entries.first(where: { Film.plays($0) }) {
+                let desk = Desk()
+                desk.open(m, nas, film)
+                await until("a film of another device plays in the app, also with the drive on") { desk.look.screen.on }
+                desk.look.screen.close()
+            } else { check(false, "there is a film") }
             await m.run { try await $0.setDrive(false) }
             let here = await m.real(mac, note)
             check(here?.path.hasSuffix("Documents/note.txt") == true, "this Mac's own file is opened where it is: \(here?.path ?? "nothing")")
         }
 
+        // MARK: links
+
+        /// Links to a file of this Mac, made in the sheet, and what someone without the account
+        /// gets from them. The server's address is one that nobody but curl finds.
+        private static func links(_ m: Model, _ desk: Desk, _ w: NSWindow, _ nas: String, _ mac: String) async throws {
+            let n = m.calls, env = ProcessInfo.processInfo.environment, path = "Documents/Shopping.txt", server = "https://atlas.example.com:48824/s/"
+            let want = try Data(contentsOf: URL(filePath: env["HOME"]! + "/" + path)), make = NSPoint(x: 407, y: 32)
+            func until(_ what: String, _ f: () async -> Bool) async {
+                for _ in 0..<24 { if await f() { return check(true, what) }; await wait(0.5) }
+                check(false, what)
+            }
+            func both(_ name: String) async throws {
+                for d in [false, true] {
+                    (look, NSApp.appearance) = (d ? "dark" : "light", NSAppearance(named: d ? .darkAqua : .aqua))
+                    await wait(1.5) // also for who takes pictures of the screen
+                    try await shot(name, w)
+                }
+                NSApp.appearance = nil
+            }
+            func curl(_ u: String) async -> Data? {
+                await Task.detached {
+                    let p = Process(), out = Pipe()
+                    (p.executableURL, p.arguments, p.standardOutput) = (URL(filePath: "/usr/bin/curl"), ["-sf", "--resolve", "atlas.example.com:48824:127.0.0.1", "--cacert", env["SSL_CERT_FILE"]!, u], out)
+                    guard (try? p.run()) != nil else { return nil }
+                    let d = out.fileHandleForReading.readDataToEndOfFile()
+                    p.waitUntilExit()
+                    return p.terminationStatus == 0 ? d : nil
+                }.value
+            }
+            func made() async -> Share? { try? await n.shares(nas, of: path, on: mac).first }
+            func sheet(_ s: Desk.Sheet) async -> NSWindow? {
+                desk.sheet = s
+                for _ in 0..<20 where w.attachedSheet == nil { await wait(0.3) }
+                await wait(2.5)
+                return w.attachedSheet
+            }
+            func close() async {
+                desk.sheet = nil
+                for _ in 0..<10 where w.attachedSheet != nil { await wait(0.3) }
+                await wait(0.5)
+            }
+            for _ in 0..<20 where (try? await n.list(mac, "Documents"))?.entries.isEmpty != false { await wait(0.5) }
+            let e = try await n.list(mac, "Documents").entries.first { $0.path == path }!
+            UserDefaults.standard.set(false, forKey: "grid")
+            try await n.rename(to: "MacBook") // the lines stand elsewhere under a long name
+            await m.refresh()
+
+            guard let s = await sheet(.share(mac, e)) else { return check(false, "the sheet opens") }
+            try await both("50-link-of-this-mac")
+            Hands.press(s, make)
+            await until("a link to a file of this Mac is made on the server") { await made() != nil }
+            await wait(2)
+            try await both("51-link-made")
+            guard let l = await made() else { return }
+            check(l.url.hasPrefix(server) && l.onDevice == mac, "it has the server's address: \(l.url)")
+            check(((try? await n.shares(mac, of: path)) ?? [l]).isEmpty, "and none was made on the Mac")
+            let got = await curl(l.url + "/raw")
+            check(got == want, "curl gets the file with it: \(got?.count ?? -1) of \(want.count) bytes")
+            await close()
+            desk.trail.visit(.files, .folder(Spot(device: mac, path: "Documents")))
+            await wait(2.5)
+            check(m.links(mac, e) == 1, "the file has the mark of a link")
+            try await both("52-file-with-link")
+            desk.trail.visit(.links)
+            await wait(3)
+            try await both("53-links")
+            desk.trail.visit(.links, .link(nas, l.id))
+            await wait(3)
+            try await both("54-link-page")
+            _ = await sheet(.share(mac, e))
+            check(await made()?.id == l.id, "the sheet makes no other one")
+            await close()
+            var c = ShareChange()
+            c.revoked = true
+            _ = try await n.change(nas, l.id, c)
+            check(await curl(l.url + "/raw") == nil, "turned off, it opens no more")
+            try await n.deleteLink(nas, l.id)
+
+            // one that an older version made on the Mac itself
+            c = ShareChange()
+            (c.expiresHours, c.maxDownloads, c.note) = (24, 5, "For the weekend")
+            let old = try await n.makeLink(mac, path, c)
+            check(old.opens != .anywhere, "a link of the Mac's own: \(old.url)")
+            _ = await sheet(.share(mac, e))
+            try await both("55-old-link")
+            if let s = w.attachedSheet { Hands.press(s, NSPoint(x: 134, y: s.frame.height - 234)) } // Make a Link That Opens Anywhere
+            await until("the sheet makes a better one") { await made() != nil }
+            await wait(2)
+            try await both("56-new-link")
+            let new = await made(), was = try await n.shares(mac).first { $0.id == old.id }
+            check(new?.expires == old.expires && new?.maxDownloads == 5 && new?.note == "For the weekend", "it ends as the old one would: \(new?.maxDownloads ?? -1)")
+            check(was?.on == false, "the old one is off")
+            if let new {
+                check(await curl(new.url + "/raw") == want, "curl gets the file with the new one")
+                try await n.deleteLink(nas, new.id)
+            }
+            await close()
+            try await n.deleteLink(mac, old.id)
+            await m.readFar()
+        }
+
         // MARK: with the mouse and the keys
 
-        private static func hands(_ m: Model, _ end: Ending) async throws {
-            Hands.watch()
-            let kept = Hands.keepDrags(), env = ProcessInfo.processInfo.environment
-            check(kept || Hands.may, "drags can be tried in one way or the other")
-            if !kept { print("not tried: what a drag holds, because this macOS begins one in another way") }
+        /// Every kind of file of ci/view, opened as a person does.
+        private static func see(_ m: Model) async throws {
+            guard try await signedIn(m) != nil else { return check(false, "there is Atlas") }
+            UserDefaults.standard.set(false, forKey: "beside")
+            let desk = Desk(), w = window(Root(desk: desk).environment(\.model, m))
+            await See.run(m, desk, out)
+            w.close()
+        }
+
+        /// Signs in, unless the tour did it already, and waits for the other device.
+        private static func signedIn(_ m: Model) async throws -> String? {
+            let env = ProcessInfo.processInfo.environment
             for _ in 0..<20 where m.state == nil { await wait(0.5) }
-            if m.state?.phase != .ready, let code = env["TOUR_CODE"], let server = env["NETSPLINE_SERVER"] { // the tour did it already, unless this is all of it
+            if m.state?.phase != .ready, let code = env["TOUR_CODE"], let server = env["NETSPLINE_SERVER"] {
                 try await m.calls.useServer(server)
                 try await m.calls.join(code: code)
                 for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
@@ -384,7 +499,124 @@
             for _ in 0..<60 where m.state?.phase != .ready { await wait(0.5) }
             await m.refresh()
             for _ in 0..<40 where m.devices.first(where: { $0.name == "Atlas" })?.online != true { await wait(0.5) }
-            guard let nas = m.devices.first(where: { $0.name == "Atlas" })?.id, let mac = m.state?.device.id else { return check(false, "there is Atlas") }
+            return m.devices.first { $0.name == "Atlas" }?.id
+        }
+
+        /// Show in Folder: from a link, to the last of thousands, to what is gone, and what is on
+        /// the screen while it lights up. The screen itself is taken, so with somebody signed in at it.
+        private static func jumps(_ m: Model) async throws {
+            Hands.watch()
+            guard let nas = try await signedIn(m) else { return check(false, "there is Atlas") }
+            let n = m.calls
+            print("  Reduce Motion is", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "on, so it only fades" : "off, so it lights up twice")
+            try await n.makeFolder(nas, "Documents/Jump")
+            UserDefaults.standard.set(true, forKey: "setup")
+            UserDefaults.standard.set(false, forKey: "beside")
+            let desk = Desk(), w = window(Root(desk: desk).environment(\.model, m)), screen = NSScreen.screens[0]
+            w.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX, y: screen.visibleFrame.maxY - w.frame.height))
+            w.level = .floating
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
+            w.makeKeyAndOrderFront(nil)
+            await wait(1)
+            if !NSApp.isActive, Hands.may { await Hands.tap(w.convertPoint(toScreen: NSPoint(x: 500, y: 120))) }
+            func camera(_ name: String, _ more: [String]) {
+                let p = Process(), f = w.frame
+                (p.executableURL, p.arguments) = (URL(filePath: "/usr/sbin/screencapture"), ["-x"] + more + ["-R\(Int(f.minX)),\(Int(screen.frame.maxY - f.maxY)),\(Int(f.width)),\(Int(f.height))", out.appending(path: name).path])
+                try? p.run()
+            }
+            /// Pictures of the next moments, by when each was begun.
+            func film(_ name: String) {
+                camera(name + ".mov", ["-v", "-V6"])
+                Task { for i in 0..<24 { camera("\(name)-\(String(format: "%04d", i * 130)).png", []); try? await Task.sleep(for: .milliseconds(130)) } }
+            }
+            func glows() -> Int { Hands.views(w.contentView!.superview!).count { $0 is Glow } }
+            func chosen(_ what: String, _ path: String, _ folder: String, _ grid: Bool) async {
+                var glowed = 0, there = false
+                for _ in 0..<120 {
+                    there = desk.picked.entries.map(\.path) == [path] && desk.trail.here.stop == .folder(Spot(device: nas, path: folder))
+                    glowed = max(glowed, glows())
+                    if there, grid || glowed > 0 { break }
+                    await wait(0.05)
+                }
+                check(there, "\(what): it is chosen in the folder above: \(desk.picked.entries.map(\.path))")
+                if !grid {
+                    check(glowed == 1, "\(what): its row lights up: \(glowed)")
+                    if let t = Hands.table(w), t.selectedRow >= 0 {
+                        let r = t.rect(ofRow: t.selectedRow), v = t.visibleRect
+                        check(v.contains(r), "\(what): in view, row \(t.selectedRow) of \(t.numberOfRows), \(Int(r.midY - v.minY)) of \(Int(v.height))")
+                        check(w.firstResponder === t, "\(what): with the keys on it")
+                    } else { check(false, "\(what): a row is chosen") }
+                }
+                await wait(2)
+                check(glows() == 0, "\(what): and it ends")
+            }
+            let photos = Stop.folder(Spot(device: nas, path: "Photos"))
+            let link = try await n.shares(nas).first { $0.path == "Photos/Canada 2026" }
+            for grid in [false, true] {
+                let as_ = grid ? "icons" : "the list"
+                UserDefaults.standard.set(grid, forKey: "grid")
+                NSApp.appearance = NSAppearance(named: grid ? .darkAqua : .aqua)
+                desk.trail.visit(.links, link.map { .link(nas, $0.id) })
+                await wait(4)
+                camera("60-link-\(grid ? "icons" : "list").png", [])
+                await wait(1)
+                film("61-from-link-\(grid ? "icons" : "list")")
+                await wait(0.6)
+                // where the button is depends on what stands above it, so the pointer looks for it
+                if Hands.may {
+                    for y in stride(from: 40.0, to: 240, by: 24) where desk.trail.here.stop != photos { await Hands.tap(w.convertPoint(toScreen: NSPoint(x: 460, y: y))) }
+                    check(desk.trail.here.stop == photos, "\(as_): the pointer finds Show in Folder on the page of the link")
+                } else { print("not tried: the button on the page of a link, because this Mac doesn't let a program move the pointer") }
+                if desk.trail.here.stop != photos { desk.show(nas, ["Photos/Canada 2026"]) }
+                await chosen("\(as_), from a link to a folder", "Photos/Canada 2026", "Photos", grid)
+
+                await wait(5) // the film before this one ends
+                film("62-many-\(grid ? "icons" : "list")")
+                await wait(0.6)
+                desk.show(nas, ["Photos/Camera uploads/IMG_3001.jpg"])
+                await chosen("\(as_), one of 5000", "Photos/Camera uploads/IMG_3001.jpg", "Photos/Camera uploads", grid)
+                await wait(4)
+                camera("63-after-\(grid ? "icons" : "list").png", [])
+                await wait(1)
+
+                desk.trail.back()
+                await wait(1)
+                desk.trail.ahead()
+                var again = 0
+                for _ in 0..<30 { again = max(again, glows()); await wait(0.05) }
+                check(again == 0 && desk.jump == nil && desk.picked.entries.isEmpty, "\(as_): coming back it isn't pointed at again")
+
+                // a shared folder itself: the list of the device's folders
+                desk.show(nas, ["Photos"])
+                await chosen("\(as_), a folder that is shared", "Photos", "", grid)
+
+                // in the folder on screen, and one that went away since
+                let f = "Documents/Jump/\(grid ? "a" : "b").txt"
+                try await n.copy(from: nas, "Documents/Budget 2027.txt", to: nas, f)
+                for _ in 0..<20 where ((try? await n.list(nas, "Documents/Jump"))?.entries.contains { $0.path == f }) != true { await wait(0.3) }
+                desk.show(nas, [f])
+                await chosen("\(as_), a new file", f, "Documents/Jump", grid)
+                desk.trail.visit(.files)
+                await wait(1)
+                _ = try await n.delete(nas, [f])
+                m.trouble = nil
+                desk.show(nas, [f])
+                for _ in 0..<40 where m.trouble == nil { await wait(0.1) }
+                check(m.trouble?.contains("isn’t in this folder any more") == true && desk.trail.here.stop == .folder(Spot(device: nas, path: "Documents/Jump")), "\(as_): of one that is gone it says so: \(m.trouble ?? "nothing")")
+                m.trouble = nil
+                await wait(1)
+            }
+            _ = try? await n.delete(nas, ["Documents/Jump"])
+            await wait(1)
+        }
+
+        private static func hands(_ m: Model, _ end: Ending) async throws {
+            Hands.watch()
+            let kept = Hands.keepDrags(), env = ProcessInfo.processInfo.environment
+            check(kept || Hands.may, "drags can be tried in one way or the other")
+            if !kept { print("not tried: what a drag holds, because this macOS begins one in another way") }
+            guard let nas = try await signedIn(m), let mac = m.state?.device.id else { return check(false, "there is Atlas") }
             let n = m.calls, tmp = URL.temporaryDirectory.appending(path: UUID().uuidString), home = "Documents/Hands", at = Spot(device: nas, path: home)
             func dir(_ s: String) throws -> URL {
                 let u = tmp.appending(path: s + " " + UUID().uuidString.prefix(4))
@@ -400,6 +632,10 @@
             func until(_ what: String, _ f: () async -> Bool) async {
                 for _ in 0..<16 { if await f() { return check(true, what) }; await wait(0.5) }
                 check(false, what)
+            }
+            if CommandLine.arguments.contains("links") {
+                let desk = Desk()
+                return try await links(m, desk, window(Root(desk: desk).environment(\.model, m)), nas, mac)
             }
             _ = try? await n.delete(nas, [home])
             try await n.makeFolder(nas, home)
@@ -630,6 +866,8 @@
                 QLPreviewPanel.shared().orderOut(nil)
                 await wait(1)
             }
+
+            try await links(m, desk, w, nas, mac)
 
             // a sheet can always be closed, and doesn't keep the app
             let gone = Entry(path: home + "/not there.txt", mtime: .now), make = NSPoint(x: 407, y: 32), cancel = NSPoint(x: 314, y: 32)

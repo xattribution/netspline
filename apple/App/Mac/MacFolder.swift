@@ -24,6 +24,10 @@
         @State private var ending: [Entry]?
         @FocusState private var focus: Bool
         @AppStorage("grid") private var grid = false
+        @State private var landing = Landing()
+        @State private var rows = Rows()
+        /// An icon that goes to the middle.
+        @State private var aim: String?
 
         private var now: Listing? { listing ?? model.seen[spot] }
         private var entries: [Entry] { sorted.all }
@@ -49,6 +53,7 @@
         }
 
         private var above: String {
+            guard !spot.path.isEmpty else { return "" }
             let folders = spot.path.split(separator: "/").dropLast().map(String.init)
             return ([model.name(spot.device)] + folders).joined(separator: " / ")
         }
@@ -83,20 +88,32 @@
                 }
                 .overlay { if over { RoundedRectangle(cornerRadius: 10).strokeBorder(.tint, lineWidth: 3).padding(4).allowsHitTesting(false) } }
                 .taking(writable, over: $over, row: grid ? nil : { n in entries.indices.contains(n) && entries[n].dir ? { put($0, entries[n]) } : nil }) { model.put($0, into: spot, undo: undo) }
-                .navigationTitle(spot.name)
+                .navigationTitle(model.title(spot))
                 .navigationSubtitle(above)
                 .toolbar { tools }
                 .onAppear { if listing == nil, let l = model.seen[spot] { arrange(l) } }
                 .task(id: model.news) { await read() }
                 .task { await patience() }
+                .onChange(of: desk.jump, initial: true) {
+                    guard landing.take(desk, spot) else { return }
+                    land()
+                    if listing != nil { Task { await read() } }
+                }
                 .onChange(of: order) { arrange() }
                 .task(id: grid) { // the view that takes the keys is another one then
                     try? await Task.sleep(for: .milliseconds(50))
                     focus = true
                 }
-                .onChange(of: chosen, initial: true) { tell() }
+                .onChange(of: chosen, initial: true) {
+                    tell()
+                    if !landing.lit.isEmpty, chosen.isDisjoint(with: landing.lit) { rows.dark() }
+                }
                 .onDisappear { if desk.clip?.spot == spot { desk.clip = nil } }
-                .onChange(of: entries) { tell() }
+                .onChange(of: entries) {
+                    tell()
+                    land()
+                    if !landing.lit.isEmpty { rows.follow { id in entries.firstIndex { $0.id == id } } }
+                }
                 .onChange(of: writable) { tell() }
         }
 
@@ -113,7 +130,7 @@
             }
             if !es.isEmpty { a.look = { desk.look.toggle(model, spot.device, es) } }
             if model.device(spot.device)?.this == true || model.state?.drive?.on == true { a.finder = { model.reveal(spot.device, es.isEmpty ? [Entry(path: spot.path, dir: true, mtime: .now)] : es) } }
-            a.above = { spot.path.contains("/") ? go(.folder(spot.above)) : desk.trail.visit(.device(spot.device)) }
+            a.above = { spot.path.isEmpty ? desk.trail.visit(.files) : spot.path.contains("/") ? go(.folder(spot.above)) : desk.trail.visit(.device(spot.device)) }
             return a
         }
 
@@ -134,6 +151,7 @@
                 // a row that takes something itself makes the table refuse it everywhere else, so taking() finds the row
                 ForEach(entries) { e in TableRow(e).draggable(carried(e)) }
             }
+            .background { RowsAnchor(rows: rows) }
             .contextMenu(forSelectionType: String.self) { menu($0) } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { open(e) } }
         }
 
@@ -142,7 +160,7 @@
             if es.isEmpty {
                 Button("New Folder", systemImage: "folder.badge.plus") { newFolder() }.disabled(!writable)
                 Button("Upload Files…", systemImage: "document.badge.arrow.up") { picking = true }.disabled(!writable)
-            } else { EntryMenu(device: spot.device, entries: es, write: writable, link: links) }
+            } else { EntryMenu(device: spot.device, entries: es, write: writable, link: links, top: spot.path.isEmpty) }
         }
 
         // MARK: icons
@@ -157,7 +175,7 @@
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 60), spacing: 14, alignment: .top), count: columns), spacing: 18) {
                         ForEach(entries) { e in
-                            IconCell(device: spot.device, entry: e, chosen: chosen.contains(e.id), renaming: $renaming) { rename(e, $0) }
+                            IconCell(device: spot.device, entry: e, chosen: chosen.contains(e.id), lit: landing.lit.contains(e.id), renaming: $renaming) { rename(e, $0) }
                                 .draggable(containerItemID: e.id)
                                 .modifier(Into(on: e.dir && writable) { put($0, e) })
                                 .onTapGesture(count: 2) { open(e) }
@@ -173,6 +191,14 @@
                 .dragContainer(for: Carried.self) { ids in entries.filter { ids.contains($0.id) }.map(carried) }
                 .dragContainerSelection(Array(chosen))
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+                .task(id: aim) {
+                    guard let aim else { return }
+                    scroll.scrollTo(aim, anchor: .center)
+                    try? await Task.sleep(for: .milliseconds(80)) // the icons above had only a guessed height
+                    guard !Task.isCancelled else { return }
+                    scroll.scrollTo(aim, anchor: .center)
+                    self.aim = nil
+                }
                 .onChange(of: typed.text) { if let last, !typed.text.isEmpty { scroll.scrollTo(last) } }
                 .focusable()
                 .focusEffectDisabled()
@@ -238,8 +264,28 @@
                     Button("Receive Files Here…", systemImage: "tray.and.arrow.down") { desk.sheet = .receive(spot) }.disabled(!writable)
                 }
                 .menuIndicator(.hidden)
-                Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, picked.first ?? Entry(path: spot.path, dir: true, mtime: .now)) }.disabled(!links || chosen.count > 1)
+                Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, picked.first ?? Entry(path: spot.path, dir: true, mtime: .now)) }.disabled(!links || chosen.count > 1 || spot.path.isEmpty && chosen.isEmpty)
                 Button("Delete", systemImage: "trash") { delete(picked) }.disabled(!writable || chosen.isEmpty)
+            }
+        }
+
+        // MARK: what someone came for
+
+        /// Points at it once it is in the list: in the middle, chosen, with the keys on it, and lit for a moment.
+        private func land() {
+            guard sorted.known else { return }
+            let there = landing.found(entries)
+            guard let first = there.first else { return }
+            (chosen, last, renaming, focus) = (Set(there), first, nil, true)
+            if grid { aim = first }
+            Task {
+                if grid { try? await Task.sleep(for: .milliseconds(200)) } else if let t = await rows.ready(entries.count) {
+                    func row(_ id: String) -> Int? { entries.firstIndex { $0.id == id } }
+                    if let i = row(first) { rows.middle(i, t) }
+                    try? await Task.sleep(for: .milliseconds(100)) // the keys come to it, and with them its color
+                    rows.light(Dictionary(uniqueKeysWithValues: there.compactMap { id in row(id).map { (id, $0) } }), t)
+                }
+                landing.light(there)
             }
         }
 
@@ -257,11 +303,12 @@
             do {
                 let l = try await model.calls.list(spot.device, spot.path)
                 if !why.isEmpty { why = "" }
+                if let s = landing.read(l.entries) { model.trouble = s }
                 if l == listing, sorted.known { return }
                 listing = l
                 model.saw(spot, l)
                 arrange(l)
-            } catch is CancellationError {} catch { if now == nil { why = error.localizedDescription } }
+            } catch is CancellationError {} catch { if now == nil { why = error.localizedDescription } else if let s = landing.old(model.name(spot.device)) { model.trouble = s } }
         }
 
         /// Says so when a device takes long, and goes on waiting for it.
@@ -345,6 +392,7 @@
     }
 
     private struct NameCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         @Binding var renaming: String?
@@ -355,7 +403,7 @@
                 Picture(device: device, entry: entry, small: true)
                 if renaming == entry.id { NameField(name: entry.name, dir: entry.dir, done: done) { renaming = nil } } else {
                     Text(entry.name).lineLimit(1).truncationMode(.middle)
-                    if entry.shared > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
+                    if model.links(device, entry) > 0 { Image(systemName: "link").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Has a link") }
                     Spacer(minLength: 0)
                     Coming(device: device, entry: entry).controlSize(.small)
                 }
@@ -398,9 +446,11 @@
     }
 
     private struct IconCell: View {
+        @Environment(\.model) private var model
         let device: String
         let entry: Entry
         let chosen: Bool
+        let lit: Bool
         @Binding var renaming: String?
         let done: (String) -> Void
 
@@ -408,13 +458,14 @@
             VStack(spacing: 6) {
                 Picture(device: device, entry: entry, large: true)
                     .aspectRatio(4 / 3, contentMode: .fit)
+                    .modifier(Lit(on: lit))
                     .padding(4)
                     .background { if chosen { RoundedRectangle(cornerRadius: 14).fill(.fill.secondary) } }
                     .overlay(alignment: .bottomTrailing) { Coming(device: device, entry: entry).padding(8) }
                 if renaming == entry.id { NameField(name: entry.name, dir: entry.dir, done: done) { renaming = nil } } else {
                     HStack(spacing: 4) {
                         Text(entry.name).lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
-                        if entry.shared > 0 { Image(systemName: "link").font(.footnote).accessibilityLabel("Has a link") }
+                        if model.links(device, entry) > 0 { Image(systemName: "link").font(.footnote).accessibilityLabel("Has a link") }
                     }
                     .font(.callout)
                     .padding(.horizontal, 6).padding(.vertical, 2)

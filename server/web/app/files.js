@@ -1,9 +1,9 @@
 // Files: every device's folders, one folder, search over all devices, and what was deleted.
 import { APP, h, put, icon, api, btn, iconBtn, segmented, menu, store, empty, peerURL, post, plural, size, when, base, parent, toast, confirm, $, say, kindOf, ago, cap, select } from './util.js';
-import { S, devices, device, reachable, offers, linkWords, lastSeen, nameOf, go, href, fileHref, refresh, inOrder } from './state.js';
+import { S, devices, device, reachable, offers, linkWords, lastSeen, nameOf, go, href, fileHref, refresh, inOrder, route } from './state.js';
 import { cache, load, warm, onChange, changed } from './cache.js';
 import { FileList, plainRow, skeleton, ghosts, thumb } from './list.js';
-import { fileMenu, newFolder, remove, rename, moveTo, moveInto, copyInto, download } from './actions.js';
+import { fileMenu, placeMenu, newFolder, remove, rename, moveTo, moveInto, copyInto, download } from './actions.js';
 import { shareSheet } from './share.js';
 import { openViewer, closeViewer } from './viewer.js';
 import { chooseFiles, onSent, drag } from './uploads.js';
@@ -44,11 +44,11 @@ export function filesScreen(main) {
   function show(r, { restore }) {
     back = location.hash;
     const [dev, ...segs] = r.parts, path = segs.join('/');
-    const open = r.q.get('open');
-    if (cur && cur.dev === dev && cur.path === path && view) { view.viewer?.(open); if (!open) view.see?.(r.q.get('see')); return; }
+    const open = r.q.get('open'), at = r.q.getAll('at');
+    if (cur && cur.dev === dev && cur.path === path && view) { view.viewer?.(open); if (!open) view.see?.(r.q.get('see')); if (at.length) view.jump?.(at); return; }
     const n = ++seq;
     const done = () => { bar.hidden = true; };
-    const place = v => { view?.leave?.(); view = v; cur = { dev, path }; done(); page.to(restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); };
+    const place = v => { closeViewer(true); view?.leave?.(); view = v; cur = { dev, path }; done(); page.to(restore); v.after?.(restore); document.title = `${title()} \u2013 ${APP}`; if (open) v.viewer?.(open); else if (r.q.get('see')) v.see?.(r.q.get('see')); else if (at.length) v.jump?.(at, !known); };
     if (!dev) { place(home(head, body)); return; }
     const d = device(dev);
     if (!d) { place(plain('Files', empty('That device isn\u2019t on your account any more', '', btn('Show all files', () => go(href('files')), { cls: 'primary' })))); return; }
@@ -83,7 +83,7 @@ export function filesScreen(main) {
       if (!cur) return;
       const d = device(cur.dev);
       // a device that came back shows its files without being asked
-      if (view.kind === 'plain' && d && offers(d) && reachable(d) && !view.tried) { cur = null; const r = { parts: location.hash.replace(/^#\/?/, '').split('?')[0].split('/').slice(1).map(decodeURIComponent), q: new URLSearchParams() }; show(r, { restore: 0 }); view && (view.tried = true); return; }
+      if (view.kind === 'plain' && d && offers(d) && reachable(d) && !view.tried) { cur = null; show(route(), { restore: 0 }); view && (view.tried = true); return; }
       view.update?.();
     },
   };
@@ -144,7 +144,7 @@ function home(head, body) {
     parts.clear();
     const me = ds.find(d => d.this)?.id;
     fav.hidden = !favorites().length && !favoritesComing();
-    put(fav, h('h2', {}, 'Favorites'), h('div', { class: 'section folders' }, ghosts(favoritesComing()), favorites().map(e => { const to = e.dir ? fileHref(me, e.path) : fileHref(me, parent(e.path), { open: e.name }); return plainRow(me, e, { href: to, open: () => go(to) }); })));
+    put(fav, h('h2', {}, 'Favorites'), h('div', { class: 'section folders' }, ghosts(favoritesComing()), favorites().map(e => { const to = e.dir ? fileHref(me, e.path) : fileHref(me, parent(e.path), { open: e.name }); const el = plainRow(me, e, { href: to, open: () => go(to) }); el.oncontextmenu = placeMenu(me, e, () => go(to)); return el; })));
     put(body, recent, fav, h('div', { class: 'homes' }, ds.filter(offers).map(d => { const p = part(d); parts.set(d.id, p); return p.el; })),
       ds.length < 2 && h('div', { class: 'alone' }, btn('Add device', () => addDevice(), { ic: 'plus' })));
     if (had && document.activeElement === document.body) body.querySelector(`a[href="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
@@ -173,7 +173,7 @@ async function latest(box) {
   if (rows.length < 8) try { rows.push(...(await api('/api/search?' + new URLSearchParams({ sort: 'newest', after: since, limit: 40 }))).entries.filter(e => !e.dir && !rows.some(c => c.path === e.path)).slice(0, 8 - rows.length).map(e => ({ ...e, ts: e.mtime }))); } catch { /* what arrived is enough */ }
   news = () => rows.map(c => {
     const e = entryOf(c), to = fileHref(dev, parent(c.path), { open: e.name });
-    return h('li', { class: 'tile' }, thumb(dev, e), h('a', { class: 'fname', href: to }, e.name), h('span', { class: 'note' }, cap(ago(c.ts))));
+    return h('li', { class: 'tile', oncontextmenu: placeMenu(dev, e, () => go(to)) }, thumb(dev, e), h('a', { class: 'fname', href: to }, e.name), h('span', { class: 'note' }, cap(ago(c.ts))));
   });
   show(news());
 }
@@ -259,8 +259,28 @@ function folder(head, body, d, path, first) {
     body.classList.toggle('off', !on);
   }
   const same = (a, b) => a.length === b.length && a.every((x, i) => x.path === b[i].path && x.size === b[i].size && x.mtime === b[i].mtime && x.shared === b[i].shared);
-  const fresh = v => { const eq = same(v.entries, data.entries) && v.canWrite === data.canWrite; data = v; list.on.drop = v.canWrite; dropZone(); if (!eq) redraw(); if (seen && !v.entries.some(e => e.name === seen)) go(fileHref(dev, path), true); };
-  const again = () => load(dev, path).then(v => !dead && fresh(v)).catch(() => {});
+  // land points at what someone came for as soon as it is in the list. how: 'read' when the list
+  // is what the device just said, 'old' when it can't be asked.
+  let wanted = null;
+  function land(how) {
+    if (!wanted) return;
+    const names = wanted, es = data.entries.filter(e => names.includes(e.name)), one = names.length === 1;
+    if (es.length) { wanted = null; list.jump(es.map(e => e.path)); return; }
+    if (!how) return;
+    wanted = null;
+    toast(how === 'read' ? (one ? `${names[0]} isn\u2019t in this folder any more` : 'Those files aren\u2019t in this folder any more')
+      : `${one ? `${names[0]} isn\u2019t` : 'Those files aren\u2019t'} in this list, which may be out of date because ${d.name} can\u2019t be reached.`);
+  }
+  const fresh = v => {
+    // the list from before had it, the device doesn't: that is said as well
+    const read = v.at !== data.at, j = read && list.jumped?.path;
+    if (j && !v.entries.some(e => e.path === j)) { list.jumped = null; wanted = [base(j)]; }
+    const eq = same(v.entries, data.entries) && v.canWrite === data.canWrite; data = v; list.on.drop = v.canWrite; dropZone();
+    if (!eq) { redraw(); list.center(); }
+    land(read && 'read');
+    if (seen && !v.entries.some(e => e.name === seen)) go(fileHref(dev, path), true);
+  };
+  const again = () => load(dev, path).then(v => !dead && fresh(v)).catch(() => !dead && land('old'));
   let dead = false;
   const unwatch = onChange((dv, p, read) => { if (dv !== dev || p !== path) return; const c = cache.get(dev, path); if (c) fresh(c); if (read) again(); });
   const dropZone = () => { if (data.canWrite && live()) { body.dataset.drop = path; body.dataset.dev = dev; } else { delete body.dataset.drop; delete body.dataset.dev; } };
@@ -271,7 +291,14 @@ function folder(head, body, d, path, first) {
   redraw(false);
   let wasLive = live();
   return {
-    kind: 'folder', fresh, stale: status,
+    kind: 'folder', fresh, stale: () => { status(); land('old'); },
+    // jump: names of what someone came for. read: the list just came from the device.
+    jump(names, read) {
+      wanted = names;
+      go(fileHref(dev, path), true); // pointed at once, so not again on the way back
+      land(read ? 'read' : live() ? '' : 'old');
+      if (!read && live()) again();
+    },
     update() { status(); dropZone(); const now = live(); if (now !== wasLive) { wasLive = now; tools(); if (now) again(); } },
     viewer(name) {
       if (!name) { closeViewer(true); return; }

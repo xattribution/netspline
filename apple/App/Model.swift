@@ -29,8 +29,11 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
     private(set) var silent: [String: String] = [:]
     private(set) var latest: [Found]? = UserDefaults.standard.data(forKey: "latest").flatMap { try? JSONDecoder().decode([Found].self, from: $0) }
     private(set) var favorites: [Found] = []
-    /// The devices whose links can be for certain people.
-    private(set) var limits: [String: LinkPeople] = [:]
+    /// What links made on a device can do.
+    private(set) var powers: [String: LinkPowers] = [:]
+    /// The working links that a server has to files on other devices, which don't know of them.
+    private(set) var far: [Spot: Int] = [:]
+    @ObservationIgnored private var farRead = Date.distantPast
     /// Folders seen before are there at once.
     @ObservationIgnored var seen: [Spot: Listing] = [:]
     @ObservationIgnored private var heard: [String: Device] = [:]
@@ -107,8 +110,9 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
                 let c = (try? await calls.copies()) ?? copies
                 if c != copies { copies = c }
                 await readAsks()
+                if Date.now.timeIntervalSince(farRead) > 120 { await readFar() }
             } else if s.phase != .check {
-                (copies, receives, asks, seen, tops, latest, favorites, heard, limits) = ([], [], [], [:], [:], nil, [], [:], [:])
+                (copies, receives, asks, seen, tops, latest, favorites, heard, powers, far) = ([], [], [], [:], [:], nil, [], [:], [:], [:])
                 writing?.cancel()
                 Memory.drop()
             }
@@ -177,9 +181,46 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
         } catch is CancellationError {} catch { silent[id] = error.localizedDescription }
     }
 
-    func readLimits(_ id: String) async {
-        let p = await calls.linkPeople(id)
-        if p != limits[id], !Task.isCancelled { limits[id] = p }
+    /// The devices whose links can be for certain people.
+    func limits(_ id: String) -> LinkPeople? { powers[id]?.people }
+
+    /// False when the device didn't answer.
+    @discardableResult
+    func readLimits(_ id: String) async -> Bool {
+        guard let p = try? await calls.linkPowers(id) else { return false }
+        if p != powers[id], !Task.isCancelled { powers[id] = p }
+        return true
+    }
+
+    /// Where links to what is on a device are made: on one's own server, whose address opens
+    /// anywhere, or else on the device itself.
+    func linkPlace(_ device: String) async throws -> String {
+        if let c = devices.carrier, c.id != device {
+            guard await readLimits(c.id) else { throw NetsplineError("\(c.name) didn’t answer. Links are made there.") }
+            if powers[c.id]?.devices == true { return c.id }
+        }
+        await readLimits(device)
+        return device
+    }
+
+    /// Whether the server could make a link that opens in more places than this one.
+    func better(than s: Share, on device: String) -> Bool {
+        guard let c = devices.carrier, c.id != device, let p = powers[c.id] else { return false }
+        return s.mode == "link" && s.on && s.onDevice.isEmpty && s.opens != .anywhere && p.devices && p.opens == .anywhere
+    }
+
+    /// How many links work for something, the server's included.
+    func links(_ device: String, _ e: Entry) -> Int { e.shared + (far[Spot(device: device, path: e.path)] ?? 0) }
+
+    func readFar() async {
+        guard let c = devices.carrier, c.online else { return }
+        farRead = .now
+        if let ss = try? await calls.shares(c.id) { know(far: ss) }
+    }
+
+    func know(far all: [Share]) {
+        let new = Dictionary(all.filter { $0.on && $0.mode == "link" && !$0.onDevice.isEmpty }.map { (Spot(device: $0.onDevice, path: $0.path), 1) }, uniquingKeysWith: +)
+        if new != far { far = new }
     }
 
     private func keep(latest: [Found]) {

@@ -7,16 +7,40 @@ One SwiftUI code base in Apple's own controls. iOS 26, iPadOS 26 and macOS 26 or
 | `NetsplineKit/` | The calls of the app (the same that `server/web/app` makes) as Swift functions. `Netspline` is what screens use. Below it is a `Wire`: `Inside` or `Program` |
 | `App/` | The screens and the model. `Engine.swift` is the only file that knows which of the two it is. `Desk.swift` is what one window shows and where it can go. `Memory.swift` keeps what was seen for the next start and for times without a connection. `Phone/` is only for iPhone and iPad: photo backup, time in the background, Quick Look and the player. `Mac/` is only for the Mac: the window with its sidebar, table, icons and preview, menus, settings, first start, menu bar item, drag and drop |
 | `Share/`, `Handover/` | Netspline in the share sheet of other apps, and what it and the app leave for each other |
-| `Netspline.xcodeproj` | The targets **Netspline** (iPhone and iPad, `com.netspline.app`), **Netspline Share** (`com.netspline.app.share`, inside it), **Netspline Mac** (`com.netspline.desktop`) and **UITests**. New files in these folders belong to them by themselves |
+| `Finder/`, `NetsplineKit/Sources/NetsplineFiles` | Netspline under Locations in Finder: an extension that is only a name, and what it does, in the package so that it can be tested. `App/Mac/Location.swift` adds and removes the location |
+| `Netspline.xcodeproj` | The targets **Netspline** (iPhone and iPad, `com.netspline.app`), **Netspline Share** (`com.netspline.app.share`, inside it), **Netspline Mac** (`com.netspline.desktop`), **Netspline Files** (`com.netspline.desktop.files`, inside it) and **UITests**. New files in these folders belong to them by themselves |
 | `../server/lib.go` | The program as a library, only in builds with the tag `applib` |
 
 **iPhone and iPad** have the program inside the app (`Inside`). A call goes straight to the handler, without a port that other apps could reach and that would die whenever the system suspends the app.
 
 Which way leads to a device, over the home network, Tailscale, another VPN or the server, is the program's business on both (`ways.go`). `Moves` hears from the system when the network changes and tells it, so it needn't look every two seconds and also notices another network with the same address.
 
-**The Mac** has it as a process of its own next to the app (`Program`), with the folders and the drive in Finder, as the app before had.
+**The Mac** has it as a process of its own next to the app (`Program`), with the folders and the files of the other devices.
 
-On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise it only shows a copy in Quick Look, because a change made to a copy would be lost.
+## Looking at files
+
+On the Mac a double click opens the file itself where there is one: in a folder of this Mac, or in the drive when it is on. Otherwise the app shows it, because a change made to a copy would be lost.
+
+- **Photos** come as large as the screen first, made by the device that has them. On the Mac they are in Quick Look. The iPhone has a viewer of its own (`Phone/Album.swift`) that fetches the file itself when someone goes close, or at once when the connection costs nothing.
+- **Films and sound** (`Film.swift`) go to the system's player, which asks for the parts it needs. What it can't open, such as MKV, comes in pieces from the device, as HLS. The player fetches those over HTTP only, so `Relay` in NetsplineKit answers at 127.0.0.1 for as long as the film is open, under an address nobody else on the device can guess. The sound tracks and subtitles of the film are in the player's own menu, also those of files next to it. On the Mac films have a window (`Mac/Screen.swift`).
+- **Documents** go to Quick Look. `Shown.swift` says what stands for a file there when Quick Look doesn't know it: archives, books and some documents are a page the device makes, and a text of an unknown kind gets a name that says it is text.
+- What none of this shows is handed to the app the Mac has for it, as a copy that can't be changed, or to the share sheet on an iPhone. Programs and scripts never are.
+
+`apple/see.sh DIR mac` and `apple/see.sh DIR "iPhone 18 Pro"` open a file of every kind and write down what was on screen, how long it took, and a picture of each. `ci/view/samples.py` makes the files.
+
+## The location in Finder
+
+The system starts the extension when it needs it and ends it as it likes, so the extension keeps nothing except the way to the program (`Hand.swift`). `Files.swift` answers the calls of `NSFileProviderReplicatedExtension`, `Lister.swift` lists folders and changes, `Line.swift` talks to the program. How the program's side works is in `docs/CONNECT.md`.
+
+- When the app quits, it disconnects the location, and Finder shows why at the top of its window. When the app isn't there for another reason, such as a crash, and a person opens something that has to be fetched, the extension starts it.
+- Tags, extended attributes and the like stay on this Mac: the program keeps them for the system in `extra`.
+- Symbolic links can't be stored on other devices. The file stays here and Finder marks it.
+
+**Signing.** The extension has two rights, `com.apple.security.app-sandbox`, without which macOS doesn't load an extension, and `com.apple.security.network.client`, for loopback. Neither needs a provisioning profile. It has no app group: Apple's examples share a folder that way, and here the app tells the extension over XPC. Apple's technote TN3125 counts the sandbox rights among those that need no profile. Others who sell such an extension outside of the App Store do the same: Nextcloud's and Mountain Duck's have these two rights and a group that begins with the team, the hardened runtime, a notary's ticket, and no profile. `mac.sh` signs the extension first, with `Info/Files.entitlements`, then the app, and `mac-check.sh` looks at both afterwards: the team, the identifiers, the hardened runtime, and that no right needs a profile. The team is read from the signature at run time, and then both sides only talk to a program of the same team.
+
+**Trying it.** `apple/finder-test.sh` does with commands and Finder what a person does, on GitHub's Mac, with pictures. The app is signed ad hoc there, and System Integrity Protection is off. So that doesn't show whether a Mac with protection on takes the release: whether Gatekeeper and the notary accept the extension, and whether the check of the team lets the two talk. Look at that with a signed build before a release: turn the drive on, click Enable in Finder, open a file.
+
+`apple/finder-attack.sh` tries to lose data there: it kills the program, the app, the extension and the system's own part while files are on their way, breaks the connection, changes the same things on both sides, uses odd names, and asks for the files as someone else. `CONF=Release` tries the release build with the hardened runtime. It takes up to an hour, or about 10 minutes for one of its parts, and CI doesn't run it. `finder-lib.sh` is what both scripts begin with.
 
 ## Building
 
@@ -50,15 +74,18 @@ apple/tour.sh "iPhone Duo" folded open
 apple/more.sh "iPhone 18 Pro" photos share approve "iPad Pro 11-inch (M5)"
 ```
 
-`tour.sh "iPhone 18 Pro" many audit away` runs `LookTests`: a folder with 5000 files and how long it takes, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
+`tour.sh "iPhone 18 Pro" many jump audit away` runs `LookTests`: a folder with 5000 files and how long it takes, Show in Folder for a link and for one of those files, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
 
 The pictures in the folders are the system's own, made once in `build/pictures`. `tour.sh` starts its own server with links, visits and two AIs on it (`test-server.sh scene`) and signs in once for each simulator. `more.sh` tests photo backup, sharing from the Photos app and approving the Mac of `knock.sh`, which signs in as an earlier version did.
 
 For the Mac, also over SSH with nobody signed in at its screen:
 
 ```
-apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive
+apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive as a folder
 apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time. "fresh hands" signs in anew
+apple/finder-test.sh    # the location in Finder; only on a Mac nobody uses meanwhile
+apple/finder-attack.sh DIR kill   # the same, and tries to lose data
+apple/mac-tour.sh keep reveal  # only Show in Folder. It films the screen while the item lights up, so someone has to be signed in at it
 apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```
 

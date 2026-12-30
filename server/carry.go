@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -179,8 +180,12 @@ func (a *App) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, a.linkHas(s, u, abs, rel, info, q.Get("p")))
 	case what == "raw" && !info.IsDir():
 		a.serveFile(w, r, abs, info, false)
-	case what == "thumb":
-		a.serveThumb(w, r, abs, info)
+	case what == "thumb" || what == "media" || what == "paper":
+		if !info.Mode().IsRegular() {
+			http.NotFound(w, r)
+			return
+		}
+		a.look(w, r, what, a.lookHere(abs, info))
 	case what == "zip" && info.IsDir():
 		a.streamZipMany(w, info.Name(), []zipSource{{Abs: abs, Name: info.Name(), Lib: rel}}, zipAllow(u, permShare))
 	case what == "raw" || what == "zip":
@@ -347,7 +352,7 @@ func (a *App) setGone(s *Share, gone bool) {
 
 func (a *App) handleFar(w http.ResponseWriter, r *http.Request, s Share, owner *User, action string) {
 	switch action {
-	case "", "dl", "raw", "thumb", "zip":
+	case "", "dl", "raw", "thumb", "media", "paper", "zip":
 	default:
 		http.NotFound(w, r)
 		return
@@ -376,7 +381,7 @@ func (a *App) handleFar(w http.ResponseWriter, r *http.Request, s Share, owner *
 	case errors.Is(err, errWrongKind):
 		httpErr(w, 400, errWrongKind.Error())
 	case action != "zip" && !s.gone && !s.whole && s.Keep && a.serveKept(w, r, s, action, sub): // half a copy is better than none
-	case action == "thumb":
+	case action == "thumb" || action == "media" || action == "paper":
 		http.Error(w, "not available right now", http.StatusServiceUnavailable)
 	default: // the reason is for the owner, not for visitors
 		w.Header().Set("Retry-After", "15")
@@ -452,14 +457,18 @@ func (a *App) passOn(w http.ResponseWriter, r *http.Request, s *Share, action, s
 	if strings.Contains(hdr["Range"], ",") { // several parts come in a wrapping of their own; all of it is an answer too
 		delete(hdr, "Range")
 	}
-	from := map[string]string{"dl": "raw", "raw": "raw", "thumb": "thumb", "zip": "zip"}[action]
+	from := map[string]string{"dl": "raw", "raw": "raw", "thumb": "thumb", "media": "media", "paper": "paper", "zip": "zip"}[action]
+	more := ""
+	if action == "thumb" || action == "media" || action == "paper" {
+		more = lookQuery(r)
+	}
 	var resp *peerResp
 	if r.Method == http.MethodHead {
-		resp, err = p.do(ctx, http.MethodHead, linkURI(from, s.Path, sub), hdr, nil, 0)
+		resp, err = p.do(ctx, http.MethodHead, linkURI(from, s.Path, sub)+more, hdr, nil, 0)
 	} else if from == "raw" {
 		resp, err = p.getPieces(ctx, linkURI(from, s.Path, sub), hdr)
 	} else {
-		resp, err = p.get(ctx, linkURI(from, s.Path, sub), hdr)
+		resp, err = p.get(ctx, linkURI(from, s.Path, sub)+more, hdr)
 	}
 	if err != nil {
 		return err
@@ -468,6 +477,15 @@ func (a *App) passOn(w http.ResponseWriter, r *http.Request, s *Share, action, s
 	switch resp.Status {
 	case http.StatusOK, http.StatusPartialContent, http.StatusNotModified, http.StatusRequestedRangeNotSatisfiable:
 	default:
+		if action == "media" || action == "paper" {
+			if no := lookNo(resp); no != "" { // about this file, not about the link
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(resp.Status)
+				_ = jsonEncode(w, map[string]string{"error": "This file can't be shown here.", "code": no})
+				return nil
+			}
+		}
 		return what(farNo(resp))
 	}
 	if action == "thumb" && r.Method != http.MethodHead && resp.Status == http.StatusOK {
@@ -500,9 +518,17 @@ func (a *App) passOn(w http.ResponseWriter, r *http.Request, s *Share, action, s
 		}
 		a.logShare(r, s.ID, "zip", sub)
 		zipHeaders(w, name)
-	case "thumb":
-		take("Content-Length", "Etag", "Last-Modified")
-		h.Set("Content-Type", "image/jpeg")
+	case "thumb", "media", "paper":
+		if resp.Status != http.StatusNotModified && lookMore(action, r) && !a.gateDownload(w, r, *s, sub, false) {
+			return nil
+		}
+		take("Content-Length", "Content-Range", "Accept-Ranges", "Etag", "Last-Modified")
+		kind := lookType(resp.Header["Content-Type"])
+		if action == "thumb" {
+			kind = "image/jpeg"
+		}
+		h.Set("Content-Type", cmp.Or(kind, "application/octet-stream"))
+		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "private, max-age=86400")
 	default:
 		if resp.Status != http.StatusNotModified && !a.gateDownload(w, r, *s, sub, action == "dl") {

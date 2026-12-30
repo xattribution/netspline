@@ -2,9 +2,11 @@
 // tens of thousands of files opens and scrolls like one with ten.
 import { h, icon, size, shortDate, iconBtn, peerURL } from './util.js';
 import { page } from './frame.js';
+import { hasSmall } from './show.js';
+import { still } from './film.js';
 
+const PULSE = 1200; // as long as in app.css
 const coarse = matchMedia('(pointer: coarse)');
-const THUMB = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
 const byName = new Intl.Collator('en-US', { numeric: true, sensitivity: 'base' });
 export const kindIcon = e => (e.dir ? 'folder' : { image: 'image', video: 'video', audio: 'audio', doc: 'doc', archive: 'archive', code: 'code', '3d': '3d' }[e.kind] || 'file');
 
@@ -13,10 +15,23 @@ export function sortEntries(es, { by, desc }) {
   return [...es].sort((a, b) => (b.dir - a.dir) || (desc ? -1 : 1) * f(a, b) || byName.compare(a.name, b.name));
 }
 
+// a picture of a film in AV1 or VP9: one of its own comes, and is drawn small. One at a time.
+const FILMS = /^(mp4|m4v|mov|mkv|webm)$/, made = new Map();
+let line = Promise.resolve();
+function drawn(dev, e) {
+  const k = `${dev}|${e.path}|${e.mtime}`;
+  if (!made.has(k)) {
+    if (made.size > 400) { const [old, u] = made.entries().next().value; made.delete(old); u.then(x => x && URL.revokeObjectURL(x)); }
+    made.set(k, line = line.catch(() => {}).then(async () => { const src = peerURL(dev, 'media', { path: e.path, t: e.mtime, what: 'still' }), r = await fetch(src); if (!r.ok) return null; const b = URL.createObjectURL(await r.blob()); try { return await still(b); } finally { URL.revokeObjectURL(b); } }).catch(() => null));
+  }
+  return made.get(k);
+}
 export function thumb(dev, e, cls = 'pic') {
   const box = h('span', { class: `${cls} k-${e.dir ? 'folder' : 'file'}` }, icon(kindIcon(e)), !e.dir && e.ext && h('span', { class: 'ext', 'aria-hidden': 'true' }, e.ext));
-  if (!e.dir && THUMB.has(e.ext)) {
-    const img = h('img', { alt: '', decoding: 'async', draggable: 'false', src: peerURL(dev, 'thumb', { path: e.path, v: e.mtime }), onload: () => box.classList.add('has'), onerror: () => img.remove() });
+  // the device makes most of them; what only this browser can decode is drawn here
+  const own = !e.dir && /^(avif|svg|ico)$/.test(e.ext) && e.size > 0 && e.size < 1.5e6;
+  if (own || !e.dir && hasSmall(e)) {
+    const img = h('img', { alt: '', decoding: 'async', draggable: 'false', src: own ? peerURL(dev, 'raw', { path: e.path }) : peerURL(dev, 'thumb', { path: e.path, v: e.mtime }), onload: () => box.classList.add('has'), onerror: () => { if (img.src.startsWith('blob:') || !FILMS.test(e.ext)) img.remove(); else drawn(dev, e).then(u => { if (u) img.src = u; else img.remove(); }); } });
     box.append(img);
   }
   return box;
@@ -59,7 +74,34 @@ export class FileList {
     for (const t of ['pointerup', 'pointercancel', 'pointermove']) this.el.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) stop(); });
     this.el.addEventListener('pointerover', e => { const en = e.pointerType === 'mouse' && this.at(e.target); if (en?.dir) { clearTimeout(this.warmT); this.warmT = setTimeout(() => this.on.warm?.(en), 80); } });
   }
-  destroy() { removeEventListener('scroll', this.onview, { capture: true }); this.ro.disconnect(); cancelAnimationFrame(this.raf); this.dead = true; }
+  // jump points at what someone came here for: in the middle of the screen, chosen, with the
+  // keyboard on it, and pulsing for a moment. With fingers, choosing would change what a tap
+  // does, so there it only pulses.
+  jump(paths) {
+    const at = paths.map(p => this.index.get(p)).filter(i => i != null).sort((a, b) => a - b);
+    if (!at.length) return;
+    this.sel = new Set(coarse.matches ? [] : at.map(i => this.entries[i].path));
+    this.picking = false;
+    this.active = this.anchor = at[0];
+    this.pulse = { paths: new Set(at.map(i => this.entries[i].path)), at: performance.now() };
+    clearTimeout(this.pulseT);
+    this.pulseT = setTimeout(() => { this.pulse = null; if (!this.dead) this.mark(); }, PULSE);
+    this.changed();
+    this.jumped = { path: this.entries[at[0]].path };
+    this.center();
+    this.nodes.get(this.active)?.focus({ preventScroll: true });
+  }
+  // center keeps it in the middle when the list grows above it, until someone scrolls or chooses
+  center() {
+    const j = this.jumped, i = j && this.index.get(j.path);
+    if (i == null || (j.y != null && Math.abs(page.y - j.y) > 2)) return;
+    this.draw();
+    const m = this.m || this.measure();
+    page.by(this.canvas.getBoundingClientRect().top + Math.floor(i / m.cols) * m.rh - (innerHeight - m.rh) / 2);
+    j.y = page.y;
+    this.draw();
+  }
+  destroy() { clearTimeout(this.pulseT); removeEventListener('scroll', this.onview, { capture: true }); this.ro.disconnect(); cancelAnimationFrame(this.raf); this.dead = true; }
 
   set(entries, { grid, sort, locked, keep }) {
     const act = this.entries[this.active]?.path;
@@ -68,6 +110,7 @@ export class FileList {
     this.entries = sortEntries(entries, sort);
     this.index = new Map(this.entries.map((e, i) => [e.path, i]));
     if (keep) this.sel = new Set([...this.sel].filter(p => this.index.has(p))); else this.sel.clear();
+    if (this.jumped && !this.index.has(this.jumped.path)) this.jumped = null;
     this.active = keep ? Math.min(this.index.get(act) ?? this.active, Math.max(0, this.entries.length - 1)) : 0;
     this.nodes.clear();
     this.canvas.replaceChildren();
@@ -132,6 +175,9 @@ export class FileList {
     for (const [i, el] of this.nodes) {
       const on = this.sel.has(this.entries[i]?.path);
       el.setAttribute('aria-selected', on);
+      const p = !!this.pulse?.paths.has(this.entries[i]?.path);
+      // a row that is drawn anew in the middle of it goes on from there
+      if (p !== el.classList.contains('pulse')) { el.classList.toggle('pulse', p); el.style.setProperty('--since', p ? `${Math.round(this.pulse.at - performance.now())}ms` : null); }
       el.classList.toggle('seen', !!this.seen && this.entries[i]?.path === this.seen);
       el.tabIndex = i === this.active ? 0 : -1;
     }
@@ -150,7 +196,9 @@ export class FileList {
   inView(i) { const r = this.nodes.get(i).getBoundingClientRect(); return r.top >= 60 && r.bottom <= innerHeight; }
   busy(e) { const el = this.nodes.get(this.index.get(e.path)); el?.classList.add('busy'); }
 
-  changed() { this.mark(); this.on.select(this.sel); }
+  // what a jump chose goes with the first other thing one does
+  let() { if (this.jumped) { this.jumped = null; if (this.sel.size) this.clear(); } }
+  changed() { this.jumped = null; this.mark(); this.on.select(this.sel); }
   toggle(e, range) {
     const i = this.index.get(e.path);
     if (range) { const [a, b] = [this.anchor, i].sort((x, y) => x - y); for (let k = a; k <= b; k++) this.sel.add(this.entries[k].path); } else {
@@ -171,6 +219,7 @@ export class FileList {
     ev.preventDefault();
     this.active = this.index.get(e.path);
     if (ev.target.closest('.tick') || ev.shiftKey || ev.ctrlKey || ev.metaKey || this.picking || (this.sel.size && coarse.matches)) { this.toggle(e, ev.shiftKey); return; }
+    this.let();
     this.mark();
     this.on.open(e);
   }
@@ -195,6 +244,7 @@ export class FileList {
       ev.preventDefault();
       const to = this.active + step;
       if (Math.abs(step) === c && (to < 0 || to >= this.entries.length)) return;
+      if (!ev.shiftKey) this.let();
       if (ev.shiftKey && !this.sel.size) this.anchor = this.active;
       this.focus(to);
       if (ev.shiftKey) this.toggle(this.entries[this.active], true); else { this.mark(); this.on.move?.(this.entries[this.active]); }

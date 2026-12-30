@@ -123,6 +123,19 @@ func (a *nfsAdapter) detach(ctx context.Context, keep bool) error {
 	return nil
 }
 
+// takeAway removes a drive that a crash left at path.
+func takeAway(ctx context.Context, path string) {
+	for i := 0; i < 5 && mountedAt(path); i++ {
+		_ = unmountAt(ctx, path, true)
+	}
+	for _, e := range mustNames(path) {
+		if junkName(e) {
+			_ = os.Remove(path + "/" + e)
+		}
+	}
+	_ = os.Remove(path) // only when it is empty
+}
+
 func mustNames(dir string) []string {
 	es, _ := os.ReadDir(dir)
 	var out []string

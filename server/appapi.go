@@ -60,22 +60,24 @@ type driveStatus struct {
 	Error     string `json:"error"`
 	Pending   int    `json:"pending"`
 	Failed    int    `json:"failed"`
+	Kind      string `json:"kind,omitempty"` // "files": it stands under Locations in Finder (drivefiles.go)
 }
 
 type appServer struct {
-	a      *App
-	c      *acct
-	secret string // proves to another start of Netspline that this is it; in the state folder, readable by this user only
-	tmu    sync.Mutex
-	ticket map[string]time.Time // each opens one session, once
-	host   string               // 127.0.0.1:port; any other Host is refused, against DNS rebinding
-	drive  driveCtl
-	open   func(url string) // the system browser
-	shell  *shellLink       // the desktop shell, when it started this server
-	saves  saves
-	sends  sends
-	quit   atomic.Bool // the app is ending
-	end    func()      // ends it
+	a         *App
+	c         *acct
+	secret    string // proves to another start of Netspline that this is it; in the state folder, readable by this user only
+	tmu       sync.Mutex
+	ticket    map[string]time.Time // each opens one session, once
+	host      string               // 127.0.0.1:port; any other Host is refused, against DNS rebinding
+	drive     driveCtl
+	open      func(url string)               // the system browser
+	shell     *shellLink                     // the desktop shell, when it started this server
+	startPath func(p string, sel bool) error // hands a file to the system; a test's own
+	saves     saves
+	sends     sends
+	quit      atomic.Bool // the app is ending
+	end       func()      // ends it
 }
 
 func (s *appServer) routes() http.Handler {
@@ -138,6 +140,7 @@ func (s *appServer) routes() http.Handler {
 		"POST /api/app/open":               s.openLink,
 		"POST /api/app/save":               s.save,
 		"POST /api/app/show":               s.show,
+		"POST /api/app/view":               s.view,
 		"GET /api/app/search":              s.search,
 		"GET /api/app/receives":            s.receives,
 		"GET /api/app/sends":               s.listSends,
@@ -715,10 +718,13 @@ func (s *appServer) signout(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = readJSON(r, &in)
 	err := s.c.mayLeave(in.LastManager)
+	left := "" // what the drive says about changes nobody has: its page is gone after this
 	if err == nil {
 		drive := s.drive != nil && s.drive.Status().On
 		if drive {
-			_ = s.drive.Set(false)
+			if err := s.drive.Set(false); err == nil {
+				left = s.drive.Status().Error
+			}
 		}
 		if err = s.c.leave(r.Context(), in.LastManager); drive && errors.Is(err, errLastManager) {
 			_ = s.drive.Set(true)
@@ -731,7 +737,11 @@ func (s *appServer) signout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil { // it left either way, and another device can remove it
-		writeJSON(w, map[string]any{"ok": true, "note": "This device is signed out, but " + product.Connect + " couldn't be told. Remove it from the list on another device."})
+		writeJSON(w, map[string]any{"ok": true, "note": "This device is signed out, but " + product.Connect + " couldn't be told. Remove it from the list on another device." + strings.TrimSuffix(" "+left, " ")})
+		return
+	}
+	if left != "" {
+		writeJSON(w, map[string]any{"ok": true, "note": left})
 		return
 	}
 	ok(w)

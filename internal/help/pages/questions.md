@@ -74,11 +74,11 @@ No. It opens files. It isn't a remote desktop, and it can't switch a computer on
 
 ## Can I watch my films on a TV?
 
-There's no app for a TV and no casting (Chromecast, AirPlay). If your TV has a browser, open [a link](make-link) there. Subtitle files aren't shown with a film. Open it in a player such as VLC from [the drive](drive) for that.
+There's no app for a TV and no casting (Chromecast, AirPlay). If your TV has a browser, open [a link](make-link) there. Behind a link, subtitles in the film itself are in the player's menu, but a subtitle file next to it isn't. Open the film in a player such as VLC from [the drive](drive) for that.
 
 ## Does it show HEIC and RAW photos?
 
-They're listed and you can download them, but the app has no preview for them. Pictures from an iPhone are often HEIC. [What opens in the app](open-files#look-at-a-file) lists the others.
+Yes, in the web app and the desktop app. The device that has them turns HEIC pictures into ones every browser shows. [What opens in the app](open-files#look-at-a-file) lists the other kinds.
 
 ## Can I open and edit Word and Excel files?
 

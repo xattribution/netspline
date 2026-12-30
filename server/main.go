@@ -117,6 +117,9 @@ func main() {
 		case "version":
 			println(version)
 			return
+		case "licenses":
+			_, _ = os.Stdout.WriteString(product.Licenses)
+			return
 		case "healthcheck":
 			addr := env("NETSPLINE_ADDR", ":47823")
 			if strings.HasPrefix(addr, ":") {

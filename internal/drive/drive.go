@@ -104,6 +104,7 @@ type Info struct {
 	Size     int64  `json:"s,omitempty"`
 	Mtime    int64  `json:"m,omitempty"` // milliseconds since 1970
 	ReadOnly bool   `json:"r,omitempty"` // on a folder: nothing below it can be changed
+	ID       string `json:"-"`           // what the owner's disk calls it, if it says so: it stays when it is moved
 }
 
 func (i Info) Version() Version   { return Version{i.Size, i.Mtime} }
@@ -193,9 +194,10 @@ func under(p, dir string) bool {
 }
 
 // goodName refuses what can't be one name in a path. Names come from other
-// devices, so they are checked before they are used anywhere.
+// devices, so they are checked before they are used anywhere. A device takes a backslash in a
+// path for a slash: "a\b" would be b in the folder a, and deleting one would delete the other.
 func goodName(n string) bool {
-	return n != "" && n != "." && n != ".." && len(n) <= 255 && !strings.ContainsAny(n, "/\x00") && utf8.ValidString(n)
+	return n != "" && n != "." && n != ".." && len(n) <= 255 && !strings.ContainsAny(n, "/\\\x00") && utf8.ValidString(n)
 }
 
 // goodPath reports whether every part of p is a good name. "" is the top.
@@ -222,6 +224,14 @@ func junkName(n string) bool {
 	}
 	return strings.HasPrefix(n, "._") || strings.HasPrefix(n, ".fuse_hidden") || strings.HasPrefix(n, ".nfs.") || strings.HasPrefix(n, ".Trash-")
 }
+
+// GoodName reports whether n can be the name of a file, and JunkName whether it is one that
+// systems leave everywhere and that isn't sent.
+func GoodName(n string) bool { return goodName(n) }
+func JunkName(n string) bool { return junkName(n) }
+
+// IsNoSpace reports whether a disk of this computer is full.
+func IsNoSpace(err error) bool { return isNoSpace(err) }
 
 func junkPath(p string) bool {
 	for p != "" {

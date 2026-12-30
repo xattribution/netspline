@@ -31,6 +31,7 @@
         @State private var notes = false
         @State private var kept: Int64 = 0
         @State private var waiting = false
+        @State private var ending = false
 
         var body: some View {
             if let s = model.state {
@@ -47,8 +48,17 @@
                     }
                     if let d = s.drive {
                         Section {
-                            Toggle("Drive in Finder", isOn: Binding { d.on } set: { on in model.act { try await $0.setDrive(on) } }).disabled(!d.available)
-                            if d.on, !d.path.isEmpty {
+                            Toggle("Drive in Finder", isOn: Binding { d.on } set: { on in
+                                if !on, d.located, d.pending + d.failed > 0 { ending = true } else { turn(on) }
+                            }).disabled(!d.available)
+                            if d.on, d.located {
+                                LabeledContent {
+                                    Button(model.engine.location.enabled ? "Show in Finder" : "Open Finder") { model.engine.location.show() }
+                                } label: {
+                                    Text("Location")
+                                    if !model.engine.location.enabled { Text("Finder shows the files after you click Enable at the top of its Netspline window.") }
+                                }
+                            } else if d.on, !d.path.isEmpty {
                                 LabeledContent("Folder") {
                                     HStack {
                                         Text((d.path as NSString).abbreviatingWithTildeInPath)
@@ -87,6 +97,17 @@
                     Task { notes = await allowed() }
                 }
                 .sheet(isPresented: $waiting) { DriveChanges().closed { waiting = false } }
+                .confirmationDialog("Turn off the drive?", isPresented: $ending) { Button("Turn Off") { turn(false) } } message: {
+                    Text("\(count((s.drive?.pending ?? 0) + (s.drive?.failed ?? 0), "change")) made in it can’t be found on your other devices yet. After it is off, they are in a folder on this Mac.")
+                }
+            }
+        }
+
+        private func turn(_ on: Bool) {
+            Task {
+                await model.run { try await $0.setDrive(on) }
+                await model.refresh()
+                if on, model.state?.drive?.located == true, !model.engine.location.enabled { model.engine.location.show() }
             }
         }
 
@@ -209,8 +230,10 @@
                         if o.state != "writing" {
                             HStack {
                                 Spacer()
-                                Button("Discard", role: .destructive) { settle(o, "discard") }
-                                Button("Save to Downloads") { settle(o, "save") }
+                                if !o.file.isEmpty {
+                                    Button("Discard", role: .destructive) { settle(o, "discard") }
+                                    Button("Save to Downloads") { settle(o, "save") }
+                                }
                                 if o.state == "failed" { Button("Try Again") { settle(o, "retry") } }
                             }
                         }

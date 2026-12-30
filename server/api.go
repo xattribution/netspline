@@ -39,6 +39,11 @@ type App struct {
 	limiter   *limiter
 	proxyNets []*net.IPNet
 	thumbSem  chan struct{}
+	mediaSem  chan struct{} // pieces of films on their way
+	paperSem  chan struct{}
+	lookers   crowd
+	films     films
+	noPicture sync.Map // files that turned out to have none, and when
 	setupKey  string
 	setupMu   sync.Mutex
 	shareMu   sync.Mutex  // serializes share creation (upload folder names)
@@ -86,7 +91,7 @@ type App struct {
 }
 
 func newApp(cfg Config, st *Store) (*App, error) {
-	a := &App{cfg: cfg, st: st, limiter: newLimiter(), thumbSem: make(chan struct{}, 3), searchSem: make(chan struct{}, 4),
+	a := &App{cfg: cfg, st: st, limiter: newLimiter(), thumbSem: make(chan struct{}, 3), mediaSem: make(chan struct{}, 12), paperSem: make(chan struct{}, 2), searchSem: make(chan struct{}, 4),
 		hashing: make(chan struct{}, 2), hashStrangers: make(chan struct{}, 1)}
 	for _, c := range cfg.TrustedProxies {
 		if !strings.Contains(c, "/") {
@@ -210,6 +215,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /api/info", us(a.apiInfo))
 	mux.HandleFunc("GET /api/raw", us(a.apiRaw))
 	mux.HandleFunc("GET /api/thumb", us(a.apiThumb))
+	mux.HandleFunc("GET /api/media", us(a.apiMedia))
+	mux.HandleFunc("GET /api/paper", us(a.apiPaper))
 	mux.HandleFunc("GET /api/zip", us(a.apiZip))
 	mux.HandleFunc("GET /api/changes", us(a.apiChanges))
 	mux.HandleFunc("GET /api/status", us(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.statusFor(userOf(r))) }))
@@ -303,6 +310,8 @@ func (a *App) deviceRoutes() http.Handler {
 		{"GET /api/info", a.apiInfo},
 		{"GET /api/raw", a.apiRaw},
 		{"GET /api/thumb", a.apiThumb},
+		{"GET /api/media", a.apiMedia},
+		{"GET /api/paper", a.apiPaper},
 		{"GET /api/zip", a.apiZip},
 		{"GET /api/changes", a.apiChanges},
 		{"GET /api/settings", a.apiGetSettings},
@@ -555,8 +564,11 @@ func (a *App) handleAsset(w http.ResponseWriter, r *http.Request) {
 	case look.Font(w, name):
 		return
 	}
-	if name == "favicon.svg" {
+	switch name {
+	case "favicon.svg":
 		file = "web/app/icon.svg"
+	case "show.js", "film.js", "show.css": // the viewers, the same as in the app
+		file = "web/app/" + name
 	}
 	b, err := fs.ReadFile(webFS, file)
 	if err != nil || strings.HasSuffix(name, ".html") {
@@ -841,6 +853,11 @@ func (a *App) apiLs(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, code, "can't open this folder")
 		return
 	}
+	if r.URL.Query().Get("ids") != "" {
+		for i := range es {
+			es[i].ID = es[i].id
+		}
+	}
 	p := cleanRel(r.URL.Query().Get("path"))
 	canWrite := false
 	if _, _, ok := a.remoteOf(p); ok {
@@ -933,24 +950,6 @@ func (a *App) apiRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.serveFile(w, r, abs, info, r.URL.Query().Get("dl") == "1")
-}
-
-func (a *App) apiThumb(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := a.remoteOf(r.URL.Query().Get("path")); ok {
-		a.remoteThumb(w, r, userOf(r), r.URL.Query().Get("path"))
-		return
-	}
-	abs, _, err := a.resolveFor(userOf(r), r.URL.Query().Get("path"), permRead)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	info, err := os.Stat(abs)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	a.serveThumb(w, r, abs, info)
 }
 
 // apiZip streams a folder as a zip, leaving out anything inside the user may not read.

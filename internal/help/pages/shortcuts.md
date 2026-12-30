@@ -41,6 +41,11 @@ With the mouse: [[Shift]] and a click select everything in between. [[Ctrl]] and
 | Key | What it does |
 |---|---|
 | [[Left]] [[Right]] | Previous and next file |
+| [[+]] [[-]] [[0]] | Go closer to a picture, farther away, and back to all of it |
+| [[Space]] or [[K]] | Play a film or sound, or stop it |
+| [[J]] [[L]] | Ten seconds back or ahead |
+| [[M]] | Sound off and on |
+| [[F]] | Fill the screen, and back |
 | [[Delete]] | Put it in Recently deleted and go on to the next |
 | [[Esc]] | Back to the folder |
 

@@ -240,3 +240,18 @@ func (m *mounter) Discard(id string) error {
 	}
 	return ErrClosed
 }
+
+// NewSender is a Mounter that shows nothing: it only sends what an earlier drive left in its
+// outbox, on a computer that shows the files another way now.
+func NewSender() Mounter { return &mounter{make: func() adapter { return nowhere{} }} }
+
+type nowhere struct{}
+
+func (nowhere) available() error { return nil }
+func (nowhere) hooks() hooks     { return hooks{} }
+func (nowhere) flush()           {}
+func (nowhere) attach(ctx context.Context, _ *Drive, path string, _ func(error)) error {
+	takeAway(ctx, path)
+	return nil
+}
+func (nowhere) detach(context.Context, bool) error { return nil }

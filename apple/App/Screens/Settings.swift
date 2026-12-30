@@ -120,7 +120,8 @@ struct SignOut: View {
     private var stuck: Bool { model.state?.account.lastManager == true && model.state?.account.recoveryExists != true }
 
     private var cost: String {
-        let base = "This device leaves the account. No file on the other devices is moved or deleted."
+        var base = "This device leaves the account. No file on the other devices is moved or deleted."
+        if let d = model.state?.drive, d.on, d.pending + d.failed > 0 { base += " \(count(d.pending + d.failed, "change")) made in the drive can’t be found on them yet, and stay on this Mac." }
         if stuck { return base + " None of the devices that stay can approve a new one, and you have no recovery code, so you’d have no way back into this account." }
         if model.state?.account.lastManager == true { return base + " None of the devices that stay can approve a new one. Your recovery code is the only way back." }
         return base
@@ -129,7 +130,7 @@ struct SignOut: View {
     private func signOut() {
         let last = model.state?.account.lastManager == true
         Task {
-            if await model.run({ try await $0.signOut(evenIfLast: last) }) {
+            if await model.run({ if let note = try await $0.signOut(evenIfLast: last) { model.trouble = note } }) {
                 #if os(iOS)
                     model.engine.backup.forget()
                 #endif

@@ -16,8 +16,10 @@ function chooser({ title, read, start, action, bad, places, many }) {
     const tick = (d, dir) => h('input', { type: 'checkbox', class: 'check', checked: ticked.has(d.path), 'aria-label': dir ? `Choose the folder ${d.name}` : null, onchange: e => { if (e.target.checked) ticked.set(d.path, { name: d.name, path: d.path, dir }); else ticked.delete(d.path); count(); } });
     const file = d => h('li', {}, h('label', { class: 'pick-file' }, tick(d, false), icon('file'), h('span', {}, d.name), h('small', { class: 'note num' }, size(d.size))));
     const item = (d, ic = 'folder', box = false) => h('li', { class: box ? 'pick-many' : null }, box && tick(d, true), h('button', { type: 'button', onclick: () => show(d.path) }, icon(ic), h('span', {}, d.name)));
+    const may = () => { if (many) count(); else ok.disabled = !cur?.path || !!bad?.(cur.path); };
     async function show(path) {
       const n = ++seq;
+      if (!many) ok.disabled = true; // until the folder is open the button would mean the one before
       const t = setTimeout(() => n === seq && put(list, h('li', {}, loading())), 200);
       try {
         const v = await read(path);
@@ -29,10 +31,10 @@ function chooser({ title, read, start, action, bad, places, many }) {
         if (side) put(side, (v.places || []).map(p => { const li = item(p, 'folder'); if (p.path === v.path) li.firstChild.setAttribute('aria-current', 'true'); return li; }));
         put(where, v.name);
         up.disabled = v.parent == null;
-        if (many) count(); else ok.disabled = !v.path || !!bad?.(v.path);
+        may();
         list.scrollTop = 0;
         if (had) (list.querySelector('button') || up).focus();
-      } catch (x) { if (n === seq) { fail(err, x); if (!cur) put(list); } } finally { clearTimeout(t); }
+      } catch (x) { if (n === seq) { fail(err, x); if (!cur) put(list); may(); } } finally { clearTimeout(t); }
     }
     up.disabled = ok.disabled = true;
     show(start);

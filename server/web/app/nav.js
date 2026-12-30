@@ -3,10 +3,10 @@
 import { h, put, icon, api, btn, iconBtn, menu, kindOf, store, parent, $, $$ } from './util.js';
 import { kindIcon } from './list.js';
 import { newShared } from './shared.js';
-import { S, devices, reachable, href, fileHref, route, helpURL, offWords, inOrder, wayTo, wayShort, wayWords } from './state.js';
+import { S, devices, reachable, go, href, fileHref, route, helpURL, offWords, inOrder, wayTo, wayShort, wayWords } from './state.js';
 import { cache, load, onChange } from './cache.js';
 import { chooseFiles } from './uploads.js';
-import { newFolder } from './actions.js';
+import { newFolder, placeMenu } from './actions.js';
 import { receive } from './receive.js';
 import { chooseFolder } from './choose.js';
 import { addDevice } from './devices.js';
@@ -98,7 +98,7 @@ export function drawTree() {
   drawn = key;
   const room = n => Array.from({ length: n }, () => h('span', { class: 'leaf ghost', 'aria-hidden': 'true' }));
   put(box,
-    favs?.length || favoritesComing() ? h('div', { class: 'branch-of' }, h('h3', {}, 'Favorites'), room(favoritesComing()), favorites().map(f => (f.dir ? twig(me, f.path, f.name) : h('a', { class: 'leaf', href: fileHref(me, parent(f.path), { open: f.name }) }, icon(kindIcon(f)), h('span', {}, f.name))))) : null,
+    favs?.length || favoritesComing() ? h('div', { class: 'branch-of' }, h('h3', {}, 'Favorites'), room(favoritesComing()), favorites().map(f => { const to = f.dir ? fileHref(me, f.path) : fileHref(me, parent(f.path), { open: f.name }), el = f.dir ? twig(me, f.path, f.name) : h('a', { class: 'leaf', href: to }, icon(kindIcon(f)), h('span', {}, f.name)); el.oncontextmenu = placeMenu(me, f, () => go(to)); return el; })) : null,
     ds.map(d => {
       const on = reachable(d), way = on && wayTo(d), out = on && open[d.id], list = topFolders(d);
       if (on && !cache.get(d.id, '')) load(d.id, '').then(drawTree, () => {});

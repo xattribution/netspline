@@ -44,6 +44,8 @@ jobs:
           get() { sudo timeout 150 apt-get update -q && sudo timeout 150 apt-get install -y -q fuse3 libgtk-4-dev libwebkitgtk-6.0-dev; }
           get || { sudo dpkg --configure -a; get; } || get
       - run: go vet ./... && go test -race ./internal/...
+      - run: go mod download && ci/licenses.sh --check
+      - run: go test -run TestSmallFilesThatGrow ./internal/paper ./internal/picture   # what they cost, which the race detector would distort
       - name: Whole devices against a real Connect server
         run: ONLY='Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Host|Front|Outside|Person|Paired|Receive' RACE=1 SHARDS=4 sh ci/test-shards.sh -test.timeout 15m
       - name: App
@@ -76,6 +78,9 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: node server/web/test/_share.mjs
+      - run: node server/web/app/test/_view.mjs   # photos, films, documents: opened in the app and behind a link
+      - run: node server/web/app/test/_hard.mjs   # files made to do harm, and a device that goes off while one looks
+        if: success() || failure()
 
   # One state folder: a released Netspline, this one as its own Connect server, and back.
   upgrade:
@@ -122,7 +127,7 @@ jobs:
       - run: go vet ./...
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -timeout 20m -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link|Finder' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Explorer
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -164,13 +169,14 @@ jobs:
           }
           if (-not $ok) { Get-Content "$env:LOCALAPPDATA\$env:APP_NAME\$env:APP_SLUG.log" -ErrorAction SilentlyContinue; throw 'The app did not start' }
           & ./ci/window-test.ps1 "$dir\$env:APP_NAME.exe" $env:APP_NAME
+          & ./ci/view/window.ps1 "$dir\$env:APP_NAME.exe"
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           foreach ($i in 1..40) { if (-not (Test-Path "$dir\$env:APP_SLUG-node.exe")) { break }; Start-Sleep 1 }
           if (Test-Path "$dir\$env:APP_SLUG-node.exe") { throw 'the uninstaller left the program behind' }
           if (Get-Process "$env:APP_SLUG-node" -ErrorAction SilentlyContinue) { throw 'The program is still running' }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: windows-pictures, path: 'window-*.png', retention-days: 2, if-no-files-found: ignore }
+        with: { name: windows-pictures, path: 'w*-*.png', retention-days: 2, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ env.APP_SLUG }}-windows", path: "dist/windows/${{ env.APP_NAME }}-Setup.exe", retention-days: 2 }
@@ -190,7 +196,7 @@ jobs:
       - run: go vet ./... && go vet -tags applib ./server # that is how it goes into the iPhone app
       - name: Trust core, server and whole devices
         if: success() || failure()
-        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
+        run: set -o pipefail; go test ./internal/account ./internal/broker/... ./internal/direct ./internal/send ./internal/receive ./internal/send/... ./internal/sendpage && { set +e; go test -timeout 20m -v -run 'Account|Recovery|SignOut|Enrollment|Attack|Lost|Lies|App|Visitor|Shell|Folder|Removed|Saved|Whole|Another|Receive|Send|Drop|Upload|Link' ./server 2>&1 | grep -v '^20' > out.txt; code=${PIPESTATUS[0]}; grep -B14 -A6 -E '^ *--- FAIL|^panic:' out.txt | head -120; tail -120 out.txt; exit $code; }
       - name: The drive in Finder
         if: success() || failure()
         run: sh ci/drive-test.sh
@@ -254,9 +260,21 @@ jobs:
       - name: With the real pointer
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
-          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
+          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg" || true; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
-          kill $P; exit $code
+          kill $P || true; exit $code
+      - name: Show in Folder
+        if: success() || failure()
+        run: apple/mac-tour.sh keep reveal
+      - name: A file of every kind opens
+        if: success() || failure()
+        run: |
+          apple/test-server.sh stop
+          mkdir -p "$RUNNER_TEMP/See"; for d in media picture paper; do cp -R "internal/$d/testdata" "$RUNNER_TEMP/See/$d"; done
+          CHECK=1 apple/see.sh "$RUNNER_TEMP/See" mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: every-kind, path: apple/build/see/mac, if-no-files-found: ignore, retention-days: 2 }
       - name: NetsplineKit with a real server
         if: success() || failure()
         run: apple/test-server.sh stop; apple/test.sh # the tour's server has the same port
@@ -268,6 +286,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pointer, path: "${{ runner.temp }}/seen", retention-days: 2 }
+
+  # Netspline among Finder's locations, as a person and as the system use it. By itself, because
+  # it takes more than ten minutes and installs an app of its own.
+  mac-finder:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'mac-finder')
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - run: apple/build-go.sh mac node
+      - name: Netspline under Locations in Finder
+        run: apple/finder-test.sh "$RUNNER_TEMP/finder"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: finder, path: "${{ runner.temp }}/finder", if-no-files-found: ignore, retention-days: 2 }
 
   server:
     needs: changes

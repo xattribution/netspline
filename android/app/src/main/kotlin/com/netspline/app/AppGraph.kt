@@ -5,6 +5,7 @@ import android.os.Build
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import coil3.ImageLoader
 import coil3.disk.DiskCache
+import coil3.gif.AnimatedImageDecoder
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import com.netspline.app.core.db.NetsplineDb
@@ -63,6 +64,7 @@ class AppGraph(val app: Application, keyWrapper: (String) -> KeyWrapper, val pho
             add(ThumbFetcher.ThumbKeyer())
             add(FileImageFetcher.Factory(places), FileImageFetcher.Image::class)
             add(FileImageFetcher.ImageKeyer())
+            add(AnimatedImageDecoder.Factory())
         }
         .memoryCache { MemoryCache.Builder().maxSizePercent(app, 0.2).build() }
         .diskCache { DiskCache.Builder().directory(app.cacheDir.resolve("images").toOkioPath()).maxSizeBytes(256L shl 20).build() }

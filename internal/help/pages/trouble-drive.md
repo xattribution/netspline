@@ -15,6 +15,8 @@ related: drive, drive-changes, trouble-reach
 
 If the folder is there and empty: no other device shares a folder, or you're signed out.
 
+On a Mac, look at the top of the {app} window in Finder. If it says that {app} isn't enabled, click **Enable**. If there is no such line, look in System Settings, under **General**, then **Login Items & Extensions**, whether {app} is on.
+
 ## Turning it on
 
 | What you see | What to do |
@@ -25,6 +27,9 @@ If the folder is there and empty: no other device shares a folder, or you're sig
 | the drive needs a disk formatted as NTFS, and C: is on FAT32 | Windows can only do this on NTFS. Your home folder has to be on such a disk |
 | this Mac can't mount network folders, which the drive needs | A part of macOS is missing or switched off by a company's rules |
 | Windows didn't take the drive: … | Restart Windows and try again. If OneDrive or a similar program has trouble too, repair that first |
+| Finder can't show {app} right now. … | The reason follows. Restart the Mac if it stays. What is in the location is kept |
+| the list of files can't be opened: … | Quit {app} and open it again. If it stays, restart the Mac |
+| the folder for files on their way can't be used: … | {app} may not write where it keeps its data, or the disk is full |
 | macOS didn't mount the drive: … | Turn it off and on again. If macOS asks whether {app} may use network volumes, allow it |
 | the drive can't be set up: … | The reason follows. Often {app} may not write in your home folder |
 | the drive can't be shown: … | The same. Restart the computer if it stays |
@@ -42,6 +47,8 @@ If the folder is there and empty: no other device shares a folder, or you're sig
 |---|---|
 | the drive can't be turned off: … | A program has a file open on the drive. Close it, also windows of Explorer or Finder, then try again |
 | something of the drive couldn't be removed: 2 files still in C:\Users\Mara\{app} | They're files that were never sent, or that a program holds. Look at them before you delete the folder |
+| Some changes hadn't been sent. They are in … | The files in that folder aren't on your other devices. Copy them where you want them, then delete the folder |
+| Some changes from the earlier drive couldn't be sent. They are kept, and sent when the drive is on again | Turn the drive on when the device they belong to is on |
 
 ## Saving and changing files
 
@@ -56,6 +63,8 @@ Programs often show their own words for these. In [Changes from the drive](drive
 | the file is still being written | Close it in the program, then it goes |
 | the file isn't here any more | It was deleted before it was sent. Nothing to do |
 | the file in the outbox is damaged | Save it again in your program |
+| that change is in Finder: move or delete the file there | On a Mac the file itself is in Finder. Copy it somewhere else, or delete it |
+| "…" can't be reached. It may be off or without a connection. | Turn the device on. A change you made is sent by itself then |
 | that change is gone | It was sent, saved or discarded |
 | there is already something with this name | Choose another name |
 | there is no such file or folder | It was moved or deleted on its device. Go up a folder and look again |

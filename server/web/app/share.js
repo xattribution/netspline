@@ -8,13 +8,32 @@ import { receive } from './receive.js';
 import { M } from './moves.js';
 import { thumb } from './list.js';
 
-// reach: links are only as good as the address the device could give them
-function reach(url, dev) {
+// reach: links are only as good as the address the device could give them. Before one is
+// made, url is what it would begin with.
+export function reach(url, dev, before) {
   let n = '';
   try { n = new URL(url).hostname; } catch { return ''; }
-  if (n === 'localhost' || n === '[::1]' || /^127\./.test(n)) return `This link only opens on ${nameOf(dev)} itself. It has no address other people can reach right now.`;
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[f[cde])/.test(n)) return 'This link only opens on your own network.';
+  if (n === 'localhost' || n === '[::1]' || /^127\./.test(n)) {
+    if (before) return `The link will only open on ${nameOf(dev)} itself, because it has no address other people can reach right now.`;
+    return `This link only opens on ${nameOf(dev)} itself. It has no address other people can reach right now.`;
+  }
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(n)) return `${before ? 'The link will only open' : 'This link only opens'} in your Tailscale network.`;
+  // also a name that only the router at home knows
+  if (/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$|^\[f[cde]|^[^.[\]]+$|\.(local|lan|home|internal|localdomain|home\.arpa)$/.test(n)) {
+    if (before) return 'The link will only open on your own network.';
+    return 'This link only opens on your own network.';
+  }
   return '';
+}
+// warning: the same before a link is made on at, and what would help
+function warning(at) {
+  const p = far.get(at), c = carrier(), no = p && reach(p.address, at, true);
+  return no ? no + (c && c.id !== at ? ` Update Netspline on ${c.name} to make links there.` : '') : p?.tailnet ? 'The link will only open in your Tailscale network.' : '';
+}
+// better: the server could make a link that opens in more places than this one
+function better(dev, s) {
+  const c = carrier(), p = c && far.get(c.id);
+  return !!p?.devices && c.id !== dev && s.mode === 'link' && !s.on_device && !!reach(s.url, dev) && !reach(p.address, c.id) && !p.tailnet;
 }
 const REACH = { // what the device says of a link that takes files
   offline: () => 'This device isn\u2019t connected to the server right now, so the link doesn\u2019t work yet. It does as soon as the connection is back.',
@@ -28,7 +47,7 @@ export const ends = s => (s.expires ? `Ends ${when(s.expires)}` : 'No end date')
 
 // limits says whether links on a device can be for certain people, and whether it can mail
 // them; null where they can't. An older version doesn't know the question.
-const known = new Map(), far = new Map();
+const known = new Map(), far = new Map(); // far: whether they can lead to other devices, and the address they begin with
 // linkAt is the device on which links to what is on dev are made: the server, where it can
 // lead people to other devices, else dev itself.
 async function linkAt(dev) {
@@ -36,13 +55,13 @@ async function linkAt(dev) {
   if (!c || c.id === dev) return dev;
   await limits(c.id);
   if (!far.has(c.id)) throw new Error(`${c.name} didn\u2019t answer. Links are made there.`);
-  return far.get(c.id) ? c.id : dev;
+  return far.get(c.id).devices ? c.id : dev;
 }
 export async function limits(dev) {
   if (known.get(dev)?.at > Date.now() - 6e4) return known.get(dev).v;
   let v = null;
   try { v = await api(peerURL(dev, 'shares/people')); } catch (x) { if (x.away) return null; }
-  far.set(dev, !!v?.devices);
+  far.set(dev, { devices: !!v?.devices, address: v?.address || '', tailnet: !!v?.tailnet });
   if (!v?.providers?.length) v = null;
   known.set(dev, { v, at: Date.now() });
   return v;
@@ -93,6 +112,8 @@ export async function shareSheet(dev, e) {
   await panel('Share link', close => {
     const box = h('div', { class: 'share' });
     const what = () => h('div', { class: 'what' }, thumb(dev, e), h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, e.name), h('span', { class: 'note' }, [nameOf(dev), ...parent(e.path).split('/').filter(Boolean)].join(' / '))));
+    // the same link on the server, in place of one that opens hardly anywhere; a password has to be typed again
+    const anew = async s => { at = await linkAt(dev).catch(() => at); can = await limits(at); put(box, form(s)); if (!s.has_password) $('.foot button', box).click(); };
     const draw = async () => {
       let live = [];
       try {
@@ -101,24 +122,27 @@ export async function shareSheet(dev, e) {
         live = [...(theirs || []).filter(s => !s.pushed).map(s => [at, s]), ...mine.filter(s => s.mode === 'link' && !s.on_device).map(s => [dev, s])];
       } catch { /* the form says what's wrong when it is used */ }
       can = await limits(at);
-      if (live.length) put(box, what(), linkView(...live[0], { another: () => put(box, form()), onoff: () => { made = true; put(box, form()); } })); else put(box, form());
+      if (live.length) put(box, what(), linkView(...live[0], { another: () => put(box, form()), anew, onoff: () => { made = true; put(box, form()); } })); else put(box, form());
     };
-    const form = () => {
-      const o = options({ ends: usual(), own: true, can, keep: at !== dev && { on: ['android', 'ios'].includes(device(dev)?.kind), at } });
+    const form = old => {
+      const o = options({ ends: usual(), ...(old && { ends: old.expires ? 'date' : -1, until: old.expires, max: old.max_downloads && Math.max(1, old.max_downloads - old.downloads), note: old.note, pw: old.has_password, limited: old.limited, people: old.people }), own: true, can, keep: at !== dev && { on: ['android', 'ios'].includes(device(dev)?.kind), at } });
       const err = errorLine();
       const b = btn('Make link', () => busy(b, async () => {
         put(err);
         try {
           const v = o.read();
+          if (old?.has_password && !v.password) throw new Error('Type a password for the new link.');
           at = await linkAt(dev);
-          const s = await post(peerURL(at, 'shares'), { path: e.path, mode: 'link', ...(at !== dev && { device: dev }), ...v });
+          const s = await post(peerURL(at, 'shares'), { path: e.path, mode: 'link', ...(at !== dev && { device: dev }), ...(old?.label && { label: old.label }), ...v });
           made = s;
+          if (old) await api(peerURL(dev, 'shares/' + old.id), { method: 'PATCH', body: { revoked: true } }).catch(() => toast('The new link works, but the old one couldn\u2019t be turned off. Turn it off under Links.'));
           say('Link made');
           put(box, what(), linkView(at, { ...s, typed: v.password }, { onoff: () => put(box, form()) }));
           $('.copy', box)?.focus();
         } catch (x) { fail(err, x.away ? new Error(`${nameOf(dev)} didn\u2019t answer.`) : x); }
       }), { ic: 'link', cls: 'primary big', autofocus: true });
-      return [what(), o.el, err, h('div', { class: 'actions foot' }, b)];
+      const warn = warning(at);
+      return [what(), warn && h('p', { class: 'err' }, icon('warn'), h('span', {}, warn)), o.el, err, h('div', { class: 'actions foot' }, b)];
     };
     const t = setTimeout(() => put(box, form()), 700); // don't wait long to learn about older links
     draw().finally(() => clearTimeout(t));
@@ -162,7 +186,7 @@ export const away = s => (s.waiting ? `waits for ${nameOf(s.on_device)}` : s.cop
 
 // linkView shows one working link: the address, its limits, the QR code, off. s.typed is the
 // password as it was just made; later nobody can read it again.
-export function linkView(dev, s, { another, onoff, changed: tell }) {
+export function linkView(dev, s, { another, anew, onoff, changed: tell }) {
   const recv = s.mode === 'receive' || s.mode === 'drop';
   const state = h('p', { class: 'note', role: 'status' });
   const on = s.on_device || dev;
@@ -188,6 +212,7 @@ export function linkView(dev, s, { another, onoff, changed: tell }) {
     h('output', { class: 'url' }, s.url.replace(/^https:\/\//, '')),
     h('div', { class: 'actions start' }, c, navigator.share && btn('Send', () => navigator.share({ title: s.label, url: s.url }).catch(() => {}), { ic: 'upload' }), turnOff(dev, s, () => { onoff?.(); tell?.(null); })),
     warn ? h('p', { class: 'err' }, icon('warn'), h('span', {}, warn)) : state, err,
+    anew && better(dev, s) && h('div', { class: 'actions start' }, btn('Make a link that opens anywhere', () => anew(s), { ic: 'link' })),
     named && h('label', { class: 'field' }, h('span', {}, 'Name'), named),
     recv && h('div', { class: 'field' }, h('span', {}, 'Save in'), folderField({ dev, path: s.path, note: s.outside && `Uploads of ${nameOf(dev)}` }, async x => {
       remember(x);

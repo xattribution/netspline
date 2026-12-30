@@ -143,4 +143,44 @@ class FilesViewModelTest {
         assertFalse(TransferWorker.retryable(IOException("The app that holds this folder didn't make the file.")))
         assertFalse(TransferWorker.retryable(SecurityException("no")))
     }
+
+    /** What a jump is for is pointed at as soon as it is in the list, once, and not again on the way back. */
+    @Test
+    fun aJumpPointsAtWhatItIsFor() = runTest {
+        val fs = SlowFs()
+        val vm = FilesViewModel(fs)
+        vm.show("DOCS", listOf("notes.txt"))
+        assertNull(vm.found.value)
+        fs.answer("DOCS", "Manuals", "notes.txt")
+        assertEquals(setOf("DOCS/notes.txt"), vm.found.value!!.paths)
+        assertEquals("DOCS", vm.found.value!!.dir)
+        vm.found.value = null // the screen did it
+        vm.refresh()
+        fs.answer("DOCS", "Manuals", "notes.txt")
+        vm.open("DOCS/Manuals")
+        fs.answer("DOCS/Manuals", "tv.pdf")
+        vm.up()
+        fs.answer("DOCS", "Manuals", "notes.txt")
+        assertNull(vm.found.value)
+
+        // from memory at once, though the device hasn't answered yet; then it says that it is gone
+        vm.open("DOCS/Manuals")
+        fs.answer("DOCS/Manuals", "tv.pdf")
+        vm.show("DOCS", listOf("notes.txt"))
+        assertEquals(setOf("DOCS/notes.txt"), vm.found.value!!.paths)
+        assertNull(vm.message.value)
+        fs.answer("DOCS", "Manuals")
+        assertEquals("notes.txt isn't in this folder any more", vm.message.value)
+        assertEquals(listOf("Manuals"), names(vm))
+
+        // in the folder on screen, and one that came after it was last read
+        vm.message.value = null
+        vm.found.value = null
+        vm.show("DOCS", listOf("new.txt"))
+        assertNull(vm.found.value)
+        assertNull(vm.message.value)
+        fs.answer("DOCS", "Manuals", "new.txt")
+        assertEquals(setOf("DOCS/new.txt"), vm.found.value!!.paths)
+        assertNull(vm.message.value)
+    }
 }

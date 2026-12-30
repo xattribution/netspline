@@ -25,7 +25,8 @@ struct LinksPlace: View {
             if all == nil { ForEach(0..<6, id: \.self) { _ in Row("link", "The name of a link", "From a folder on a device").redacted(reason: .placeholder) } }
             if !on.isEmpty { Section(over.isEmpty ? "" : "On") { ForEach(on) { line($0) } } }
             if !over.isEmpty { Section("Off") { ForEach(over) { line($0) } } }
-            let away = model.others.filter { !$0.online }.map(\.name) + failed
+            // with links made on the server, those of a device that is off are in the list and wait for it
+            let away = (model.devices.carrier.flatMap { model.powers[$0.id]?.devices } == true ? [] : model.others.filter { !$0.online }.map(\.name)) + failed
             if all != nil, !away.isEmpty, away.count < model.others.count { Section { Text("\(away.formatted(.list(type: .and))) \(away.count == 1 ? "is offline, so its links don’t" : "are offline, so their links don’t") open.").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear) } }
         }
         .overlay { if all?.isEmpty == true { if model.others.contains(where: \.online) || model.others.isEmpty { ContentUnavailableView("No links", systemImage: "link") } else { NoDevice() } } }
@@ -41,9 +42,9 @@ struct LinksPlace: View {
                 LinkPicture(device: x.device, share: x.share)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(x.share.name).lineLimit(2).truncationMode(.middle)
-                    let from = x.share.from(model.name(x.device)), only = x.share.only
+                    let there = model.name(x.share.place(x.device)), from = x.share.waiting ? "Waits for \(there)" : x.share.from(there), only = x.share.only
                     if width != .compact { Text(from + only).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) } else {
-                        Text(x.share.takes && x.share.on && x.share.received == 0 ? from + only : standing(x) + only).font(.subheadline).foregroundStyle(.secondary)
+                        Text(x.share.waiting || x.share.takes && x.share.on && x.share.received == 0 ? from + only : standing(x) + only).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -89,6 +90,7 @@ struct LinksPlace: View {
             }
         }
         (all, failed) = (got, bad)
+        if let c = model.devices.carrier?.id, got.contains(where: { $0.device == c }) { model.know(far: got.filter { $0.device == c }.map(\.share)) }
         for x in got where x.share.on && !x.share.takes && x.share.lastAccess.map({ $0.timeIntervalSince1970 > 0 }) == true {
             guard !Task.isCancelled else { return }
             if let e = try? await model.calls.events(x.device, x.share.id, limit: 1000) { visits[x.id] = e }
@@ -97,8 +99,10 @@ struct LinksPlace: View {
 }
 
 struct LinkPicture: View {
-    let device: String
+    let made: String
     let share: Share
+    private var device: String { share.place(made) }
+    init(device: String, share: Share) { (made, self.share) = (device, share) }
     var body: some View {
         if share.takes || share.mode == "collection" {
             Picture(device: device, entry: Entry(path: "x", dir: share.mode == "collection", mtime: share.created)).opacity(share.takes ? 0 : 1)
@@ -147,7 +151,7 @@ struct LinkPage: View {
         Details {
             if let s = link {
                 if s.on {
-                    LinkSections(device: device, link: $link, share: s) { Task { await read() } }
+                    LinkSections(device: device, link: $link, share: s) { s in desk.sheet = .share(device, .guess(s.path, dir: s.dir, at: s.created)) } off: { Task { await read() } }
                 } else {
                     Section {
                         LabeledContent("Status", value: s.standing)
@@ -155,7 +159,8 @@ struct LinkPage: View {
                     }
                 }
                 Section {
-                    Button { go(.folder(s.takes || s.dir ? Spot(device: device, path: s.path) : Spot(device: device, path: s.path).above)) } label: { Row("folder", "Show in Folder", s.from(model.name(device))) }.lineButton().disabled(s.outside || s.mode == "collection")
+                    let there = s.place(device)
+                    Button { desk.show(there, [s.path], go) } label: { Row("folder", "Show in Folder", s.from(model.name(there))) }.lineButton().disabled(s.outside || s.mode == "collection" || model.device(there)?.kind.hasFiles != true)
                 }
                 let came = model.receives.first { $0.id == s.id && $0.device == device }?.transfers ?? []
                 if !came.isEmpty { Section("Transfers") { ForEach(came) { MovingRow(x: Moving($0, s, device, model)) } } }
@@ -190,7 +195,7 @@ struct LinkPage: View {
                     Button("Delete Link, Keep Uploads", role: .destructive) { end(uploads: false) }
                 } else { Button("Delete Link", role: .destructive) { end(uploads: false) } }
             }
-            .task { await read() }
+            .task(id: desk.sheet == nil) { await read() }
     }
 
     private func read() async {
@@ -200,6 +205,7 @@ struct LinkPage: View {
         looked = true
         visits = try? await model.calls.events(device, id)
         await model.readReceives()
+        await model.readFar()
     }
 
     private func again(_ s: Share) {

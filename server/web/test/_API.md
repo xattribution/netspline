@@ -307,8 +307,9 @@ GET, PUT /api/settings          also "google", "apple" (the address linked or ""
 GET  /api/users                 also "google", "apple"
 ```
 
-**Links for certain people.** `GET shares/people` gives `{"providers": [{id, name}], "mail": bool}`, or 404 where links can't be limited
-(older versions, computers). `POST shares` takes `people` (1 to 50 addresses, left out for anyone) and `mail_people: true`;
+**Links for certain people.** `GET shares/people` gives `{"providers": [{id, name}], "mail": bool}`. Links can't be limited where
+there is no provider, or a 404 (older versions). It also gives `address`, what a link made now would begin with, and `tailnet`
+when that only opens in the owner's Tailscale network; older versions leave them out. `POST shares` takes `people` (1 to 50 addresses, left out for anyone) and `mail_people: true`;
 `PATCH shares/{id}` takes `people` (an empty list: nobody) or `anyone: true`. A limited link has `limited: true` and `people`, its events `who`.
 More kinds of events: `refused`, `mailed`, `mail-failed`. An older version takes `people` and ignores it, so ask first.
 

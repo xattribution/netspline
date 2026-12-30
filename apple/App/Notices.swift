@@ -41,7 +41,7 @@ import UserNotifications
         for a in model.asks { say("ask " + a.id, a.title, a.why, kind: "ask", ["ask": a.id]) }
         for r in model.receives {
             for t in r.transfers ?? [] where t.state == "done" {
-                say("got \(r.id) \(t.id)", "\(count(t.files, "file")) from \(t.who.isEmpty ? "someone" : t.who)", "In \(Spot(device: "", path: r.path).name) on \(model.name(r.device ?? ""))", ["device": r.device ?? "", "path": r.outside ? "" : r.path])
+                say("got \(r.id) \(t.id)", "\(count(t.files, "file")) from \(t.who.isEmpty ? "someone" : t.who)", "In \(Spot(device: "", path: r.path).name) on \(model.name(r.device ?? ""))", ["device": r.device ?? "", "path": r.outside ? "" : r.path, "names": t.saved.joined(separator: "/")])
             }
         }
         for c in model.copies where c.state == .failed { say("copy " + c.id, "\(c.name) wasn’t sent", c.error, ["copy": c.id]) }
@@ -67,6 +67,6 @@ import UserNotifications
         if let id = info["join"] {
             await model.refresh()
             model.wanted = Wanted(tab: .devices, sheet: model.state?.joins.first { $0.id == id }.map { .approve($0) })
-        } else if info["ask"] != nil { model.wanted = Wanted(tab: .files, stop: .ais) } else if let p = info["path"], let d = info["device"], !p.isEmpty { model.wanted = Wanted(tab: .files, stop: .folder(Spot(device: d, path: p))) } else { model.wanted = Wanted(tab: .transfers) }
+        } else if info["ask"] != nil { model.wanted = Wanted(tab: .files, stop: .ais) } else if let p = info["path"], let d = info["device"], !p.isEmpty { model.wanted = Wanted(tab: .files, stop: .folder(Spot(device: d, path: p)), show: (info["names"] ?? "").split(separator: "/").map { "\(p)/\($0)" }) } else { model.wanted = Wanted(tab: .transfers) }
     }
 }

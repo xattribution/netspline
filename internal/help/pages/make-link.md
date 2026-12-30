@@ -39,6 +39,8 @@ If your account is on [a server you run yourself](server-connect), every link ha
 
 **Keep a copy on** the server makes the link work while the computer is off too. The copy is made right away, and you can turn this on or off later under **Links**. If the server has the same file already, from a backup for example, it uses that one. When you add or change files in the folder, the copy follows at the next visit. The copy is deleted with the link.
 
+A link that was made before the account was on this server may open only on the computer itself. When you open it, {app} offers **Make a link that opens anywhere**. The new link is made on the server and ends when the old one would have, and the old one is turned off. If it had a password, you see **Type a password for the new link.** and choose one.
+
 When the computer is off and there is no copy, **Links** says that the link **Waits for** it. It opens again by itself when the computer is back.
 
 ## What the other person sees
@@ -64,6 +66,9 @@ There is one difference from the way your own devices talk. A browser checks who
 |---|---|
 | This link only opens on your own network. | Your server isn't set up for links from outside. The link works for people in your home |
 | This link only opens on Studio PC itself. It has no address other people can reach right now. | The device isn't connected to {connect}. Check its internet connection, then open the link's page again |
+| The link will only open on Studio PC itself, because it has no address other people can reach right now. | The same, said before the link is made. If it goes on with **Update {app} on Atlas to make links there.**, update your server first |
+| The link will only open on your own network. | Your server isn't set up for links from outside. The link will work for people in your home |
+| The new link works, but the old one couldn't be turned off. Turn it off under Links. | Nothing is wrong with the new link. Open **Links**, choose the old one and turn it off |
 | Atlas didn't answer. Links are made there. | Your server is off, or you have no connection to it. Try again when it's back |
 | Studio PC runs {app} 0.1.4. Update it to make links there | Update {app} on the computer that has the file |
 | it isn't in a folder that device shares, or can't be shared by you | [Share the folder](share-folder) on that computer first |

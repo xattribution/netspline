@@ -152,7 +152,7 @@ func standIn(r appRun, say func(any), orphan <-chan struct{}) error {
 // holds the other end, so closing the shell for good also stops Netspline. Lines the
 // shell sends, like {"cmd":"url","go":"devices"}, are answered on stdout.
 func appMain(args []string) error {
-	shell, open := false, false
+	shell, open, files := false, false, false
 	parent := os.Getppid()
 	for _, a := range args {
 		switch {
@@ -168,6 +168,8 @@ func appMain(args []string) error {
 			shell = true
 		case a == "--open":
 			open = true
+		case a == "--files": // the shell can show the drive as a location in Finder
+			files = true
 		case strings.HasPrefix(a, product.Links): // the system passes links this way; the UI asks before acting on one
 		default:
 			return fmt.Errorf("unknown option %s", a)
@@ -251,26 +253,23 @@ func appMain(args []string) error {
 	}
 	defer os.Remove(filepath.Join(state, "app.json"))
 	s := &appServer{a: n.a, c: n.a.acct, secret: run.Secret, host: run.Addr, open: openBrowser, drive: newDriveCtl(n.a, state), end: stop}
-	if n.a.acct.driveWanted() && s.drive != nil {
-		go func() {
-			if err := s.drive.Set(true); err != nil {
-				log.Printf("drive: %v", err)
-			}
-			n.a.acct.changed()
-		}()
-	}
 	s.goOn()
 	n.a.acct.goOnCopies()
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 15 * time.Second, MaxHeaderBytes: 64 << 10, ErrorLog: quietLog}
 	log.Printf("%s %s: app on http://%s", product.Name, version, run.Addr)
 	if shell {
 		s.shell = &shellLink{say: say, wait: map[int]chan shellAnswer{}}
+		if d, ok := s.drive.(*driveMount); ok && files {
+			s.drive = newDriveFiles(n.a, state, d, s.shell)
+		}
 		say(map[string]any{"url": s.openURL("")})
 		go func() {
 			sc := bufio.NewScanner(os.Stdin)
+			sc.Buffer(nil, 4<<20)
 			for sc.Scan() {
 				var in struct {
 					Cmd, Go string
+					All     json.RawMessage
 					shellAnswer
 				}
 				if json.Unmarshal(sc.Bytes(), &in) != nil {
@@ -281,6 +280,10 @@ func appMain(args []string) error {
 					say(map[string]any{"url": s.openURL(in.Go)})
 				case "answer":
 					s.shell.answer(in.shellAnswer)
+				case "waiting":
+					if d, ok := s.drive.(*driveFiles); ok {
+						d.waiting(in.All)
+					}
 				case "watching":
 					networkWatched()
 				case "moved":
@@ -291,6 +294,23 @@ func appMain(args []string) error {
 		}()
 	} else if open {
 		openBrowser(s.openURL(""))
+	}
+	if n.a.acct.driveWanted() && s.drive != nil {
+		go func() {
+			for try := 0; try < 4 && n.a.acct.driveWanted(); try++ { // after the computer started, Finder may not be ready
+				err := s.drive.Set(true)
+				n.a.acct.changed()
+				if err == nil {
+					return
+				}
+				log.Printf("drive: %v", err)
+				if !sleep(ctx, 15*time.Second) {
+					return
+				}
+			}
+		}()
+	} else if d, ok := s.drive.(*driveFiles); ok {
+		go d.clear()
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }() // connections made since listening have been waiting

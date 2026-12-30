@@ -35,7 +35,9 @@ On a computer these are reached through `/api/peer/{device}/api/…`, with the I
 | `GET /api/ls` | List a folder: `path` |
 | `GET /api/info` | Details of one file or folder |
 | `GET /api/raw` | The file itself. It answers ranges. `dl=1` makes it a download |
-| `GET /api/thumb` | A small picture of it |
+| `GET /api/thumb` | A small picture of it, as a JPEG. `size=screen` makes one as large as a screen, `size=whole` one of full size |
+| `GET /api/media` | A film or sound taken apart. `what=info` says what is in it, `what=setup` and `what=piece&n=0` are MP4 for a player (`v`, `a`: the tracks, `flac=1`: sound as FLAC), `what=lines` subtitles, `what=list` a playlist for HLS |
+| `GET /api/paper` | What stands in a document, or lies in an archive, as JSON. `part` is a picture in it |
 | `GET /api/zip` | A folder as a zip |
 | `GET /api/search` | Search names: `q`, `kind`, `limit` |
 | `GET /api/changes` | What was added, changed or deleted lately |
@@ -95,7 +97,7 @@ A file of up to 1 MB can also go in one request: `PUT /api/uploads` with `dir`, 
 | `POST /api/app/drive` | Turn the drive on or off |
 | `GET /api/app/drive/outbox`, `POST /api/app/drive/outbox/{id}` | Changes still to send |
 | `GET /api/app/autostart`, `POST /api/app/autostart` | Start with the computer |
-| `POST /api/app/open`, `POST /api/app/save`, `POST /api/app/show` | Open a web page, save to Downloads, show a file |
+| `POST /api/app/open`, `POST /api/app/save`, `POST /api/app/show`, `POST /api/app/view` | Open a web page, save to Downloads, show a file in its folder, open it in the computer's own program |
 | `DELETE /api/app/notice` | The notice about links was read |
 | `POST /api/app/signout` | Sign out |
 

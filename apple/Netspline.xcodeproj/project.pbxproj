@@ -19,8 +19,8 @@
 		4E535000000000000000004B = {isa = PBXContainerItemProxy; containerPortal = 4E5350000000000000000001; proxyType = 1; remoteGlobalIDString = 4E5350000000000000000010; remoteInfo = Netspline; };
 		4E535000000000000000004A = {isa = PBXTargetDependency; target = 4E5350000000000000000010; targetProxy = 4E535000000000000000004B; };
 		4E5350000000000000000003 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
-		4E5350000000000000000002 = {isa = PBXGroup; children = (4E5350000000000000000003, 4E5350000000000000000050, 4E5350000000000000000051, 4E535000000000000000005A, 4E5350000000000000000047, 4E5350000000000000000048, 4E535000000000000000003B, 4E5350000000000000000004); sourceTree = "<group>"; };
-		4E5350000000000000000004 = {isa = PBXGroup; children = (4E5350000000000000000011, 4E5350000000000000000021, 4E5350000000000000000052, 4E5350000000000000000041); name = Products; sourceTree = "<group>"; };
+		4E5350000000000000000002 = {isa = PBXGroup; children = (4E5350000000000000000003, 4E5350000000000000000050, 4E5350000000000000000051, 4E5350000000000000000070, 4E535000000000000000005A, 4E5350000000000000000047, 4E5350000000000000000048, 4E535000000000000000003B, 4E5350000000000000000004); sourceTree = "<group>"; };
+		4E5350000000000000000004 = {isa = PBXGroup; children = (4E5350000000000000000011, 4E5350000000000000000021, 4E5350000000000000000052, 4E5350000000000000000071, 4E5350000000000000000041); name = Products; sourceTree = "<group>"; };
 		4E5350000000000000000012 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		4E5350000000000000000013 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (4E5350000000000000000033, 4E5350000000000000000034); runOnlyForDeploymentPostprocessing = 0; };
 		4E5350000000000000000014 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -52,6 +52,35 @@
 		4E5350000000000000000061 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_FILE = Info/Share.plist; INFOPLIST_KEY_CFBundleDisplayName = Netspline; CODE_SIGN_ENTITLEMENTS = Info/iOS.entitlements; APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; PRODUCT_NAME = NetsplineShare; PRODUCT_BUNDLE_IDENTIFIER = com.netspline.app.share; ASSETCATALOG_COMPILER_APPICON_NAME = ""; LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks"; }; name = Debug; };
 		4E5350000000000000000062 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_FILE = Info/Share.plist; INFOPLIST_KEY_CFBundleDisplayName = Netspline; CODE_SIGN_ENTITLEMENTS = Info/iOS.entitlements; APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; PRODUCT_NAME = NetsplineShare; PRODUCT_BUNDLE_IDENTIFIER = com.netspline.app.share; ASSETCATALOG_COMPILER_APPICON_NAME = ""; LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks @executable_path/../../Frameworks"; }; name = Release; };
 		4E5350000000000000000065 = {isa = XCConfigurationList; buildConfigurations = (4E5350000000000000000061, 4E5350000000000000000062); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		4E5350000000000000000070 /* Finder */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Finder; sourceTree = "<group>"; };
+		4E5350000000000000000071 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NetsplineFiles.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E5350000000000000000072 = {isa = PBXBuildFile; fileRef = 4E5350000000000000000071; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4E5350000000000000000073 /* Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (4E5350000000000000000072); name = Extensions; runOnlyForDeploymentPostprocessing = 0; };
+		4E5350000000000000000074 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		4E5350000000000000000075 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (4E5350000000000000000078); runOnlyForDeploymentPostprocessing = 0; };
+		4E5350000000000000000076 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		4E5350000000000000000077 = {isa = XCSwiftPackageProductDependency; package = 4E5350000000000000000036; productName = NetsplineFiles; };
+		4E5350000000000000000078 = {isa = PBXBuildFile; productRef = 4E5350000000000000000077; };
+		4E5350000000000000000079 = {isa = XCSwiftPackageProductDependency; package = 4E5350000000000000000036; productName = NetsplineFiles; };
+		4E535000000000000000007A = {isa = PBXBuildFile; productRef = 4E5350000000000000000079; };
+		4E535000000000000000007B = {isa = PBXContainerItemProxy; containerPortal = 4E5350000000000000000001; proxyType = 1; remoteGlobalIDString = 4E5350000000000000000080; remoteInfo = "Netspline Files"; };
+		4E535000000000000000007C = {isa = PBXTargetDependency; target = 4E5350000000000000000080; targetProxy = 4E535000000000000000007B; };
+		4E5350000000000000000080 /* Netspline Files */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E5350000000000000000083;
+			buildPhases = (4E5350000000000000000074, 4E5350000000000000000075, 4E5350000000000000000076);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (4E5350000000000000000070);
+			name = "Netspline Files";
+			packageProductDependencies = (4E5350000000000000000077);
+			productName = NetsplineFiles;
+			productReference = 4E5350000000000000000071;
+			productType = "com.apple.product-type.app-extension";
+		};
+		4E5350000000000000000081 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = macosx; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = Info/Files.plist; INFOPLIST_KEY_CFBundleDisplayName = Netspline; CODE_SIGN_ENTITLEMENTS = Info/Files.entitlements; ENABLE_HARDENED_RUNTIME = YES; APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; PRODUCT_NAME = NetsplineFiles; PRODUCT_MODULE_NAME = NetsplineFilesExtension; PRODUCT_BUNDLE_IDENTIFIER = "$(NETSPLINE_MAC_ID).files"; SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated; ASSETCATALOG_COMPILER_APPICON_NAME = ""; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = ""; LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks @executable_path/../../../../Frameworks"; }; name = Debug; };
+		4E5350000000000000000082 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = macosx; SUPPORTED_PLATFORMS = macosx; INFOPLIST_FILE = Info/Files.plist; INFOPLIST_KEY_CFBundleDisplayName = Netspline; CODE_SIGN_ENTITLEMENTS = Info/Files.entitlements; ENABLE_HARDENED_RUNTIME = YES; APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; PRODUCT_NAME = NetsplineFiles; PRODUCT_MODULE_NAME = NetsplineFilesExtension; PRODUCT_BUNDLE_IDENTIFIER = "$(NETSPLINE_MAC_ID).files"; SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated; ASSETCATALOG_COMPILER_APPICON_NAME = ""; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = ""; LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks @executable_path/../../../../Frameworks"; }; name = Release; };
+		4E5350000000000000000083 = {isa = XCConfigurationList; buildConfigurations = (4E5350000000000000000081, 4E5350000000000000000082); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		4E5350000000000000000040 /* UITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4E5350000000000000000044;
@@ -114,17 +143,17 @@
 		};
 		4E5350000000000000000015 = {isa = XCConfigurationList; buildConfigurations = (4E5350000000000000000016, 4E5350000000000000000017); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		4E5350000000000000000022 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		4E5350000000000000000023 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (4E5350000000000000000035); runOnlyForDeploymentPostprocessing = 0; };
+		4E5350000000000000000023 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (4E5350000000000000000035, 4E535000000000000000007A); runOnlyForDeploymentPostprocessing = 0; };
 		4E5350000000000000000024 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		4E5350000000000000000020 /* Netspline Mac */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4E5350000000000000000025;
-			buildPhases = (4E5350000000000000000022, 4E5350000000000000000023, 4E5350000000000000000024, 4E535000000000000000003A);
+			buildPhases = (4E5350000000000000000022, 4E5350000000000000000023, 4E5350000000000000000024, 4E535000000000000000003A, 4E5350000000000000000073);
 			buildRules = ();
-			dependencies = ();
+			dependencies = (4E535000000000000000007C);
 			fileSystemSynchronizedGroups = (4E5350000000000000000003);
 			name = "Netspline Mac";
-			packageProductDependencies = (4E5350000000000000000032);
+			packageProductDependencies = (4E5350000000000000000032, 4E5350000000000000000079);
 			productName = Netspline;
 			productReference = 4E5350000000000000000021;
 			productType = "com.apple.product-type.application";
@@ -140,7 +169,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				PRODUCT_NAME = Netspline;
 				PRODUCT_MODULE_NAME = NetsplineMac;
-				PRODUCT_BUNDLE_IDENTIFIER = com.netspline.desktop;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NETSPLINE_MAC_ID)";
 			};
 			name = Debug;
 		};
@@ -155,7 +184,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				PRODUCT_NAME = Netspline;
 				PRODUCT_MODULE_NAME = NetsplineMac;
-				PRODUCT_BUNDLE_IDENTIFIER = com.netspline.desktop;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NETSPLINE_MAC_ID)";
 			};
 			name = Release;
 		};
@@ -179,6 +208,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				ARCHS = arm64;
 				NETSPLINE_SERVER = "";
+				NETSPLINE_MAC_ID = com.netspline.desktop;
 				ONLY_ACTIVE_ARCH = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -207,6 +237,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				ARCHS = arm64;
 				NETSPLINE_SERVER = "";
+				NETSPLINE_MAC_ID = com.netspline.desktop;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				VALIDATE_PRODUCT = YES;
@@ -232,7 +263,7 @@
 			productRefGroup = 4E5350000000000000000004;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (4E5350000000000000000010, 4E5350000000000000000020, 4E5350000000000000000040, 4E5350000000000000000060);
+			targets = (4E5350000000000000000010, 4E5350000000000000000020, 4E5350000000000000000040, 4E5350000000000000000060, 4E5350000000000000000080);
 		};
 	};
 	rootObject = 4E5350000000000000000001;

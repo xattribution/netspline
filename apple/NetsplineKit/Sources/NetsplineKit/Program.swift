@@ -1,6 +1,31 @@
 #if os(macOS)
     import Foundation
 
+    /// Netspline under Locations in Finder. The program asks for it, and says when the system
+    /// has something to ask about.
+    public protocol Location: Sendable {
+        func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer
+        func heard(_ what: String) async
+        /// Calls f with a list, as JSON, each time other changes wait to be sent.
+        func waiting(_ f: @escaping @Sendable (Data) -> Void) async
+    }
+
+    /// Where the program has the files for the location, the secret it wants to see, and the hash
+    /// of its certificate. list
+    /// is another one when what the system knows of them is of no use any more.
+    public struct LocationAsk: Decodable, Sendable { public var url: String?; public var secret: String?; public var pin: String?; public var list: String? }
+
+    public struct LocationAnswer: Encodable, Sendable {
+        /// Where it is; when it was taken away, where the changes are that hadn't been sent.
+        public var path: String?
+        /// When an earlier one had to be taken away first: where its changes are that hadn't been sent.
+        public var left: String?
+        /// This Mac can't have one, and why, in a sentence.
+        public var unable: Bool?
+        public var why: String?
+        public init(path: String? = nil, left: String? = nil, unable: Bool? = nil, why: String? = nil) { (self.path, self.left, self.unable, self.why) = (path, left, unable, why) }
+    }
+
     /// The program next to the app, which has the folders and the drive in Finder. The app
     /// starts it, holds its input open for as long as it is wanted, and calls it over loopback
     /// (`netspline app --shell`, app.go). If the program ends it is started again.
@@ -10,6 +35,7 @@
         private let environment: [String: String]
         /// Answers what the program asks of the app, such as whether it starts at login.
         private let asked: @Sendable (_ what: String, _ on: Bool?) throws -> Bool
+        private let location: (any Location)?
 
         private let lock = NSLock()
         private var process: Process?
@@ -27,11 +53,17 @@
             return URLSession(configuration: c)
         }()
 
-        public init(_ path: URL, environment: [String: String] = [:], asked: @escaping @Sendable (_ what: String, _ on: Bool?) throws -> Bool = { _, _ in throw NetsplineError("Not known here") }) {
+        public init(_ path: URL, environment: [String: String] = [:], location: (any Location)? = nil, asked: @escaping @Sendable (_ what: String, _ on: Bool?) throws -> Bool = { _, _ in throw NetsplineError("Not known here") }) {
             self.path = path
             self.environment = environment
             self.asked = asked
+            self.location = location
             moves = Moves { [weak self] in self?.tell(["cmd": "moved"]) }
+            if let location {
+                Task { [self] in
+                    await location.waiting { [weak self] l in if let all = try? JSONSerialization.jsonObject(with: l) { self?.tell(["cmd": "waiting", "all": all]) } }
+                }
+            }
             Thread.detachNewThread { [self] in keep() }
         }
 
@@ -84,7 +116,7 @@
         private func start() -> FileHandle? {
             let p = Process(), i = Pipe(), o = Pipe()
             p.executableURL = path
-            p.arguments = ["app", "--shell"]
+            p.arguments = ["app", "--shell"] + (location == nil ? [] : ["--files"])
             p.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
             p.standardInput = i
             p.standardOutput = o
@@ -123,9 +155,19 @@
         }
 
         private func line(_ l: Data) {
-            struct Said: Decodable { var url: URL?; var ask: String?; var id: Int?; var on: Bool? }
+            struct Said: Decodable { var url: URL?; var ask: String?; var id: Int?; var on: Bool?; var tell: String?; var what: String? }
+            let l = Data(l)
             guard let m = try? JSONDecoder().decode(Said.self, from: l) else { return }
-            if let ask = m.ask, let id = m.id {
+            if m.tell == "location", let w = m.what {
+                if let location { Task { await location.heard(w) } }
+            } else if m.ask == "location", let id = m.id, let location, let a = try? JSONDecoder().decode(LocationAsk.self, from: l) {
+                Task {
+                    do {
+                        let v = try JSONSerialization.jsonObject(with: JSONEncoder().encode(await location.set(m.on == true, a)))
+                        tell(["cmd": "answer", "id": id, "value": v])
+                    } catch { tell(["cmd": "answer", "id": id, "error": error.localizedDescription]) }
+                }
+            } else if let ask = m.ask, let id = m.id {
                 do { tell(["cmd": "answer", "id": id, "value": try asked(ask, m.on)]) } catch { tell(["cmd": "answer", "id": id, "error": error.localizedDescription]) }
             } else if let u = m.url {
                 tell(["cmd": "watching"])

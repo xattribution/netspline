@@ -38,6 +38,7 @@
         private func side(_ tab: Tabs, _ stop: Stop?) -> Side {
             switch stop {
             case .folder(let s):
+                if s.path.isEmpty { return .tab(.device(s.device)) }
                 switch here.side {
                 case .favorite(let t) where s.within(t), .folder(let t) where s.within(t): return here.side
                 default: return .folder(s.top)

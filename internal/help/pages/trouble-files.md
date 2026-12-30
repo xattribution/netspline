@@ -97,7 +97,6 @@ Most messages name the reason in one sentence. Look for a few of its words here,
 
 | What you see | What to do |
 |---|---|
-| image too large | There's no preview for very large pictures. Open or download it |
 | search has too many words (12 at most) | Use fewer |
 | search is too long (256 characters at most) | Use fewer letters |
 | this folder has too many files to sync (300,000 at most) | Sync a folder inside it |

@@ -15,6 +15,8 @@ struct Moving: Identifiable {
     var relay: Bool
     var ended: Date?
     var to: Spot?
+    /// Paths in there, once they are.
+    var what: [String] = []
     /// pause, resume, stop or forget, as far as each is possible
     var act: (String) -> Void
     var fixed = false
@@ -27,7 +29,9 @@ struct Moving: Identifiable {
         line = "From \(from) to \(target.above.name) on \(model.name(target.device))"
         (done, total, relay, ended, to) = (c.done, c.total, c.link == "relay", c.ended, target.above)
         switch c.state {
-        case .done: state = c.problems.isEmpty ? .done : .failed
+        case .done:
+            state = c.problems.isEmpty ? .done : .failed
+            what = [target.path]
         case .failed: state = .failed
         case .canceled: state = .stopped
         case .paused: state = .paused
@@ -69,6 +73,7 @@ struct Moving: Identifiable {
         case "done": t.failed > 0 ? "Done, except \(count(t.failed, "file"))" : t.bytes.bytes
         default: Self.pace(state, t.bytesDone, t.bytes, t.speed, t.left)
         }
+        if t.state == "done", let to { what = t.saved.map { to.into($0).path } }
         fixed = s.mode == "drop"
         act = { a in
             Task {
@@ -140,7 +145,7 @@ struct TransfersPlace: View {
             if !over.isEmpty {
                 Section("Done") {
                     ForEach(over) { x in
-                        Button { if let to = x.to { go(.folder(to)) } } label: { MovingRow(x: x) }.lineButton()
+                        Button { if let to = x.to { x.what.isEmpty ? go(.folder(to)) : desk.show(to.device, x.what, go) } } label: { MovingRow(x: x) }.lineButton()
                     }
                 }
             }

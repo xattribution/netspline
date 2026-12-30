@@ -21,18 +21,31 @@ cp "$D/$N-node" "$HERE/../../apple/build/$N-node"
 DD=$(cd "$D" && pwd)/xcode
 xcodebuild -quiet -project "$HERE/../../apple/$APP_NAME.xcodeproj" -scheme "$APP_NAME Mac" -configuration Release -destination 'generic/platform=macOS' \
   -derivedDataPath "$DD" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$V" CODE_SIGNING_ALLOWED=NO COPY_PHASE_STRIP=NO build
-cp -R "$DD/Build/Products/Release/$APP_NAME.app" "$APP"
+# Xcode tells macOS of what it built. This Mac would then start that unsigned extension instead of
+# the one in an installed app, so it is moved and forgotten.
+B="$DD/Build/Products/Release/$APP_NAME.app"
+pluginkit -r "$B/Contents/PlugIns/NetsplineFiles.appex" 2> /dev/null || true
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$B" 2> /dev/null || true
+mv "$B" "$APP"
 [ ! -f "$D/$N-tether" ] || cp "$D/$N-tether" "$APP/Contents/MacOS/"
 [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = "$APP_ID" ] || { echo "the app has another ID than desktop/main.go" >&2; exit 1; }
 plutil -lint "$APP/Contents/Info.plist"
 ID=${MAC_IDENTITY:--}
 OPT="--timestamp --options runtime"
 [ "$ID" != - ] || OPT=
+# the location in Finder, first, because it is inside the app, and with rights of its own
+X="$APP/Contents/PlugIns/NetsplineFiles.appex"
+[ "$(plutil -extract CFBundleIdentifier raw "$X/Contents/Info.plist")" = "$APP_ID.files" ] || { echo "the extension has another ID than desktop/main.go" >&2; exit 1; }
+codesign --force $OPT --sign "$ID" --entitlements "$HERE/../../apple/Info/Files.entitlements" "$X"
 for f in $N-tether $N-node $APP_NAME; do
   [ ! -f "$APP/Contents/MacOS/$f" ] || codesign --force $OPT --sign "$ID" "$APP/Contents/MacOS/$f"
 done
 codesign --force $OPT --sign "$ID" "$APP"
 codesign --verify --deep --strict "$APP"
+if [ "$ID" != - ]; then # what the two ask of each other when they run (Team in Hand.swift), and what macOS and the notary ask
+  sh "$HERE/mac-check.sh" "$APP" "$APP_ID"
+  sh "$HERE/mac-check.sh" "$X" "$APP_ID.files"
+fi
 cp -R "$APP" "$D/dmg/"
 ln -s /Applications "$D/dmg/Applications"
 sh "$HERE/dmg.sh" "$APP_NAME" "$D/dmg" "$D/$APP_NAME.dmg"

@@ -55,6 +55,7 @@ import XCTest
         picture("1 sign in")
         tap(app.buttons["Use my own server"].firstMatch)
         let f = see(app.textFields["Server address"])
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 10) { f.tap() } // it has the keys by itself, a moment later on a slow Mac
         f.typeText("127.0.0.1:1\n") // nobody there
         _ = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No server found at 127.0.0.1:1.'")).firstMatch, 10)
         XCTAssertFalse(app.webViews.firstMatch.exists)
@@ -75,7 +76,7 @@ import XCTest
             app.typeText("\t") // the keyboard may cover the next field
             sleep(1)
             app.typeText(password + "\n")
-            if app.buttons["Not Now"].waitForExistence(timeout: 5) { app.buttons["Not Now"].tap() } // the system offers to save the password
+            if app.buttons["Not Now"].waitForExistence(timeout: 25) { app.buttons["Not Now"].tap() } // the system offers to save the password, over the page, and on a slow Mac only after a while
         }
         _ = see(add)
         picture("2 the server's page")
@@ -116,7 +117,7 @@ import XCTest
         find("Family").tap()
         see(app.buttons["New"]).tap()
         see(app.buttons["Upload Photos"]).tap()
-        let photo = see(app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS 'Photo'")).firstMatch, 30)
+        let photo = see(app.scrollViews.images.matching(NSPredicate(format: "label CONTAINS 'Photo'")).firstMatch, 150) // the system's own list is slow to come the first time on a new simulator
         photo.tap()
         picture("7 choosing")
         see(app.buttons["Add"].firstMatch).tap()
@@ -194,6 +195,31 @@ import XCTest
         app.buttons["Links"].firstMatch.tap()
         _ = see(says(row("Budget 2027.txt"), ["for 1 person"]))
         picture("14 links")
+    }
+
+    /// Made on the server, for a file that is on another device of the account.
+    func test5LinkToAnotherDevice() async throws {
+        app.launch()
+        find("Drawings").tap()
+        see(row("Red roof.txt")).press(forDuration: 1.2)
+        see(app.buttons["Share Link"].firstMatch).tap()
+        let keep = app.switches["Keep a Copy on Atlas"].firstMatch
+        XCTAssertTrue(says(app, ["Atlas itself"]).waitForExistence(timeout: 20), "it doesn't say where the link will open") // the server of the tests is at localhost
+        for _ in 0..<3 where !keep.exists { app.swipeUp(velocity: .slow) }
+        _ = see(keep)
+        picture("15 a link to another device")
+        see(app.buttons["Make Link"].firstMatch).tap()
+        let at = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'localhost:48824/s/'")).firstMatch)
+        picture("16 the link")
+        let page = try await Person(server: server).look(URL(string: "https://" + at.label + "/raw")!)
+        XCTAssertEqual(page.code, 200)
+        XCTAssertEqual(page.page, "a house with a red roof\n")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(says(row("Red roof.txt"), ["Has a link"]).waitForExistence(timeout: 10))
+        picture("17 the file with a link")
+        app.buttons["Links"].firstMatch.tap()
+        _ = see(row("Red roof.txt"))
+        picture("18 links")
     }
 
     func test6Start() { measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)]) { app.launch() } }

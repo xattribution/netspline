@@ -23,9 +23,9 @@ import (
 )
 
 var kinds = map[string][]string{
-	"image":   {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif", "svg", "avif", "raw", "cr2", "cr3", "nef", "arw", "dng", "psd"},
-	"video":   {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "3gp"},
-	"audio":   {"mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "wma", "aiff", "alac"},
+	"image":   {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif", "svg", "avif", "raw", "cr2", "cr3", "nef", "arw", "dng", "psd", "jfif", "apng", "ico", "jxl", "hif", "nrw", "orf", "rw2", "raf", "pef", "srw", "psb"},
+	"video":   {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "m2ts", "mts", "m2t", "3gp", "3g2", "ogv", "vob", "divx", "f4v"},
+	"audio":   {"mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "wma", "aiff", "aif", "alac", "m4b", "oga", "mka", "ac3", "eac3", "dts", "amr", "ape", "wv"},
 	"doc":     {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "pages", "numbers", "key", "epub", "mobi"},
 	"archive": {"zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "dmg", "img"},
 	"code":    {"go", "py", "js", "mjs", "ts", "tsx", "jsx", "html", "css", "json", "yaml", "yml", "xml", "sh", "ps1", "c", "h", "cpp", "hpp", "rs", "java", "kt", "toml", "ini", "conf", "sql", "lua", "cs", "ino"},
@@ -42,6 +42,16 @@ var extKind = func() map[string]string {
 	return m
 }()
 
+// kindOfFile is what kind of file one with this ending is. Two things are called .ts: a
+// program in TypeScript, which is small, and recorded television, which isn't.
+func kindOfFile(ext string, size int64) string {
+	if ext == "ts" && size > 1<<20 {
+		return "video"
+	}
+	return extKind[ext]
+}
+
+// extOf is the ending of a name, in small letters.
 func extOf(name string) string {
 	e := strings.ToLower(strings.TrimPrefix(path.Ext(name), "."))
 	if len(e) > 10 {
@@ -562,7 +572,7 @@ func (b *batch) upsert(p, parent, name string, info fs.FileInfo, isNew bool) {
 	kind := "folder"
 	if !isDir {
 		ext = extOf(name)
-		kind = extKind[ext]
+		kind = kindOfFile(ext, size)
 	}
 	b.ops = append(b.ops, func(tx *sql.Tx) {
 		_, _ = tx.Exec(`INSERT INTO files(path,name,parent,ext,kind,is_dir,size,mtime) VALUES(?,?,?,?,?,?,?,?)

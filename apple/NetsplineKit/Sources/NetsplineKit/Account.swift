@@ -75,6 +75,9 @@ public struct AppState: Codable, Equatable, Sendable {
         @Or public var error: String
         @Or public var pending: Int
         @Or public var failed: Int
+        @Or public var kind: String
+        /// It stands under Locations in Finder, instead of being a folder in the home folder.
+        public var located: Bool { kind == "files" }
     }
 
     @Or public var version: String
@@ -120,6 +123,12 @@ public struct Device: Codable, Hashable, Identifiable, Sendable {
     @Or public var folders: Int
     public var free: Int64?
     public var total: Int64?
+}
+
+extension [Device] {
+    /// A server of one's own that the account is on. Links to any device open at its address,
+    /// if LinkPowers says that it is new enough for that.
+    public var carrier: Device? { first { $0.kind == .nas && $0.manager } }
 }
 
 extension AppState {
@@ -194,6 +203,8 @@ public struct Outgoing: Codable, Hashable, Identifiable, Sendable {
     /// writing, waiting, sending or failed
     @Or public var state: String
     @Or public var error: String
+    /// Its content on this Mac, when it isn't a file in Finder.
+    @Or public var file: String
     public var changed: Date { Date(timeIntervalSince1970: Double(mtime) / 1000) }
     public var name: String { path.split(separator: "/").last.map(String.init) ?? "" }
     public var device: String { path.split(separator: "/").first.map(String.init) ?? "" }
@@ -236,7 +247,11 @@ extension Netspline {
     /// After a recovery: these other devices are the person's own.
     public func checked(devices: [String]) async throws { try await act("POST", "/api/app/check", body: ["devices": devices]) }
     /// Fails with the code "last_manager" when nobody could let this person back in.
-    public func signOut(evenIfLast: Bool = false) async throws { try await act("POST", "/api/app/signout", body: ["last_manager": evenIfLast]) }
+    /// What is given back is something to know afterwards, such as where changes are that weren't sent.
+    @discardableResult public func signOut(evenIfLast: Bool = false) async throws -> String? {
+        struct Said: Decodable { var note: String? }
+        return try await call("POST", "/api/app/signout", body: ["last_manager": evenIfLast], as: Said.self).note
+    }
 
     // MARK: devices
 

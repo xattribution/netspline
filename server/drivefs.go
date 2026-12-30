@@ -45,6 +45,9 @@ func (f driveFS) deviceDirs() map[string]string {
 		if d := f.c.devices[id]; d != nil {
 			name = safeDirName(d.P.Name)
 		}
+		if name == "" { // started without a connection: its folder doesn't get another name for that
+			name = safeDirName(f.c.s.Names[id])
+		}
 		if name == "" {
 			name = kindName(m.Kind)
 		}
@@ -102,6 +105,12 @@ func driveErr(err error) error {
 			return drive.ErrExist
 		case 507:
 			return drive.ErrNoSpace
+		case 400: // a name with a line break, say, or one its system can't have
+			for _, e := range []error{errBadName, errReserved, errHiddenName} {
+				if strings.EqualFold(es.Msg, e.Error()) {
+					return drive.ErrName
+				}
+			}
 		case 502, 503:
 			return drive.Offline(fmt.Errorf("it answered %d %s", es.Status, es.Msg))
 		}
@@ -126,7 +135,7 @@ func infoOf(e Entry) drive.Info {
 	if ms == 0 {
 		ms = e.Mtime * 1000
 	}
-	return drive.Info{Name: e.Name, Dir: e.IsDir, Size: e.Size, Mtime: ms}
+	return drive.Info{Name: e.Name, Dir: e.IsDir, Size: e.Size, Mtime: ms, ID: e.ID}
 }
 
 func (f driveFS) List(ctx context.Context, p string) ([]drive.Info, error) {
@@ -146,9 +155,10 @@ func (f driveFS) List(ctx context.Context, p string) ([]drive.Info, error) {
 		return nil, err
 	}
 	var ls struct {
-		Entries []Entry `json:"entries"`
+		Entries  []Entry  `json:"entries"`
+		Writable []string `json:"writable"` // of the shared folders; an older version doesn't say
 	}
-	if err := pe.json(ctx, "GET", "/api/ls?path="+url.QueryEscape(rest), nil, &ls); err != nil {
+	if err := pe.json(ctx, "GET", "/api/ls?ids=1&path="+url.QueryEscape(rest), nil, &ls); err != nil {
 		var es *errStatus
 		if errors.As(err, &es) && es.Status == 403 { // "can't open": gone, or not readable
 			return nil, drive.ErrNotExist
@@ -157,9 +167,32 @@ func (f driveFS) List(ctx context.Context, p string) ([]drive.Info, error) {
 	}
 	out := make([]drive.Info, 0, len(ls.Entries))
 	for _, e := range ls.Entries {
-		out = append(out, infoOf(e))
+		i := infoOf(e)
+		i.ReadOnly = rest == "" && ls.Writable != nil && !slices.Contains(ls.Writable, e.Path)
+		out = append(out, i)
 	}
 	return out, nil
+}
+
+// Key is replica.Keyer: a device that gets another name stays the same folder.
+func (f driveFS) Key(device string) string { return f.deviceDirs()[device] }
+
+// Thumbnail is replica.Thumber: the small picture the device made, whatever size was asked for.
+func (f driveFS) Thumbnail(ctx context.Context, p string, _ int) ([]byte, error) {
+	pe, rest, err := f.at(p)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := pe.get(ctx, "/api/thumb?path="+url.QueryEscape(rest), nil)
+	if err != nil {
+		return nil, driveErr(err)
+	}
+	defer resp.Body.Close()
+	if resp.Status != http.StatusOK {
+		return nil, driveErr(&errStatus{resp.Status, ""})
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	return b, driveErr(err)
 }
 
 func (f driveFS) Stat(ctx context.Context, p string) (drive.Info, error) {
@@ -515,7 +548,9 @@ func (f driveFS) news(ctx context.Context, dev string, n followed) (dirs map[str
 }
 
 // Changes reads each device's log of changes, and watches devices come and go.
-func (f driveFS) Changes(ctx context.Context) <-chan string {
+func (f driveFS) Changes(ctx context.Context) <-chan string { return f.changes(ctx, changesRest) }
+
+func (f driveFS) changes(ctx context.Context, rest time.Duration) <-chan string {
 	out := make(chan string, 64)
 	send := func(s string) {
 		select {
@@ -578,7 +613,7 @@ func (f driveFS) Changes(ctx context.Context) <-chan string {
 				if all {
 					send(name)
 					if n.Sweep != 0 { // looking at everything takes a while, and more may be on its way
-						read[id] = time.Now().Add(changesRest)
+						read[id] = time.Now().Add(rest)
 					}
 				}
 				for d := range dirs {

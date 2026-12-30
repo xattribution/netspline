@@ -703,6 +703,10 @@ func (d *Drive) deliver(ctx context.Context, it *item) (string, Info, error) {
 	return "", Info{}, ErrExist
 }
 
+// ConflictName is what the version from device is called when a file changed in two places:
+// "report (from Laptop).docx". From the second on, n is part of it.
+func ConflictName(name, device string, n int) string { return fromName(name, device, n) }
+
 // fromName is "report (from Laptop).docx".
 func fromName(name, device string, n int) string {
 	device = strings.Map(func(r rune) rune {

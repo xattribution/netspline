@@ -13,10 +13,13 @@
         let notices = Notices()
         /// Set by the menu bar item, which is there when no window is.
         var open: OpenWindowAction?
+        let location = FinderLocation()
         private let program: Program
 
         init() {
-            program = Program(Program.bundled) { what, on in
+            // the tests of the drive as a folder ask for that one
+            let plain = ProcessInfo.processInfo.environment["NETSPLINE_FOLDER_DRIVE"] != nil
+            program = Program(Program.bundled, location: plain ? nil : location) { what, on in
                 guard what == "autostart" else { throw NetsplineError("Not known here") }
                 if let on { try Login.set(on) }
                 return Login.on
@@ -92,6 +95,14 @@
             return hasVisibleWindows
         }
         func applicationDidBecomeActive(_: Notification) { model?.engine.notices.seen() }
+        func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+            guard let l = model?.engine.location, l.on else { return .terminateNow }
+            Task {
+                await l.pause()
+                app.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
         func applicationWillTerminate(_: Notification) { model?.engine.stop() }
 
         // What isn't meant for a field that is being typed in comes here.
@@ -106,11 +117,11 @@
         }
 
         // the system looks along the responders for whoever fills the Quick Look panel
-        nonisolated override func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { Look.now != nil } }
+        nonisolated override func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { Look.front != nil } }
         nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
             let p = panel!
-            MainActor.assumeIsolated { (p.dataSource, p.delegate) = (Look.now, Look.now) }
+            MainActor.assumeIsolated { (p.dataSource, p.delegate) = (Look.front, Look.front) }
         }
-        nonisolated override func endPreviewPanelControl(_: QLPreviewPanel!) { MainActor.assumeIsolated { Look.now?.stop() } }
+        nonisolated override func endPreviewPanelControl(_: QLPreviewPanel!) { MainActor.assumeIsolated { Look.front?.stop() } }
     }
 #endif

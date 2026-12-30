@@ -17,11 +17,62 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') document.getElementById('prev')?.click();
   if (e.key === 'ArrowRight') document.getElementById('next')?.click();
 });
-for (const pre of document.querySelectorAll('[data-text]')) fetch(pre.dataset.text).then(async r => { pre.textContent = r.ok ? await r.text() : 'This file can\u2019t be shown.'; }, () => { pre.textContent = 'This file can\u2019t be shown.'; });
+const stage = document.getElementById('stage');
+if (stage?.dataset.show) look(stage);
+
+// look shows the file with the viewers the app has. One question goes first and the others
+// wait for its answer: on a link for a number of downloads the first one is counted.
+async function look(stage) {
+  const v = new URL(import.meta.url).search, { show, ext, name, at } = stage.dataset, bytes = +stage.dataset.size, life = new AbortController(), { signal } = life;
+  const to = (action, q) => { const u = new URL(at.replace('ACTION', action), location.href); for (const [k, x] of Object.entries(q || {})) u.searchParams.set(k, x); return u.pathname + u.search; };
+  // what is broken and what is only away: the page itself answers which, and that isn't counted
+  const trouble = why => fetch(location.pathname + location.search, { method: 'HEAD', cache: 'no-store' }).then(r => r.status !== 503, () => false).then(there => { if (signal.aborted) return; if (there) { say(why); return; } say('This isn\u2019t available right now. It opens here when it is.'); wait(location.href); });
+  const say = why => { const p = document.createElement('p'); p.className = 'cant'; p.textContent = why; stage.classList.remove('sound', 'bare'); const small = stage.querySelector('video')?.poster; if (small) { const i = document.createElement('img'); i.src = small; i.alt = ''; const d = document.createElement('div'); d.className = 'cant-in'; d.append(i, p); stage.replaceChildren(d); } else stage.replaceChildren(p); };
+  addEventListener('pagehide', () => life.abort());
+  try {
+    if (show === 'video' || show === 'audio') {
+      const { film, names } = await import('./film.js' + v), el = stage.querySelector(show);
+      if (show === 'video') el.className = 'film';
+      const f = film(el, { raw: to('raw'), ext, size: bytes, first: true, ask: (what, more) => to('media', { what, ...more }), failed: w => (w.startsWith('The connection') ? trouble(w) : say(w)), told: t => { const p = document.createElement('div'); p.className = 'told'; p.textContent = t; stage.append(p); setTimeout(() => p.remove(), 7000); },
+        ready: () => {
+          const s = f.sounds;
+          if (s.length < 2 || document.getElementById('sound')) return;
+          const pick = document.createElement('select'), called = names(s);
+          pick.id = 'sound'; pick.setAttribute('aria-label', 'Sound');
+          pick.append(...s.map((t, i) => new Option(called[i], t.id, false, t.id === f.current?.id)));
+          pick.addEventListener('change', () => f.sound(+pick.value));
+          stage.after(pick);
+        } });
+      return;
+    }
+    const img = stage.querySelector('img');
+    if (img) {
+      const bad = () => trouble('This picture can\u2019t be shown here. You can download it.');
+      if (img.complete && !img.naturalWidth) bad(); else img.addEventListener('error', bad);
+      return;
+    }
+    if (show === 'pdf') return;
+    if (!bytes && show !== 'text') { say('This file is empty.'); return; }
+    const m = await import('./show.js' + v);
+    let el;
+    if (show === 'text') el = await m.text(to('raw'), bytes, { signal, label: name });
+    else if (show === 'font') el = await m.font(to('raw'), name, signal);
+    else if (show === 'model') el = await m.model(to('raw'), ext, signal);
+    else if (show === 'paper') {
+      const r = await fetch(to('paper'), { signal });
+      if (r.status > 499) throw new Error();
+      const b = await r.json();
+      if (!r.ok) { say(b.code === 'locked' ? 'This document is protected with a password.' : 'This file can\u2019t be shown here. You can download it.'); return; }
+      el = m.paper(b, { pic: p => to('paper', { part: p }) });
+    }
+    if (el) { stage.classList.add('full'); stage.replaceChildren(el); } else say('This file can\u2019t be shown here. You can download it.');
+  } catch { if (!signal.aborted) trouble('This file can\u2019t be shown here. You can download it.'); }
+}
 
 // what the link leads to is on a computer that is off: asked again while someone looks
 const again = document.getElementById('again');
-if (again) setInterval(() => document.hidden || fetch(again.dataset.at, { method: 'HEAD', cache: 'no-store' }).then(r => r.status !== 503 && location.replace(again.dataset.at), () => {}), 15000);
+if (again) wait(again.dataset.at);
+function wait(at) { setInterval(() => document.hidden || fetch(at, { method: 'HEAD', cache: 'no-store' }).then(r => r.status !== 503 && location.replace(at), () => {}), 15000); }
 
 // ---- a page that takes files ----
 // with this page's version, so an update never mixes old and new
