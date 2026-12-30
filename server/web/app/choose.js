@@ -26,9 +26,12 @@ export function chooseFolder({ title, action = 'Choose', dev, path = '', only, b
     const find = h('input', { type: 'search', placeholder: 'Search folders', 'aria-label': 'Search folders', autocomplete: 'off', spellcheck: 'false', oninput: () => { clearTimeout(t); t = setTimeout(search, 160); } });
     const item = (x, label, ic, note) => h('li', {}, h('button', { type: 'button', onclick: () => { find.value = ''; show(x); } }, icon(ic || 'folder'), h('span', {}, label, note && h('span', { class: 'note' }, note)), icon('chevron', 'go')));
 
+    const may = () => { ok.disabled = !cur.path || !!bad?.(cur.path); };
+
     async function show(x) {
       const n = ++seq, wait = setTimeout(() => n === seq && put(list, h('li', {}, loading())), 200);
       put(err);
+      ok.disabled = true; // until the folder is open the button would mean the one before
       try {
         const dirs = x.dev ? (cache.get(x.dev, x.path) || await load(x.dev, x.path)).entries.filter(e => e.dir) : null;
         if (n !== seq) return;
@@ -38,7 +41,7 @@ export function chooseFolder({ title, action = 'Choose', dev, path = '', only, b
         put(where, x.path ? base(x.path) : x.dev ? nameOf(x.dev) : 'All devices');
         const label = x.path ? `${action} ${base(x.path)}` : action;
         put(ok, h('span', {}, only && !/ (in|to)$/.test(action) ? action : x.path ? label : 'Choose a folder'));
-        ok.disabled = !x.path || !!bad?.(x.path); fresh.hidden = !x.path;
+        may(); fresh.hidden = !x.path;
         if (dirs) put(list, dirs.length ? dirs.map(e => item({ dev: x.dev, path: e.path }, e.name)) : h('li', { class: 'none' }, 'No folders in here'));
         else {
           const old = last();
@@ -48,7 +51,7 @@ export function chooseFolder({ title, action = 'Choose', dev, path = '', only, b
         }
         list.scrollTop = 0;
         if (had) (list.querySelector('button') || up).focus();
-      } catch (e) { if (n === seq) fail(err, e); } finally { clearTimeout(wait); }
+      } catch (e) { if (n === seq) { fail(err, e); may(); } } finally { clearTimeout(wait); }
     }
     async function search() {
       const q = find.value.trim(), n = ++seq;

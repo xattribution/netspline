@@ -46,6 +46,9 @@
 
         private static func unknown(_ e: any Error) -> Bool { (e as? NSFileProviderError).map { [.providerNotFound, .applicationExtensionNotFound].contains($0.code) } ?? false }
 
+        /// The system started the extension of another copy of the app, one that isn't signed as this one.
+        private static func other(_ e: any Error) -> Bool { (e as NSError).domain == NSCocoaErrorDomain && (e as NSError).code == NSXPCConnectionCodeSigningRequirementFailure }
+
         private func register() {
             guard let x = Bundle.main.builtInPlugInsURL?.appending(path: "NetsplineFiles.appex") else { return }
             _ = try? Process.run(URL(filePath: "/usr/bin/pluginkit"), arguments: ["-a", x.path])
@@ -134,7 +137,8 @@
         }
 
         private static func why(_ e: any Error) -> String {
-            switch (e as? NSFileProviderError)?.code {
+            if other(e) { return "Another copy of Netspline is on this Mac. Remove it, then open this one again." }
+            return switch (e as? NSFileProviderError)?.code {
             case .providerTranslocated: "Move Netspline to the Applications folder and open it there."
             case .olderExtensionVersionRunning, .newerExtensionVersionFound: "Another version of Netspline is on this Mac. Remove it, then restart the Mac."
             case .providerNotFound, .applicationExtensionNotFound: "A part of the app is missing. Install it again."
@@ -157,8 +161,10 @@
                     defer { c.invalidate() }
                     return try await withCheckedThrowingContinuation { k in
                         let once = Once(k)
-                        let h = c.remoteObjectProxyWithErrorHandler { once.end($0) } as? any Hand
-                        h?.use(l.url ?? "", secret: l.secret ?? "", pin: l.pin ?? "") { once.end(nil) }
+                        // Both are called on a queue of the connection. Without @Sendable they would
+                        // belong to the main thread, and the app would end when they are called.
+                        let h = c.remoteObjectProxyWithErrorHandler { @Sendable in once.end($0) } as? any Hand
+                        h?.use(l.url ?? "", secret: l.secret ?? "", pin: l.pin ?? "") { @Sendable in once.end(nil) }
                     }
                 } catch {
                     last = error

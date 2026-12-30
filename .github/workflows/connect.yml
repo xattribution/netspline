@@ -260,9 +260,9 @@ jobs:
       - name: With the real pointer
         run: |
           mkdir -p "$RUNNER_TEMP/seen"
-          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg"; sleep 1; done) & P=$!
+          (i=0; while :; do i=$((i+1)); screencapture -x -t jpg "$RUNNER_TEMP/seen/$(printf %04d $i).jpg" || true; sleep 1; done) & P=$!
           TOUR_DESKTOP="$HOME/Desktop" apple/mac-tour.sh fresh hands; code=$?
-          kill $P; exit $code
+          kill $P || true; exit $code
       - name: Show in Folder
         if: success() || failure()
         run: apple/mac-tour.sh keep reveal

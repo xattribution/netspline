@@ -445,7 +445,7 @@ await test('viewer: what can\u2019t be shown is opened in the computer\u2019s ow
   const v = p.locator('.viewer');
   await v.getByText('There\u2019s no preview for this kind of file').waitFor();
   await v.getByRole('button', { name: 'Open', exact: true }).click();
-  await until(() => w.viewed?.path === 'Documents/Plan.dwg' && w.viewed.device === 'd-desk', 'the program is asked to open it'); await p.getByText('Opened Plan.dwg', { exact: true }).waitFor();
+  await until(() => w.viewed?.path === 'Documents/Plan.dwg' && w.viewed.device === 'd-desk', 'the program is asked to open it'); await p.getByText('Opened Plan.dwg', { exact: true }).first().waitFor();
   await go('#/files/d-nas/Documents?open=Old.docx'); await v.getByText('can\u2019t show this kind of file yet. Update the app there.').waitFor();
   await v.getByRole('button', { name: 'Open', exact: true }).click(); await p.getByText('Opened a copy of Old.docx').first().waitFor();
 });
@@ -1340,7 +1340,10 @@ await test('server: favorites and copying to another device', { scene: 'nas', si
   await act('Garden', 'Add to favorites');
   await p.locator('#places').getByText('Garden').waitFor();
   await act('Garden', 'Copy to');
-  await p.locator('.pick-list').getByText('Studio PC').click(); await p.locator('.pick-list').getByText('Pictures').click(); await btn('Copy to Pictures').click();
+  const desk = w.ds.find(d => d.id === 'd-desk'); desk.tree.set('Pictures/Old', { dir: true, size: 0, mtime: w.t });
+  await p.locator('.pick-list').getByText('Studio PC').click(); await p.locator('.pick-list').getByText('Pictures').click(); await btn('Copy to Pictures').waitFor();
+  desk.slow = 1500; await p.locator('.pick-list').getByText('Old').click(); assert.ok(await btn('Copy to Pictures').isDisabled()); // it still says the folder from before
+  await btn('Copy to Old').waitFor(); desk.slow = 0; await p.getByRole('button', { name: 'Up one folder' }).last().click(); await btn('Copy to Pictures').click();
   await until(() => w.copies[0].to === 'Pictures/Garden' && w.copies[0].to_device === 'd-desk', 'the copy starts');
 });
 await test('server: a person\u2019s folders', { scene: 'nas', size: [1440, 900], hash: '#/settings' }, async ({ p, w, btn }) => {
