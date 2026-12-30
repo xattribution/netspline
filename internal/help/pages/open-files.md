@@ -57,7 +57,7 @@ Word files and other documents show their text, pictures and tables, but not the
 
 Scroll or choose a place twice to go closer, and drag to move around. On a touch screen use two fingers. The buttons go away while you look and come back when you move the mouse or tap.
 
-When a photo from an iPhone has its short film next to it in the folder, choose **Live** to play it.
+When a photo from an iPhone or iPad has its short film next to it in the folder, choose **Live** to play it.
 
 ### Films
 

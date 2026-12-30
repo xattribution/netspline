@@ -13,6 +13,7 @@ import com.netspline.app.core.Listing
 import com.netspline.app.core.MoreTime
 import com.netspline.app.core.Share
 import com.netspline.app.core.Way
+import com.netspline.app.core.isIpad
 import com.netspline.app.core.serverName
 import com.netspline.app.graph
 import com.netspline.app.data.Link
@@ -137,7 +138,7 @@ fun CoroutineScope.launchQuiet(block: suspend () -> Unit) = launch(Dispatchers.M
 
 // ---- words for devices and links, as in the browser ----
 
-fun kindWord(kind: String) = when (kind) { "windows" -> "Windows PC"; "mac" -> "Mac"; "linux" -> "Linux computer"; "nas" -> "NAS"; "android" -> "Android phone"; "ios" -> "iPhone or iPad"; "web" -> "Browser"; else -> "Device" }
+fun kindWord(kind: String, name: String = "") = if (isIpad(kind, name)) "iPad" else when (kind) { "windows" -> "Windows PC"; "mac" -> "Mac"; "linux" -> "Linux computer"; "nas" -> "NAS"; "android" -> "Android phone"; "ios" -> "iPhone or iPad"; "web" -> "Browser"; else -> "Device" }
 
 /** How a device is connected. */
 fun linkWords(d: AccountDevice, l: Link, ctx: Context): String = when {

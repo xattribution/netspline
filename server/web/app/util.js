@@ -93,6 +93,7 @@ const ICONS = {
   restore: 'M5 5v4.5h4.5M5 9.5A7.5 7.5 0 1 1 4.5 13',
   desk: 'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v8.5A1.5 1.5 0 0 1 19 16H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5zM12 16v3.5M8.5 19.5h7',
   laptop: 'M6.5 5.5h11A1.5 1.5 0 0 1 19 7v8.5H5V7a1.5 1.5 0 0 1 1.5-1.5zM2.5 18.5h19',
+  tablet: 'M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5zM10.2 17.7h3.6',
   phone: 'M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5zM10.8 17.7h2.4',
   nas: 'M6 3.5h12A1.5 1.5 0 0 1 19.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM8.5 7v7M12 7v7M15.5 7v7M8.5 17.3h.01',
   drive: 'M4.5 13.5h15V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18zM4.5 13.5l2.2-8h10.6l2.2 8M16.2 16.5h.01',
@@ -113,7 +114,9 @@ export const KIND = {
   windows: { word: 'Windows PC', icon: 'desk' }, mac: { word: 'Mac', icon: 'laptop' }, linux: { word: 'Linux computer', icon: 'desk' },
   nas: { word: 'NAS', icon: 'nas' }, android: { word: 'Android phone', icon: 'phone' }, ios: { word: 'iPhone or iPad', icon: 'phone' }, web: { word: 'Browser', icon: 'globe' },
 };
-export const kindOf = k => KIND[k] || { word: 'Device', icon: 'desk' };
+// An iPad has the kind of an iPhone, since devices refuse a list with a kind they don't know. So its
+// name says what it is. One without a name is called "iPhone or iPad", which isn't an iPad's.
+export const kindOf = (k, name = '') => k === 'ios' && /ipad/i.test(name) && !/iphone/i.test(name) ? { word: 'iPad', icon: 'tablet' } : KIND[k] || { word: 'Device', icon: 'desk' };
 
 // ---- formatting ----
 

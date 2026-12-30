@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.netspline.app.R
+import com.netspline.app.core.isIpad
 
 /** The colors of server/web/app/tokens.css, under the same names: every hue has one job, and yellow is folders. */
 class Look(
@@ -198,6 +199,7 @@ object Ic {
     val desk = line("desk", "M5 4.5h14A1.5 1.5 0 0 1 20.5 6v8.5A1.5 1.5 0 0 1 19 16H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5zM12 16v3.5M8.5 19.5h7")
     val laptop = line("laptop", "M6.5 5.5h11A1.5 1.5 0 0 1 19 7v8.5H5V7a1.5 1.5 0 0 1 1.5-1.5zM2.5 18.5h19")
     val phone = line("phone", "M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5zM10.8 17.7h2.4")
+    val tablet = line("tablet", "M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5zM10.2 17.7h3.6")
     val nas = line("nas", "M6 3.5h12A1.5 1.5 0 0 1 19.5 5v14a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM8.5 7v7M12 7v7M15.5 7v7M8.5 17.3h.01")
     val drive = line("drive", "M4.5 13.5h15V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18zM4.5 13.5l2.2-8h10.6l2.2 8M16.2 16.5h.01")
     val globe = line("globe", "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17")
@@ -206,7 +208,7 @@ object Ic {
     internal const val FOLDER_BACK = "M2.5 6.7c0-1.2.9-2.1 2.1-2.1h4c.6 0 1.1.2 1.5.6l1.5 1.5h7.8c1.2 0 2.1.9 2.1 2.1V14h-19z"
     internal const val FOLDER_FRONT = "M2.5 10.5c0-1.1.8-1.9 1.9-1.9h15.2c1.1 0 1.9.8 1.9 1.9v6.8c0 1.2-.9 2.1-2.1 2.1H4.6c-1.2 0-2.1-.9-2.1-2.1z"
 
-    fun device(kind: String) = when (kind) { "mac" -> laptop; "nas" -> nas; "android", "ios" -> phone; "web" -> globe; else -> desk }
+    fun device(kind: String, name: String = "") = if (isIpad(kind, name)) tablet else when (kind) { "mac" -> laptop; "nas" -> nas; "android", "ios" -> phone; "web" -> globe; else -> desk }
     fun kind(kind: String) = when (kind) { "image" -> image; "video" -> video; "audio" -> audio; "doc" -> doc; "archive" -> archive; "code" -> code; "3d" -> solid3; else -> file }
 }
 

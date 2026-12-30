@@ -46,7 +46,7 @@ export function chooseFolder({ title, action = 'Choose', dev, path = '', only, b
         else {
           const old = last();
           put(list, old.length > 0 && [h('li', { class: 'pick-head' }, 'Used last'), old.map(y => item(y, base(y.path), 'folder', nameOf(y.dev)))],
-            h('li', { class: 'pick-head' }, 'Devices'), devices().filter(d => reachable(d) && holds(d)).map(d => item({ dev: d.id, path: '' }, d.name, kindOf(d.kind).icon)),
+            h('li', { class: 'pick-head' }, 'Devices'), devices().filter(d => reachable(d) && holds(d)).map(d => item({ dev: d.id, path: '' }, d.name, kindOf(d.kind, d.name).icon)),
             !host() && h('li', {}, h('button', { type: 'button', onclick: async () => { const p = await anywhere(); if (p) show({ dev: here().id, path: p }); } }, icon('plus'), h('span', {}, 'Another folder on this device'))));
         }
         list.scrollTop = 0;

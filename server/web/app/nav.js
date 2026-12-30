@@ -103,7 +103,7 @@ export function drawTree() {
       const on = reachable(d), way = on && wayTo(d), out = on && open[d.id], list = topFolders(d);
       if (on && !cache.get(d.id, '')) load(d.id, '').then(drawTree, () => {});
       return h('div', { class: 'branch-of' + (on ? '' : ' off') },
-        h('div', { class: 'stem' }, h('a', { href: fileHref(d.id) }, icon(kindOf(d.kind).icon), h('span', {}, d.name)),
+        h('div', { class: 'stem' }, h('a', { href: fileHref(d.id) }, icon(kindOf(d.kind, d.name).icon), h('span', {}, d.name)),
           way && wayShort(way) && h('span', { class: 'note way' }, h('span', { 'aria-hidden': 'true' }, wayShort(way)), h('span', { class: 'sr' }, wayWords(way))),
           on ? iconBtn('chevron', out ? `Hide the folders of ${d.name}` : `Show the folders of ${d.name}`, () => { open[d.id] = !out; store('tree', open); drawTree(); }, { cls: 'plain fold', 'aria-expanded': String(!!out) })
             : h('span', { class: 'note' }, offWords(d))),

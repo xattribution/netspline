@@ -59,12 +59,13 @@ On a server someone chose, signing in and **Add this device** on its page is all
 ```
 apple/test.sh                       # NetsplineKit against a real server on this Mac, both ways
 apple/simulator.sh "iPhone 18 Pro"  # the app itself: sign in, open, send, be suspended and come back, a link for certain people
+apple/simulator.sh "iPad Pro 11-inch (M5)"  # on an iPad: sign in, open, share a link, turn it, settings
 go test -tags applib -run TestLib ./server # the library alone, on any system
 ```
 
 `linkForTwoPeople` and `nobodyElseGetsIn` try the doors: a stranger with a link that is for two others, a browser that was left signed in, an answer meant for another device, another person of the same server, and a device that was taken off the list. `mail.py` is the mail server for the codes people get.
 
-`simulator.sh` leaves a picture of each step in `apple/build/pictures-of-tests`. It puts the certificate of its test server on that simulator, and nothing on the Mac.
+`simulator.sh` runs `PhoneTests` on an iPhone and `PadTests` on an iPad. Both begin with `AppTests`, which signs in. It leaves a picture of each step in `apple/build/pictures-of-tests`. It puts the certificate of its test server on that simulator, and nothing on the Mac.
 
 To look at the screens rather than test them:
 

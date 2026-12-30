@@ -125,6 +125,15 @@ public struct Device: Codable, Hashable, Identifiable, Sendable {
     public var total: Int64?
 }
 
+extension Device {
+    /// An iPad has the kind of an iPhone, since devices refuse a list with a kind they don't know. So
+    /// its name says what it is. One without a name is called "iPhone or iPad", which isn't an iPad's.
+    public static func pad(_ kind: String, _ name: String) -> Bool {
+        let n = name.lowercased()
+        return kind == "ios" && n.contains("ipad") && !n.contains("iphone")
+    }
+}
+
 extension [Device] {
     /// A server of one's own that the account is on. Links to any device open at its address,
     /// if LinkPowers says that it is new enough for that.

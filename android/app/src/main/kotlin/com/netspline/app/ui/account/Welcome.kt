@@ -471,7 +471,7 @@ private fun CheckDevices(s: AccountState) {
         Column(Modifier.fillMaxWidth().outsetLines()) {
             Lines(others, 58.dp) { d ->
                 Line(
-                    d.presence.name.ifBlank { "Name not known" }, note = kindWord(d.kind) + if (d.online) ", on now" else if (d.lastSeen > 0) ", last seen ${whenAt(ctx, d.lastSeen)}" else "", lead = { Tile(Ic.device(d.kind)) }, min = 72.dp,
+                    d.presence.name.ifBlank { "Name not known" }, note = kindWord(d.kind, d.name) + if (d.online) ", on now" else if (d.lastSeen > 0) ", last seen ${whenAt(ctx, d.lastSeen)}" else "", lead = { Tile(Ic.device(d.kind, d.name)) }, min = 72.dp,
                     end = if (d.runsAccount) null else ({ Button("Remove", { removing = d }, kind = Btn.DANGER, enabled = !run.busy) }),
                 )
             }

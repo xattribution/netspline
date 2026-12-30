@@ -128,8 +128,8 @@ struct SheetView: View {
 }
 
 extension Device {
-    var symbol: String { kindSymbol(kind.rawValue) }
-    var word: String { kindWord(kind.rawValue) }
+    var symbol: String { kindSymbol(kind.rawValue, name) }
+    var word: String { kindWord(kind.rawValue, name) }
 }
 
 extension Model {
@@ -145,8 +145,9 @@ extension Model {
     }
 }
 
-nonisolated func kindSymbol(_ k: String) -> String {
-    switch k {
+nonisolated func kindSymbol(_ k: String, _ name: String = "") -> String {
+    if Device.pad(k, name) { return "ipad" }
+    return switch k {
     case "mac": "macbook"
     case "nas": "xserve"
     case "android": "smartphone"
@@ -156,8 +157,9 @@ nonisolated func kindSymbol(_ k: String) -> String {
     }
 }
 
-nonisolated func kindWord(_ k: String) -> String {
-    switch k {
+nonisolated func kindWord(_ k: String, _ name: String = "") -> String {
+    if Device.pad(k, name) { return "iPad" }
+    return switch k {
     case "windows": "Windows PC"
     case "linux": "Linux computer"
     case "mac": "Mac"
