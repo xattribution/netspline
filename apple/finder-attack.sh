@@ -132,7 +132,7 @@ if part quit; then
     B=$(date +%s); t 30 open "$APP"
     sent() { [ "$(cat "$OF/Deep/off $i.txt")" = "while it was off $i" ] && [ "$(cat "$OF/Deep/before $i.txt")" = "before $i" ]; }; until_ 60 "what was written is sent" sent
   done
-  until_ 90 "both sides are the same" alike "$F/Deep" "$OF/Deep"
+  until_ 90 "both sides are the same" alike "$F/Deep" "$OF/Deep" || { diff -r "$F/Deep" "$OF/Deep"; tell; }
 fi
 
 if part clash; then

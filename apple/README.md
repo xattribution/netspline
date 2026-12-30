@@ -36,9 +36,11 @@ The system starts the extension when it needs it and ends it as it likes, so the
 - Tags, extended attributes and the like stay on this Mac: the program keeps them for the system in `extra`.
 - Symbolic links can't be stored on other devices. The file stays here and Finder marks it.
 
-**Signing.** The extension has two rights, `com.apple.security.app-sandbox`, without which macOS doesn't load an extension, and `com.apple.security.network.client`, for loopback. Neither needs a provisioning profile. It has no app group: Apple's examples share a folder that way, and here the app tells the extension over XPC. `mac.sh` signs the extension first, with `Info/Files.entitlements`, then the app. The team is read from the signature at run time, and then both sides only talk to a program of the same team.
+**Signing.** The extension has two rights, `com.apple.security.app-sandbox`, without which macOS doesn't load an extension, and `com.apple.security.network.client`, for loopback. Neither needs a provisioning profile. It has no app group: Apple's examples share a folder that way, and here the app tells the extension over XPC. Apple's technote TN3125 counts the sandbox rights among those that need no profile. Others who sell such an extension outside of the App Store do the same: Nextcloud's and Mountain Duck's have these two rights and a group that begins with the team, the hardened runtime, a notary's ticket, and no profile. `mac.sh` signs the extension first, with `Info/Files.entitlements`, then the app, and `mac-check.sh` looks at both afterwards: the team, the identifiers, the hardened runtime, and that no right needs a profile. The team is read from the signature at run time, and then both sides only talk to a program of the same team.
 
 **Trying it.** `apple/finder-test.sh` does with commands and Finder what a person does, on GitHub's Mac, with pictures. The app is signed ad hoc there, and System Integrity Protection is off. So that doesn't show whether a Mac with protection on takes the release: whether Gatekeeper and the notary accept the extension, and whether the check of the team lets the two talk. Look at that with a signed build before a release: turn the drive on, click Enable in Finder, open a file.
+
+`apple/finder-attack.sh` tries to lose data there: it kills the program, the app, the extension and the system's own part while files are on their way, breaks the connection, changes the same things on both sides, uses odd names, and asks for the files as someone else. `CONF=Release` tries the release build with the hardened runtime. It takes up to an hour, or about 10 minutes for one of its parts, and CI doesn't run it. `finder-lib.sh` is what both scripts begin with.
 
 ## Building
 
@@ -82,6 +84,7 @@ For the Mac, also over SSH with nobody signed in at its screen:
 apple/mac-tour.sh       # a picture of every screen in build/mac-tour, and a check of keys, moving, copying, undo and the drive as a folder
 apple/mac-tour.sh keep hands   # only dragging, copy and paste, Quick Look and closing sheets, signed in from the last time. "fresh hands" signs in anew
 apple/finder-test.sh    # the location in Finder; only on a Mac nobody uses meanwhile
+apple/finder-attack.sh DIR kill   # the same, and tries to lose data
 apple/mac-tour.sh keep reveal  # only Show in Folder. It films the screen while the item lights up, so someone has to be signed in at it
 apple/mac-update.py /Applications/Netspline.app dist/mac/Netspline.app build/netspline-connect   # an update keeps sign-in, folders and drive
 ```

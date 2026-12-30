@@ -18,6 +18,7 @@
         @ObservationIgnored private var watching: [any NSObjectProtocol] = []
         @ObservationIgnored private var report: (@Sendable (Data) -> Void)?
         @ObservationIgnored private var asking = false
+        @ObservationIgnored private var again: Task<Void, Never>?
 
         private static let id = NSFileProviderDomainIdentifier("main")
         private static let list = "finderList"
@@ -50,6 +51,20 @@
 
         func set(_ on: Bool, _ l: LocationAsk) async throws -> LocationAnswer { on ? try await add(l) : try await remove() }
 
+        /// Says that it can go on. What the system tried a moment before still fails after this, and
+        /// what is told while it starts the location anew is lost. So it hears it a few times.
+        private func insist() {
+            again?.cancel()
+            again = Task {
+                for s in [0, 1, 3, 6, 10, 20, 40] {
+                    try? await Task.sleep(for: .seconds(s))
+                    guard !Task.isCancelled, on else { return }
+                    await heard("again")
+                    await heard("changed")
+                }
+            }
+        }
+
         private func add(_ l: LocationAsk) async throws -> LocationAnswer {
             var had = true, left: String?
             do {
@@ -63,19 +78,28 @@
                 // open. Now and then it can't, and then it shows nothing until minutes later.
                 if !had { try await known { try await NSFileProviderManager.add(domain) } }
                 let m = NSFileProviderManager(for: domain)!
+                // Until then the extension can't be reached, so this comes before it is told the way.
+                if had { try? await m.reconnect() }
                 do { try await hand(l, new: !had) } catch where had {
-                    log.error("the location is there and doesn't answer, so it is added again: \(error.localizedDescription, privacy: .public)")
-                    try await known { try await NSFileProviderManager.add(domain) }
-                    try await hand(l, new: false)
+                    // The system starts all of its locations anew whenever an app was installed or
+                    // opened. If the old one took too long to end, it switched this one off, and
+                    // being told of the extension again makes it start once more.
+                    log.error("the location is there and doesn't answer, so the system is told of it again: \(error.localizedDescription, privacy: .public)")
+                    register()
+                    try await Task.sleep(for: .seconds(3))
+                    try? await m.reconnect()
+                    do { try await hand(l, new: false) } catch {
+                        log.error("it still doesn't answer, so it is added again: \(error.localizedDescription, privacy: .public)")
+                        try await known { try await NSFileProviderManager.add(domain) }
+                        try await hand(l, new: false)
+                    }
                 }
-                try? await m.reconnect()
                 path = try await m.getUserVisibleURL(for: .rootContainer)
                 UserDefaults.standard.set(l.list, forKey: Self.list)
                 on = true
                 await look()
                 watch()
-                await heard("again")
-                try? await m.signalEnumerator(for: .workingSet)
+                insist()
                 return LocationAnswer(path: path?.path(percentEncoded: false), left: left)
             } catch {
                 let why = Self.why(error)
@@ -153,6 +177,8 @@
 
         func heard(_ what: String) async {
             guard on, let m = NSFileProviderManager(for: domain) else { return }
+            log.debug("tells the system: \(what, privacy: .public)")
+            defer { log.debug("told the system: \(what, privacy: .public)") }
             switch what {
             case "changed": try? await m.signalEnumerator(for: .workingSet)
             case "back": try? await m.signalErrorResolved(NSFileProviderError(.serverUnreachable))
@@ -164,7 +190,7 @@
 
         /// The app ends, and with it the program that has the files. Finder says so in its window.
         func pause() async {
-            guard on, ProcessInfo.processInfo.environment["NETSPLINE_TRY"] == nil, let m = NSFileProviderManager(for: domain) else { return }
+            guard on, let m = NSFileProviderManager(for: domain) else { return }
             try? await m.disconnect(reason: "Open Netspline to see new files and to get those that aren’t on this Mac.", options: .temporary)
         }
 
