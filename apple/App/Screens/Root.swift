@@ -73,12 +73,16 @@ struct Main: View {
                 .badge(model.moving)
             Tab("Devices", systemImage: "laptopcomputer.and.iphone", value: Tabs.devices) { Place(tab: .devices) { DevicesPlace() } }
                 .badge(model.state?.joins.count ?? 0)
-            Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
             if all { // in a bar the menu of Files leads to them, and one that was chosen would stay in it
                 Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
                 Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
                 Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
                 Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
+            }
+            // Not before the four above: with others after it in the same list the system puts the
+            // tabs in order again and again while one types in it.
+            Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
+            if all {
                 TabSection("Locations") {
                     ForEach(model.others) { d in
                         Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { FolderView(spot: Spot(device: d.id, path: "")) } }
