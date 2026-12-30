@@ -269,7 +269,7 @@ struct Place<Root: View>: View {
 
     private var path: [Stop] {
         get { desk.paths[tab] ?? [] }
-        nonmutating set { desk.paths[tab] = newValue }
+        nonmutating set { if newValue != path { desk.paths[tab] = newValue } } // the stack says it again each time it is drawn, and all of them are drawn for a new one
     }
 
     var body: some View {
