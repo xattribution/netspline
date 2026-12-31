@@ -74,7 +74,7 @@ On a server someone chose, signing in and **Add this device** on its page is all
 ```
 apple/test.sh                       # NetsplineKit against a real server on this Mac, both ways
 apple/simulator.sh "iPhone 18 Pro"  # the app itself: sign in, open, send, be suspended and come back, a link for certain people
-apple/simulator.sh "iPad Pro 11-inch (M5)"  # on an iPad: sign in, open, share a link, turn it, settings
+apple/simulator.sh "iPad Pro 11-inch (M5)"  # on an iPad: the same and links, turning, the preview, sorting, choosing, dragging, keys, a second window
 go test -tags applib -run TestLib ./server # the library alone, on any system
 ```
 

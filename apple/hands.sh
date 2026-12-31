@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pointer, keyboard and dragging on an iPad (HandsTests), with pictures in build/pad/<simulator>, or $PAD_OUT.
 #   apple/hands.sh "iPad Pro 11-inch (M5)" across portrait across-dark
-# WithFiles and WithPhotos need the room of a 13-inch one. Edge fails here: only a real iPad asks an app for the window of what is dragged to its edge. PAD_ONLY="Band Menus" does only these tests. Run build-go.sh sim and xcodebuild build-for-testing first.
+# WithFiles and WithPhotos need the room of a 13-inch one. PAD_ONLY=Edge drags a folder to the edge of the screen for a new window. That fails on a simulator, where the app is never asked for one, so it isn't among those that run by themselves. PAD_ONLY="Band Menus" does only these tests. Run build-go.sh sim and xcodebuild build-for-testing first.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 PAD=$1; shift
@@ -32,7 +32,7 @@ ALL=0
 for M in "$@"; do
   case $M in *-dark) L=dark ;; *) L=light ;; esac
   xcrun simctl ui "$PAD" appearance $L
-  run "$(for X in ${PAD_ONLY:-ClicksInTheList ClicksOnIcons ClickShowsIt Band KeysInTheList KeysOnIcons DragIntoAFolderInTheList DragIntoAFolderOnIcons DragToADevice TwoFingers StayOverAFolder Window Edge ComesBack Menus WithFiles WithPhotos}; do echo "HandsTests/test$X"; done)" TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="${M%%-*}"
+  run "$(for X in ${PAD_ONLY:-ClicksInTheList ClicksOnIcons ClickShowsIt Band KeysInTheList KeysOnIcons DragIntoAFolderInTheList DragIntoAFolderOnIcons DragToADevice TwoFingers StayOverAFolder Window ComesBack Menus WithFiles WithPhotos}; do echo "HandsTests/test$X"; done)" TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="${M%%-*}"
   [ $BAD = 0 ] || ALL=1
 done
 exit $ALL

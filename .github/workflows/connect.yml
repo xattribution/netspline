@@ -327,7 +327,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'ipad')
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer } # the runner's own can't run tests on a simulator
     steps:
       - uses: actions/checkout@v4
