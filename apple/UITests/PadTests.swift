@@ -84,7 +84,9 @@ import XCTest
         find("Documents").tap()
         see(row("Budget 2027.txt")).press(forDuration: 1.2)
         see(app.buttons["Share Link"].firstMatch).tap()
-        see(app.buttons["Make Link"].firstMatch).tap()
+        let make = see(app.buttons["Make Link"].firstMatch)
+        wait("nobody looked for a link it has") { make.isEnabled } // until then a tap does nothing
+        make.tap()
         let at = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'localhost:48824/s/'")).firstMatch)
         picture("30 the link")
         let page = try await Person(server: server).look(URL(string: "https://" + at.label + "/raw")!)
