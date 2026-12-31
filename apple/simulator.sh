@@ -15,7 +15,7 @@ R="$HERE/build/tests.xcresult"
 rm -rf "$R" "$HERE/build/pictures-of-tests"
 STATUS=0
 # without the two about time and diagnostics, a test that fails can keep Xcode busy for half an hour
-TEST_RUNNER_MAIL="$HERE/build/server/mail" xcodebuild test -project "$HERE/Netspline.xcodeproj" -scheme Netspline -derivedDataPath "$HERE/build/dd" -resultBundlePath "$R" \
+TEST_RUNNER_MAIL="$HERE/build/server/mail" TEST_RUNNER_DATA="$HERE/build/server/data" xcodebuild test -project "$HERE/Netspline.xcodeproj" -scheme Netspline -derivedDataPath "$HERE/build/dd" -resultBundlePath "$R" \
   -destination "platform=iOS Simulator,name=$PHONE" -collect-test-diagnostics never -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -default-test-execution-time-allowance 600 -only-testing:"UITests/$TESTS${2:+/$2}" || STATUS=$?
 xcrun xcresulttool export attachments --path "$R" --output-path "$HERE/build/pictures-of-tests" > /dev/null || true
 exit $STATUS

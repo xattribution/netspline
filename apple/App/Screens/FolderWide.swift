@@ -43,7 +43,7 @@ extension FolderView {
     /// The list with the headings over it and the number of things under it.
     @ViewBuilder var headed: some View {
         if !Self.pad { list } else { list
-            .safeAreaBar(edge: .top, spacing: 0) { if !grid, let columns, !entries.isEmpty { ColumnHeads(columns: columns, sort: sort, up: up(sort), order: order).padding(.leading, choosing ? 38 : 0) } }
+            .safeAreaBar(edge: .top, spacing: 0) { if !grid, let columns, !entries.isEmpty { ColumnHeads(columns: columns, sort: sort, up: up(sort), order: order).padding(.leading, choosing ? 33 : 0) } }
             .safeAreaBar(edge: .bottom, spacing: 0) { if wide, !choosing, !entries.isEmpty { Text(count(entries.count, "item")).font(.footnote.weight(.semibold)).padding(.vertical, 8).frame(maxWidth: .infinity) } }
         }
     }

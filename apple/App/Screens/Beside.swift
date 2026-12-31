@@ -129,7 +129,7 @@ private struct One: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.name).font(.headline).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
-                    Text(entry.dir ? holds.map { "\($0.items.formatted()) items, \($0.bytes.bytes)" } ?? " " : "\(entry.word), \(entry.size.bytes)").foregroundStyle(.secondary)
+                    Text(entry.dir ? holds.map { count(Int($0.items), "item") + ", " + $0.bytes.bytes } ?? " " : "\(entry.word), \(entry.size.bytes)").foregroundStyle(.secondary)
                     if entry.mtime > .distantPast { Text("Changed \(entry.mtime.plain)").foregroundStyle(.secondary) }
                 }
                 .font(.callout)

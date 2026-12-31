@@ -536,7 +536,7 @@ struct InfoSheet: View {
                         }.buttonStyle(.borderless)
                     }
                     LabeledContent("Changed", value: entry.mtime.plain.capped)
-                    if entry.dir { LabeledContent("Holds", value: holds.map { "\($0.items.formatted()) items, \($0.bytes.bytes)" } ?? " ") } else { LabeledContent("Size", value: entry.size.bytes) }
+                    if entry.dir { LabeledContent("Holds", value: holds.map { count(Int($0.items), "item") + ", " + $0.bytes.bytes } ?? " ") } else { LabeledContent("Size", value: entry.size.bytes) }
                     if case let n = model.links(device, entry), n > 0 { LabeledContent("Links", value: n.formatted()) }
                 }
                 Section { CopyButton(title: "Copy Path", text: entry.path) }

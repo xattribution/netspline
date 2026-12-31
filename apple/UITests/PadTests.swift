@@ -16,7 +16,16 @@ import XCTest
     private func start() {
         app.launch()
         turn(.landscapeLeft)
-        _ = see(side("Files"), 40)
+        see(side("Files"), 40).tap()
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        for _ in 0..<5 where back.waitForExistence(timeout: 2) { back.tap(); sleep(1) } // a window comes back where it was
+    }
+
+    /// A tap shows a file beside the list, and the button there shows it over the whole window.
+    private func open(_ name: String) {
+        see(row(name)).tap()
+        see(app.buttons["Full Screen"].firstMatch).tap()
+        _ = see(bar((name as NSString).deletingPathExtension), 40)
     }
 
     private func wait(_ what: String, _ seconds: Double = 20, file: StaticString = #filePath, line: UInt = #line, _ f: () -> Bool) {
@@ -54,8 +63,7 @@ import XCTest
         _ = see(row("Route.txt"))
         sleep(2)
         picture("20 a folder")
-        row("Route.txt").tap()
-        _ = see(bar("Route"))
+        open("Route.txt")
         sleep(10) // Quick Look takes long on a slow Mac, and this is for the picture
         picture("21 a file")
 
@@ -64,8 +72,7 @@ import XCTest
         start()
         see(side("Studio")).tap()
         find("Drawings").tap()
-        see(row("Red roof.txt")).tap()
-        _ = see(bar("Red roof"))
+        open("Red roof.txt")
     }
 
     func test3ShareALink() async throws {
@@ -95,8 +102,7 @@ import XCTest
         XCTAssertTrue(bar("Canada 2026").exists, "the folder closed")
         wait("the sidebar closed") { !self.side("Settings").isHittable }
         picture("40 a folder upright")
-        see(row("Route.txt")).tap()
-        _ = see(bar("Route"))
+        open("Route.txt")
         turn(.landscapeRight)
         XCTAssertTrue(bar("Route").exists, "the file closed")
         sleep(10)
@@ -134,5 +140,169 @@ import XCTest
         _ = see(says(kind, ["iPad"]))
         XCTAssertFalse(says(kind, ["iPhone"]).exists)
         picture("61 this iPad")
+    }
+
+    // MARK: what only a wide window has
+
+    private let files = ["Alpha.txt", "Bravo.csv", "Charlie.md"]
+    private var data: URL { URL(filePath: ProcessInfo.processInfo.environment["DATA"]!) }
+    private var here = ""
+    private func there(_ p: String) -> Bool { FileManager.default.fileExists(atPath: data.appending(path: "Family/\(here)/\(p)").path) }
+
+    /// A folder of its own on the server, with three files and a folder in it, and the app there.
+    private func begin(_ name: String) throws {
+        here = name
+        let at = data.appending(path: "Family/" + name)
+        try? FileManager.default.removeItem(at: at)
+        try FileManager.default.createDirectory(at: at.appending(path: "Box"), withIntermediateDirectories: true)
+        for (f, size, days) in [("Alpha.txt", 2000, 2.0), ("Bravo.csv", 1000, 1), ("Charlie.md", 3000, 3)] {
+            let u = at.appending(path: f)
+            try String(repeating: "a line, 9\n", count: size / 10).write(to: u, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -days * 86400)], ofItemAtPath: u.path)
+        }
+        start()
+        find("Family").tap()
+        see(row(name)).tap()
+        _ = see(row("Alpha.txt"))
+        sleep(1)
+    }
+
+    private func chosen(_ s: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND selected == true", s)).firstMatch.exists }
+    private func choice(_ names: [String], line: UInt = #line) { wait("chosen are \(names)", 10, line: line) { (self.files + ["Box"]).allSatisfy { self.chosen($0) == names.contains($0) } } }
+
+    func test7PreviewBesideTheList() throws {
+        try begin("Preview")
+        let about = { (s: String) in self.app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@ AND NOT label CONTAINS '.'", s)).firstMatch } // the line has the name too
+        row("Alpha.txt").tap()
+        choice(["Alpha.txt"])
+        _ = see(about(", 2 KB"))
+        XCTAssertGreaterThan(about(", 2 KB").frame.minX, row("Alpha.txt").frame.midX, "it isn't beside the list")
+        XCTAssertTrue(row("Charlie.md").isHittable, "it covers the list")
+        row("Charlie.md").tap()
+        choice(["Charlie.md"])
+        _ = see(about(", 3 KB"))
+        sleep(8)
+        picture("70 a file beside the list")
+        // hidden, it stays so, and a tap opens the file
+        see(app.buttons["Preview"].firstMatch).tap()
+        XCTAssertTrue(app.buttons["Full Screen"].firstMatch.waitForNonExistence(timeout: 10))
+        app.terminate()
+        start()
+        find("Family").tap()
+        see(row(here)).tap()
+        see(row("Alpha.txt")).tap()
+        _ = see(bar("Alpha"), 40)
+        XCTAssertFalse(app.buttons["Full Screen"].firstMatch.exists)
+        app.buttons.matching(NSPredicate(format: "label ==[c] 'close'")).firstMatch.tap()
+        see(app.buttons["Preview"].firstMatch).tap()
+        _ = see(app.buttons["Select"].firstMatch)
+    }
+
+    /// Each heading has an order of its own here, and a second tap turns it around.
+    func test8SortByAHeading() throws {
+        try begin("Sorting")
+        see(app.buttons["Preview"].firstMatch).tap() // the kinds have room without it
+        let head = { (s: String) in self.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).allElementsBoundByIndex.first { $0.frame.minX > self.side("Files").frame.maxX && $0.frame.maxY <= self.row("Box").frame.minY + 1 && $0.frame.minY > 60 } }
+        func order(_ s: String, _ names: [String], line: UInt = #line) {
+            wait("no heading \(s)", line: line) { head(s) != nil }
+            head(s)?.tap()
+            wait("by \(s) it isn't \(names)", 10, line: line) { self.files.sorted { self.row($0).frame.minY < self.row($1).frame.minY } == names }
+        }
+        order("Name", ["Charlie.md", "Bravo.csv", "Alpha.txt"]) // it was that already, so it turns
+        order("Date", ["Bravo.csv", "Alpha.txt", "Charlie.md"])
+        order("Date", ["Charlie.md", "Alpha.txt", "Bravo.csv"])
+        order("Size", ["Charlie.md", "Alpha.txt", "Bravo.csv"])
+        order("Size", ["Bravo.csv", "Alpha.txt", "Charlie.md"])
+        order("Kind", ["Bravo.csv", "Charlie.md", "Alpha.txt"])
+        picture("80 by kind")
+        order("Name", files)
+        see(app.buttons["Preview"].firstMatch).tap()
+    }
+
+    func test9ChooseSeveral() throws {
+        try begin("Several")
+        see(app.buttons["Select"].firstMatch).tap()
+        see(row("Alpha.txt")).tap()
+        row("Charlie.md").tap()
+        _ = see(app.navigationBars["2 Selected"].firstMatch)
+        _ = see(app.staticTexts["2 items"].firstMatch)
+        picture("90 two chosen")
+        see(app.buttons["Delete"].firstMatch).tap()
+        wait("they are still there") { !self.there("Alpha.txt") && !self.there("Charlie.md") }
+        XCTAssertTrue(there("Bravo.csv"))
+        XCTAssertTrue(there("Box"))
+        wait("they are still in the list") { !self.row("Alpha.txt").exists && !self.row("Charlie.md").exists }
+        _ = see(row("Bravo.csv"))
+    }
+
+    // the names of those after 9 begin with a letter, because tests run in the order of their names
+
+    func testDragOntoAFolder() throws {
+        try begin("Dragging")
+        for _ in 0..<3 where !there("Box/Bravo.csv") { // on a slow Mac a drag can begin only when it is over
+            if app.navigationBars["Box"].exists { app.navigationBars.buttons["BackButton"].firstMatch.tap(); sleep(1) }
+            row("Bravo.csv").press(forDuration: 1.2, thenDragTo: row("Box"), withVelocity: .slow, thenHoldForDuration: 0.6)
+            for _ in 0..<40 where !there("Box/Bravo.csv") { usleep(300_000) }
+        }
+        XCTAssertTrue(there("Box/Bravo.csv"), "it didn't get there")
+        XCTAssertFalse(there("Bravo.csv"), "it was copied")
+        wait("it is still in the list") { !self.row("Bravo.csv").exists }
+        picture("A0 dragged into a folder")
+    }
+
+    /// Arrows, and a click with Command, then two files copied into another folder without a touch.
+    func testKeys() throws {
+        try begin("Keys")
+        app.typeKey(.downArrow, modifierFlags: [])
+        choice(["Box"])
+        app.typeKey(.downArrow, modifierFlags: [])
+        choice(["Alpha.txt"])
+        app.typeKey(.downArrow, modifierFlags: .shift)
+        choice(["Alpha.txt", "Bravo.csv"])
+        app.typeKey("a", modifierFlags: .command)
+        choice(files + ["Box"])
+        row("Alpha.txt").click()
+        choice(["Alpha.txt"])
+        XCUIElement.perform(withKeyModifiers: .command) { row("Charlie.md").click() }
+        choice(["Alpha.txt", "Charlie.md"])
+        picture("B0 chosen with keys and pointer")
+        app.typeKey("c", modifierFlags: .command)
+        row("Box").click()
+        choice(["Box"])
+        app.typeKey("o", modifierFlags: .command)
+        _ = see(app.navigationBars["Box"].firstMatch)
+        _ = see(app.staticTexts["Empty"].firstMatch)
+        sleep(1)
+        app.typeKey("v", modifierFlags: .command)
+        wait("nothing was pasted", 30) { self.there("Box/Alpha.txt") && self.there("Box/Charlie.md") }
+        XCTAssertFalse(there("Box/Bravo.csv"))
+        XCTAssertTrue(there("Alpha.txt"))
+        app.typeKey(.upArrow, modifierFlags: .command)
+        wait("Box is still open") { !self.app.navigationBars["Box"].exists }
+        row("Bravo.csv").click()
+        choice(["Bravo.csv"])
+        app.typeKey(" ", modifierFlags: [])
+        _ = see(bar("Bravo"), 40)
+    }
+
+    func testSecondWindow() throws {
+        try begin("Windows")
+        let before = app.windows.count
+        row("Box").press(forDuration: 1.2)
+        see(app.buttons["Open in New Window"].firstMatch).tap()
+        wait("no window with the folder") { self.app.navigationBars["Box"].firstMatch.isHittable }
+        XCTAssertGreaterThan(app.windows.count, before, "it opened in the same window")
+        sleep(2)
+        picture("C0 a second window")
+        XCTAssertTrue(app.navigationBars[here].exists, "the first window left its folder")
+    }
+
+    /// The menu bar's Settings go to their own place of the sidebar.
+    func testSettingsWithAKey() {
+        start()
+        app.typeKey(",", modifierFlags: .command)
+        _ = see(app.navigationBars["Settings"].firstMatch)
+        XCTAssertFalse(app.navigationBars.buttons["BackButton"].firstMatch.exists, "they opened under Files")
+        wait("another place is chosen") { self.side("Settings").isSelected }
     }
 }

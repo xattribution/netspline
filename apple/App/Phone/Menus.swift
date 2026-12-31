@@ -61,7 +61,7 @@
                     item(t.0, desk.map { d in { d.tab = t.1 } }).keyboardShortcut(KeyEquivalent(t.2.first!))
                 }
             }
-            CommandGroup(replacing: .appSettings) { item("Settings…", desk.map { d in { d.go(Wanted(tab: .files, stop: .settings)) } }).keyboardShortcut(",") }
+            CommandGroup(replacing: .appSettings) { item("Settings…", desk.map { d in { if d.sidebar { d.tab = .settings } else { d.go(Wanted(tab: .files, stop: .settings)) } } }).keyboardShortcut(",") }
         }
 
         private func item(_ title: String, _ f: (() -> Void)?) -> some View { Button(title) { f?() }.disabled(f == nil) }
