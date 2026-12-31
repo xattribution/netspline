@@ -128,7 +128,9 @@ import XCTest
             _ = see(web.textFields.firstMatch, 40)
             fill(web.textFields.firstMatch, web.secureTextFields.firstMatch)
             app.typeText("\n")
-            if app.buttons["Not Now"].waitForExistence(timeout: 25) { app.buttons["Not Now"].tap() } // the system offers to save the password, over the page, and on a slow Mac only after a while
+            let offer = app.buttons["Not Now"] // the system offers to save the password, over the page
+            for _ in 0..<90 where !add.exists && !offer.exists { sleep(1) } // a crowded Mac took 34 seconds to sign her in
+            if offer.waitForExistence(timeout: 25) { offer.tap() } // it may come a while after the page
         }
         _ = see(add)
         picture("2 the server's page")
