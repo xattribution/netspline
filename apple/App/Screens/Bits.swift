@@ -112,6 +112,8 @@ struct Picture: View {
     /// In a table.
     var small = false
     var radius = 12.0
+    /// On the blue of a chosen line.
+    var marked = false
     @Environment(\.model) private var model
     @State private var image: Image?
     @ScaledMetric private var side = 40.0
@@ -143,7 +145,7 @@ struct Picture: View {
     }
 
     private var room: Double { small ? 18 : side }
-    private var tint: AnyShapeStyle { entry.dir ? AnyShapeStyle(Color(.folder)) : AnyShapeStyle(.secondary) }
+    private var tint: AnyShapeStyle { entry.dir ? AnyShapeStyle(Color(.folder)) : marked ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary) }
 }
 
 extension Entry {

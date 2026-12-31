@@ -364,7 +364,7 @@ struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Picture(device: device, entry: entry)
+            Picture(device: device, entry: entry, marked: marked)
             if let columns { ColumnRow(device: device, entry: entry, columns: columns, marked: marked) } else { rest }
         }
         .contentShape(.rect)
