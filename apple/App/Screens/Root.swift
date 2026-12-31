@@ -124,6 +124,7 @@ struct Main: View {
             .task {
                 try? await Task.sleep(for: .milliseconds(500))
                 desk.show.settleBar()
+                if onPad { UIMenuSystem.main.setNeedsRebuild() } // else the first key of all is the system's, and Command-comma opens its own Settings
             }
             .onChange(of: desk.tab) { desk.settle() }
     }
