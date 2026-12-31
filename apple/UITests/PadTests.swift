@@ -18,7 +18,11 @@ import XCTest
         turn(.landscapeLeft)
         see(side("Files"), 40).tap()
         let back = app.navigationBars.buttons["BackButton"].firstMatch
-        for _ in 0..<5 where back.waitForExistence(timeout: 2) { back.tap(); sleep(1) } // a window comes back where it was
+        for _ in 0..<5 { // a window comes back where it was
+            guard back.waitForExistence(timeout: 2) else { break }
+            back.tap()
+            sleep(1)
+        }
     }
 
     /// A tap shows a file beside the list, and the button there shows it over the whole window.
@@ -297,9 +301,12 @@ import XCTest
         XCTAssertTrue(app.navigationBars[here].exists, "the first window left its folder")
     }
 
-    /// The menu bar's Settings go to their own place of the sidebar.
-    func testSettingsWithAKey() {
+    /// The places have keys, and the menu bar's Settings go to their own place of the sidebar.
+    func testPlacesWithKeys() {
         start()
+        // As the very first key after the start, this one opens the system's own Settings on a simulator.
+        app.typeKey("2", modifierFlags: .command)
+        _ = see(app.navigationBars["Links"].firstMatch)
         app.typeKey(",", modifierFlags: .command)
         _ = see(app.navigationBars["Settings"].firstMatch)
         XCTAssertFalse(app.navigationBars.buttons["BackButton"].firstMatch.exists, "they opened under Files")

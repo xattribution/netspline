@@ -6,7 +6,13 @@ import XCTest
     let password = "correct horse battery"
     let app = XCUIApplication()
 
-    override func setUp() async throws { continueAfterFailure = false }
+    override func setUp() async throws {
+        continueAfterFailure = false
+        // Xcode reads what the system writes to the log for each thing a test looks at. On a slow Mac it
+        // falls behind, the app waits for it, and a test ends with "Timed out while evaluating UI query".
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+    }
 
     func see(_ e: XCUIElement, _ seconds: Double = 20, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         XCTAssertTrue(e.waitForExistence(timeout: seconds), "never seen: \(e)", file: file, line: line)
