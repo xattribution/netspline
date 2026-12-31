@@ -277,7 +277,8 @@ struct Place<Root: View>: View {
         NavigationStack(path: Binding { path } set: { path = $0 }) {
             root.navigationDestination(for: Stop.self) { StopView(stop: $0) }
         }
-        .tint(nil as Color?) // that of the sidebar is only for the sidebar
+        // That of the sidebar is only for the sidebar. As a tint it would color the switches too.
+        .tint(nil as Color?).accentColor(desk.atSide ? Color("AccentColor") : nil)
         .environment(\.go, Go(id: id) { path.append($0) })
         .focusedSceneValue(\.back, path.isEmpty ? nil : Back(depth: path.count) { path.removeLast() })
         .onChange(of: desk.next, initial: true) { take() }

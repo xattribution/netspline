@@ -382,6 +382,12 @@ import XCTest
             line("Canada 2026")
             sleep(2)
             shot("36 a link")
+            let s = app.switches["Message"].firstMatch
+            if s.exists, s.isHittable {
+                s.switches.firstMatch.tap()
+                shot("36 a switch that is on")
+                s.switches.firstMatch.tap()
+            }
             list.swipeUp()
             shot("37 a link below")
         }
