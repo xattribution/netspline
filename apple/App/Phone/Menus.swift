@@ -23,7 +23,7 @@
                 item("Upload Files…", folder?.upload).keyboardShortcut("u")
                 Divider()
                 item("Open", folder?.open).keyboardShortcut("o")
-                item("Open in New Window", folder?.window).keyboardShortcut("o", modifiers: [.option, .command])
+                item("Open in New Window", windows ? folder?.window.map { s in { window(id: "main", value: s) } } : nil).keyboardShortcut("o", modifiers: [.option, .command])
                 item("Get Info", folder?.info).keyboardShortcut("i")
                 Divider()
                 item("Share…", folder?.share)
@@ -80,7 +80,7 @@
             if top { (a.rename, a.delete) = (nil, nil) } // a folder the device shares isn't renamed or deleted from here
             if let one {
                 a.info = { if v.wide { v.told = one.id } else { desk.sheet = .info(d, one) } }
-                if one.dir, v.windows { a.window = { v.window(id: "main", value: Spot(device: d, path: one.path)) } }
+                if one.dir { a.window = Spot(device: d, path: one.path) }
             }
             if !es.isEmpty {
                 a.share = { desk.export(model, d, es) }

@@ -37,8 +37,6 @@ struct FolderView: View {
     @State var width = 0.0
     @State var seeking = false
     @State var hands = Hands()
-    @Environment(\.openWindow) var window
-    @Environment(\.supportsMultipleWindows) var windows
     /// What is told about next to it.
     @State var told: String?
 
@@ -564,7 +562,9 @@ struct FolderActions {
     var info: (() -> Void)?
     var finder: (() -> Void)?
     var find: (() -> Void)?
-    var window: (() -> Void)?
+    /// The folder to open in a window. The menu bar does that itself: a view that hands its actions
+    /// to the menu bar gets another `openWindow` each time, and with it in its environment it is drawn without end.
+    var window: Spot?
     var preview: (() -> Void)?
     var move: (() -> Void)?
     var copy: (() -> Void)?
