@@ -35,6 +35,14 @@ On the Mac a double click opens the file itself where there is one: in a folder 
 
 `apple/see.sh DIR mac` and `apple/see.sh DIR "iPhone 18 Pro"` open a file of every kind and write down what was on screen, how long it took, and a picture of each. `ci/view/samples.py` makes the files.
 
+## Pointer, keys and dragging on an iPad
+
+`Phone/Reach.swift` stands behind the lists and icons and gives them what UIKit has for this: several files in one drag, folders that take what is let go on them and open when one stays over them, choosing with a click, with a frame drawn by the pointer or with two fingers, and the arrows. Rows and icons say with `hand` where they are. A click chooses and a double click opens, but a finger opens at once, and in a narrow window a click does too.
+
+What is dragged carries the file for other apps, which is fetched when they take it, and for Netspline only its device and path. So within a device it is moved there, and to another device it is copied, without coming to the iPad. `Carried.swift` has this for the Mac too.
+
+Copy, Paste and Select All of the menu bar are the system's and ask the folder on screen. The other menus are in `Phone/Menus.swift`. `Phone/Windows.swift` brings each window back to where it was.
+
 ## The location in Finder
 
 The system starts the extension when it needs it and ends it as it likes, so the extension keeps nothing except the way to the program (`Hand.swift`). `Files.swift` answers the calls of `NSFileProviderReplicatedExtension`, `Lister.swift` lists folders and changes, `Line.swift` talks to the program. How the program's side works is in `docs/CONNECT.md`.
@@ -84,6 +92,8 @@ apple/more.sh "iPhone 18 Pro" photos share approve "iPad Pro 11-inch (M5)"
 `tour.sh "iPhone 18 Pro" many jump audit away` runs `LookTests`: a folder with 5000 files and how long it takes, Show in Folder for a link and for one of those files, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
 
 `apple/pad.sh "iPad Pro 11-inch (M5)" portrait across across-dark portrait-large window` does it for an iPad (`PadTests`): held upright or across, in the dark, with large type, and with a window as narrow as an iPhone's over another app. `PAD_ONLY="Folder Share"` takes only some screens. `welcome` and `empty` are the screens before signing in and those with nothing on them, and `apple` takes the same of Apple's own Files, to compare. On GitHub's Macs one of these takes about 40 minutes, so give each a run of its own.
+
+`apple/hands.sh "iPad Pro 11-inch (M5)" across portrait-dark` runs `HandsTests`, which click, drag and press keys on an iPad and then look at the files on the server. `PAD_ONLY="Band Menus"` takes only some of them.
 
 The pictures in the folders are the system's own, made once in `build/pictures`. `tour.sh` starts its own server with links, visits and two AIs on it (`test-server.sh scene`) and signs in once for each simulator. `more.sh` tests photo backup, sharing from the Photos app and approving the Mac of `knock.sh`, which signs in as an earlier version did.
 
