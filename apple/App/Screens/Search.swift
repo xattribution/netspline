@@ -51,7 +51,7 @@ struct SearchPlace: View {
             let away = model.others.filter { !$0.online || got?.missing.contains($0.id) == true }.map(\.name)
             if got != nil, !away.isEmpty { Section { Text("\(away.formatted(.list(type: .and))) \(away.count == 1 ? "is" : "are") offline and not searched.").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear) } }
         }
-        .overlay { if let got, got.results.isEmpty, text.count > 1 { ContentUnavailableView.search(text: text) } }
+        .overlay { if let got, got.results.isEmpty, text.count > 1 { ContentUnavailableView.search(text: text).padding(.top, wide ? 60 : 0) } } // below the kinds
         .navigationTitle("Search")
         .searchable(text: $text, isPresented: $typing, placement: pad ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "All devices")
         .searchPresentationToolbarBehavior(pad ? .avoidHidingContent : .automatic) // on an iPad the way to the other places stays there

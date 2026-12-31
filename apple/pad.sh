@@ -67,7 +67,8 @@ for M in "$@"; do
   "$HERE/knock.sh" > /dev/null & K=$!
   ALL=${PAD_ONLY:-Home Folder Many Documents ViewPhoto ViewFilm ViewSmallFilm ViewPDF ViewDocument ViewTable ViewText ViewArchive ViewSound ViewNothing EmptyFolder Share SystemShare Links Link Places Approve Activity AIs Deleted Settings $([ "$W" = window ] || echo Sidebar Wide Turned Resize) Search} # a narrow window has none
   T=$(for X in $ALL; do echo "PadTour/test$X"; done)
-  H=$W; [ "$W" != window ] || { H=${PAD_WAY:-portrait}; for X in Shrink Beside; do run PadTour/test$X TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"; done; }
+  H=$W; [ "$W" != window ] || { H=${PAD_WAY:-portrait}; for X in Shrink Beside; do run PadTour/test$X TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"; [ $X = Beside ] || cp "$D/log" "$D/small"; done; }
+  [ "$W" != window ] || grep -q '^WINDOW after (0.0, 0.0, [34]' "$D/small" || { echo "the window didn't get small"; exit 1; }
   run "$T" TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"
   kill $K 2>/dev/null || true; wait $K || true
 done

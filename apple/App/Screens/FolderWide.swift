@@ -159,9 +159,11 @@ struct Telling: ViewModifier {
     let device: String
     let entry: Entry
     @Binding var told: String?
+    @ScaledMetric private var across = 360.0
+    @ScaledMetric private var high = 500.0
     func body(content: Content) -> some View {
         content.popover(isPresented: Binding { told == entry.id } set: { if !$0, told == entry.id { told = nil } }) {
-            InfoSheet(device: device, entry: entry, popped: true).frame(minWidth: 360, minHeight: entry.dir ? 440 : 420)
+            InfoSheet(device: device, entry: entry, popped: true).frame(minWidth: min(across, 520), minHeight: min(high, 720))
         }
     }
 }

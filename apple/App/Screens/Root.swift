@@ -64,6 +64,7 @@ struct Main: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.colorScheme) private var scheme
     /// Whether the places that only the sidebar has are there.
     @State private var all = false
     /// An open iPhone Duo is wide too, but its bar stands at the side and there is no sidebar.
@@ -102,6 +103,7 @@ struct Main: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(desk.atSide && scheme == .dark ? Color(.main) : nil as Color?) // white on what is chosen in the sidebar can be read then
         .background(Anchor(show: desk.show))
             .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
             .focusedSceneValue(\.desk, desk)

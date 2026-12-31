@@ -11,6 +11,7 @@ import XCTest
 
     override func setUp() async throws {
         continueAfterFailure = true
+        app.terminate() // turning waits a minute for one that shows something moving
         turn()
     }
     override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
@@ -74,6 +75,7 @@ import XCTest
     private func start() {
         app.terminate()
         app.launch()
+        if !app.wait(for: .runningForeground, timeout: 60) { app.launch() }
         _ = app.collectionViews.cells.firstMatch.waitForExistence(timeout: 30)
         sleep(3)
     }
@@ -534,9 +536,12 @@ import XCTest
         shot("00 before")
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -6, dy: -6))
         let to = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 400, dy: 900))
-        from.press(forDuration: 0.4, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-        sleep(2)
+        for _ in 0..<3 where app.frame.width > 500 {
+            from.press(forDuration: 0.4, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(3)
+        }
         print("WINDOW after", app.frame)
+        XCTAssertLessThan(app.frame.width, 500)
         shot("00 after")
     }
 
