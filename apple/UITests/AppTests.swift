@@ -52,21 +52,38 @@ import XCTest
         sleep(1)
     }
 
-    /// The page may be slower than the test, and what is typed then lands in the other field. So it
-    /// looks at both before it sends them, and types them again if they aren't right.
+    /// The page may be slower than the test. What is typed then lands in the other field, or keys get
+    /// lost. So each field is looked at after typing, and typed again from the start if it isn't right.
     private func fill(_ name: XCUIElement, _ pass: XCUIElement) {
-        let right = { name.value as? String == "mara" && (pass.value as? String)?.count == self.password.count } // it says a dot for each letter
-        let clear = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30)
-        for i in 0..<3 {
-            name.tap()
-            name.typeText((i > 0 ? clear : "") + "mara")
-            app.typeText("\t") // the keyboard may cover the next field
-            sleep(1)
-            app.typeText((i > 0 ? clear : "") + password)
-            for _ in 0..<10 where !right() { usleep(500_000) }
-            if right() { return }
+        let said = { (f: XCUIElement) in f.value as? String ?? "" }
+        let named = { said(name) == "mara" }, passed = { said(pass).count == self.password.count } // it says a dot for each letter
+        func soon(_ f: () -> Bool) -> Bool {
+            for _ in 0..<8 where !f() { usleep(500_000) }
+            return f()
         }
-        XCTFail("the page has “\(name.value ?? "")” and “\(pass.value ?? "")”")
+        func type(_ s: String, _ f: XCUIElement) {
+            for _ in 0..<4 where !said(f).isEmpty && said(f) != f.placeholderValue {
+                app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: said(f).count + 2))
+                sleep(1)
+            }
+            app.typeText(s)
+        }
+        for _ in 0..<5 {
+            if !named() {
+                name.tap()
+                sleep(1)
+                type("mara", name)
+            }
+            if soon(named), !passed() {
+                name.tap()
+                app.typeText("\t") // the keyboard may cover the next field
+                sleep(1)
+                type(password, pass)
+            }
+            if soon({ named() && passed() }) { return }
+            print("FIELDS", said(name), said(pass))
+        }
+        XCTFail("the page has “\(said(name))” and “\(said(pass))”")
     }
 
     /// From the first screen to the files, on a server of their own.
