@@ -252,6 +252,9 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
         }
     }
 
+    /// Something here was changed, so the lists read themselves again without waiting to be told.
+    func changed() { news += 1 }
+
     func act(_ f: @escaping @MainActor (Netspline) async throws -> Void) { Task { await run(f); await refresh() } }
 
     /// Sends files of this device into a folder of another, and stays awake for it.

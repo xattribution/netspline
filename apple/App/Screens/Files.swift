@@ -7,6 +7,9 @@ struct FilesPlace: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.go) private var go
+    #if os(iOS)
+        @State private var hands = Hands()
+    #endif
 
     var body: some View {
         List {
@@ -23,6 +26,9 @@ struct FilesPlace: View {
                 }
             }
         }
+        #if os(iOS)
+            .hands(hands)
+        #endif
         .overlay { if model.others.isEmpty { ContentUnavailableView { Label("No folders yet", systemImage: "folder") } actions: { Button("Add Device") { desk.sheet = .addDevice }.mainButton() } } }
         .refreshable {
             await model.readAsks(now: true)
@@ -141,6 +147,10 @@ struct Latest: View {
                         .frame(width: side)
                     }
                     .buttonStyle(.plain)
+                    #if os(iOS)
+                        .pressable()
+                        .hand(x.device, x.entry)
+                    #endif
                     .contextMenu { EntryMenu(device: x.device, entries: [x.entry], write: false, link: true, reveal: true) }
                 }
             }
@@ -171,6 +181,9 @@ struct Favorites: View {
                         }
                     }
                     .swipeActions { Button("Remove", systemImage: "star.slash") { model.setFavorite(f.device, f.entry, false) } }
+                    #if os(iOS)
+                        .hand(f.device, f.entry, row: true)
+                    #endif
                     .contextMenu { EntryMenu(device: f.device, entries: [f.entry], write: false, link: true, reveal: true) }
                 }
             }
@@ -214,7 +227,7 @@ struct DeviceFolders: View {
                             FolderLabel(name: e.name, gray: !device.online).frame(minHeight: 36).contentShape(.rect)
                         }
                         #if os(iOS)
-                            .buttonStyle(.plain).hoverEffect()
+                            .buttonStyle(.plain).hoverEffect().hand(device.id, e)
                         #else
                             .buttonStyle(.line)
                         #endif
@@ -224,6 +237,9 @@ struct DeviceFolders: View {
                 .listRowSeparator(.hidden)
             } else { ForEach(l.entries) { e in
                 Lead(Stop.folder(Spot(device: device.id, path: e.path))) { FolderLabel(name: e.name, gray: !device.online) }
+                    #if os(iOS)
+                        .hand(device.id, e, row: true)
+                    #endif
                     .contextMenu { menu(e, l) }
             } }
         } else if !device.online {

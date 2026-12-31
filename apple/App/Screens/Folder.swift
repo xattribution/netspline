@@ -35,9 +35,12 @@ struct FolderView: View {
     @Environment(\.wide) var wide
     @Environment(\.dynamicTypeSize) var type
     @State var width = 0.0
-    @State private var seeking = false
+    @State var seeking = false
+    @State var hands = Hands()
+    @Environment(\.openWindow) var window
+    @Environment(\.supportsMultipleWindows) var windows
     /// What is told about next to it.
-    @State private var told: String?
+    @State var told: String?
 
     enum Sort: String, CaseIterable, Sendable {
         case name = "Name", date = "Date", size = "Size", kind = "Kind"
@@ -101,7 +104,7 @@ struct FolderView: View {
                 .onChange(of: entries) { land() }
                 .onChange(of: sort) { arrange() }
                 .onChange(of: part) { arrange() }
-                .dropDestination(for: URL.self) { urls, _ in if writable { Task { await model.send(urls, to: spot) } } }
+                .takesFiles { urls in if writable { Task { await model.send(urls, to: spot) } } }
                 .alert(renamed == nil ? "New Folder" : "Rename", isPresented: $asking) {
                     TextField("Name", text: $named)
                     Button("Cancel", role: .cancel) {}
@@ -110,7 +113,7 @@ struct FolderView: View {
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.item, .folder], allowsMultipleSelection: true) { if case .success(let u) = $0 { Task { await model.send(u, to: spot) } } }
                 .photosPicker(isPresented: $pickingPhotos, selection: $photos, preferredItemEncoding: .current)
                 .onChange(of: photos) { sendPhotos() }
-                .focusedSceneValue(\.folder, FolderActions(newFolder: writable ? { newFolder() } : nil, upload: writable ? { picking = true } : nil, delete: writable && !chosen.isEmpty ? { delete(picked) } : nil, open: chosen.count == 1 ? { open(picked[0]) } : nil, link: links && chosen.count == 1 ? { desk.sheet = .share(spot.device, picked[0]) } : nil, rename: writable && chosen.count == 1 ? { rename(picked[0]) } : nil, find: wide ? { seeking = true } : nil))
+                .focusedSceneValue(\.folder, !inFront ? nil : FolderActions(newFolder: writable ? { newFolder() } : nil, upload: writable ? { picking = true } : nil, delete: writable && !chosen.isEmpty ? { delete(picked) } : nil, open: chosen.count == 1 ? { open(picked[0]) } : nil, link: links && chosen.count == 1 ? { desk.sheet = .share(spot.device, picked[0]) } : nil, rename: writable && chosen.count == 1 ? { rename(picked[0]) } : nil, find: wide ? { seeking = true } : nil).with(self))
                 .environment(\.changing, Changing(rename: rename, delete: delete, inform: wide ? { told = $0.id } : nil))
     }
 
@@ -118,7 +121,7 @@ struct FolderView: View {
 
     private var content: some View {
         ScrollViewReader { s in
-            headed.opacity(aim == nil ? 1 : 0).task(id: aim) { // a long list is somewhere else at first
+            headed.hands(hands, reachable).opacity(aim == nil ? 1 : 0).task(id: aim) { // a long list is somewhere else at first
                 guard let aim else { return }
                 s.scrollTo(aim, anchor: .center)
                 try? await Task.sleep(for: .milliseconds(80)) // the rows above had only a guessed height
@@ -147,12 +150,14 @@ struct FolderView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: cell), spacing: 16, alignment: .top)], spacing: 20) {
                     ForEach(entries) { e in
-                        Button { choosing ? flip(e) : tapped(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil, marked: !choosing && marked(e), lit: landing.lit.contains(e.id)) }
+                        Button { choosing ? flip(e) : hands.click(e) ? () : tapped(e) } label: { GridCell(device: spot.device, entry: e, chosen: choosing ? chosen.contains(e.id) : nil, marked: !choosing && marked(e), lit: landing.lit.contains(e.id)) }
                             .accessibilityFocused($spoken, equals: e.id)
                             .buttonStyle(.plain)
+                            .pressable()
+                            .hand(spot.device, e)
                             .modifier(Telling(device: spot.device, entry: e, told: $told))
-                            .contextMenu { if !choosing { EntryMenu(device: spot.device, entries: [e], write: writable, link: links, top: spot.path.isEmpty) } }
-                            .onDrag { carry(e) }
+                            .contextMenu { if !choosing { EntryMenu(device: spot.device, entries: chosen.contains(e.id) ? picked : [e], write: writable, link: links, top: spot.path.isEmpty) } }
+                            .carried { carry(e) }
                     }
                 }
                 .padding(.horizontal)
@@ -171,7 +176,9 @@ struct FolderView: View {
                         .accessibilityFocused($spoken, equals: e.id)
                         .swipeActions { if writable { Button("Delete", systemImage: "trash", role: .destructive) { delete([e]) } } }
                         .swipeActions(edge: .leading) { if links { Button("Share Link", systemImage: "link") { desk.sheet = .share(spot.device, e) }.tint(.accentColor) } }
-                        .onDrag { carry(e) }
+                        .hand(spot.device, e, row: true)
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 12))
+                        .carried { carry(e) }
                         .listRowSeparator(e.id == entries.first?.id ? .hidden : .automatic, edges: .top)
                 }
                 if !known, why.isEmpty { waiting }
@@ -179,8 +186,8 @@ struct FolderView: View {
             .listStyle(.plain)
             .contextMenu(forSelectionType: String.self) { ids in
                 let es = entries.filter { ids.contains($0.id) }
-                if !es.isEmpty { EntryMenu(device: spot.device, entries: es, write: writable, link: links, top: spot.path.isEmpty) }
-            } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { tapped(e) } }
+                if !es.isEmpty { EntryMenu(device: spot.device, entries: es, write: writable, link: links, top: spot.path.isEmpty) } else if wide, !choosing { roomMenu }
+            } primaryAction: { ids in if let e = entries.first(where: { ids.contains($0.id) }), ids.count == 1 { if !hands.click(e) { tapped(e) } } }
             .onKeyPress(.space) { picked.count == 1 ? (open(picked[0]), .handled).1 : .ignored }
             #if os(iOS)
                 .environment(\.editMode, Binding { choosing ? .active : .inactive } set: { choosing = $0.isEditing })
@@ -270,7 +277,7 @@ struct FolderView: View {
 
     func open(_ e: Entry) { e.dir ? go(.folder(Spot(device: spot.device, path: e.path))) : desk.open(model, spot.device, e, among: entries) }
 
-    private func newFolder() { (renamed, named, asking) = (nil, "", true) }
+    func newFolder() { (renamed, named, asking) = (nil, "", true) }
     func rename(_ e: Entry) { (renamed, named, asking) = (e, e.name, true) }
 
     private func name() {
@@ -463,11 +470,18 @@ struct EntryMenu: View {
     @Environment(\.desk) private var desk
     @Environment(\.go) private var go
     @Environment(\.changing) private var changing
+    #if os(iOS)
+        @Environment(\.openWindow) private var window
+        @Environment(\.supportsMultipleWindows) private var windows
+    #endif
 
     var body: some View {
         let e = entries.count == 1 ? entries.first : nil
         if let e {
             Button("Open", systemImage: e.dir ? "folder" : "eye") { e.dir ? go(.folder(Spot(device: device, path: e.path))) : desk.open(model, device, e) }
+            #if os(iOS)
+                if e.dir, windows { Button("Open in New Window", systemImage: "macwindow.badge.plus") { window(id: "main", value: Spot(device: device, path: e.path)) } }
+            #endif
             if reveal { Button("Show in Folder", systemImage: "folder") { desk.show(device, [e.path], go) } }
             if link { Button("Share Link", systemImage: "link") { desk.sheet = .share(device, e) } }
         }
@@ -550,6 +564,11 @@ struct FolderActions {
     var info: (() -> Void)?
     var finder: (() -> Void)?
     var find: (() -> Void)?
+    var window: (() -> Void)?
+    var preview: (() -> Void)?
+    var move: (() -> Void)?
+    var copy: (() -> Void)?
+    var share: (() -> Void)?
 }
 
 #if os(iOS)
@@ -567,36 +586,3 @@ extension FocusedValues {
     @Entry var folder: FolderActions?
     @Entry var desk: Desk?
 }
-
-#if os(iOS)
-struct FileCommands: Commands {
-    @FocusedValue(\.folder) private var folder
-    @FocusedValue(\.desk) private var desk
-    @FocusedValue(\.back) private var back
-
-    var body: some Commands {
-        CommandGroup(after: .newItem) {
-            item("New Folder", folder?.newFolder).keyboardShortcut("n", modifiers: [.shift, .command])
-            item("Upload Files…", folder?.upload).keyboardShortcut("u")
-            Divider()
-            item("Open", folder?.open).keyboardShortcut("o")
-            item("Share Link…", folder?.link).keyboardShortcut("l", modifiers: [.shift, .command])
-            item("Receive Files…", desk.map { d in { d.sheet = .receive(nil) } }).keyboardShortcut("r", modifiers: [.shift, .command])
-            Divider()
-            item("Rename", folder?.rename)
-            item("Delete", folder?.delete).keyboardShortcut(.delete)
-        }
-        CommandGroup(after: .textEditing) { item("Find", folder?.find ?? desk.map { d in { d.tab = .search } }).keyboardShortcut("f") }
-        CommandMenu("Go") {
-            item("Back", back?.way).keyboardShortcut("[")
-            Divider()
-            ForEach([("Files", Tabs.files, "1"), ("Links", .links, "2"), ("Transfers", .transfers, "3"), ("Devices", .devices, "4")], id: \.0) { t in
-                item(t.0, desk.map { d in { d.tab = t.1 } }).keyboardShortcut(KeyEquivalent(t.2.first!))
-            }
-        }
-            CommandGroup(replacing: .appSettings) { item("Settings…", desk.map { d in { d.go(Wanted(tab: .files, stop: .settings)) } }).keyboardShortcut(",") }
-    }
-
-    private func item(_ title: String, _ f: (() -> Void)?) -> some View { Button(title) { f?() }.disabled(f == nil) }
-}
-#endif

@@ -18,7 +18,7 @@ struct Wanted: Equatable {
 @MainActor @Observable final class Desk {
     enum Sheet: Identifiable, Equatable {
         case share(String, Entry), receive(Spot?), approve(AppState.Join), addDevice
-        case move(String, [Entry]), copy(String, [Entry]), send([URL]), info(String, Entry)
+        case move(String, [Entry]), copy(String, [Entry]), send([URL]), info(String, Entry), put(String, [Brought])
         var id: String {
             switch self {
             case .share(let d, let e): "share \(d) \(e.path)"
@@ -29,6 +29,7 @@ struct Wanted: Equatable {
             case .copy: "copy"
             case .send: "send"
             case .info(let d, let e): "info \(d) \(e.path)"
+            case .put(let d, _): "put \(d)"
             }
         }
     }

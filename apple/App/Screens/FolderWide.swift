@@ -16,7 +16,7 @@ extension FolderView {
     func marked(_ e: Entry) -> Bool { Self.pad && (wide || !choosing) && chosen.contains(e.id) }
 
     /// The list takes the choice back after a tap that did something, but the preview still shows it.
-    var listed: Binding<Set<String>> { Binding { chosen } set: { if choosing || !wide || !$0.isEmpty { chosen = $0 } } }
+    var listed: Binding<Set<String>> { Binding { chosen } set: { if choosing || !wide || !$0.isEmpty && !hands.clicking { chosen = $0 } } }
 
     /// A folder opens. A file comes beside the list, or over all where there is no preview.
     func tapped(_ e: Entry) {

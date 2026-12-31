@@ -55,7 +55,6 @@
 
     extension Spot {
         var top: Spot { Spot(device: device, path: path.split(separator: "/").first.map(String.init) ?? "") }
-        func within(_ s: Spot) -> Bool { device == s.device && (path == s.path || path.hasPrefix(s.path + "/")) }
     }
 
     extension Model {

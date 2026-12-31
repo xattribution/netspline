@@ -48,7 +48,7 @@
             pull.addTarget(self, action: #selector(pulled))
             pull.delegate = self
             view.addGestureRecognizer(pull)
-            for (key, step) in [(UIKeyCommand.inputLeftArrow, -1), (UIKeyCommand.inputRightArrow, 1), (UIKeyCommand.inputEscape, 0)] {
+            for (key, step) in [(UIKeyCommand.inputLeftArrow, -1), (UIKeyCommand.inputRightArrow, 1), (UIKeyCommand.inputEscape, 0), (" ", 0)] {
                 let k = UIKeyCommand(action: #selector(keyed), input: key, propertyList: step)
                 k.wantsPriorityOverSystemBehavior = true
                 addKeyCommand(k)

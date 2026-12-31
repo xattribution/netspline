@@ -10,6 +10,7 @@ struct NetsplineApp: App {
     init() {
         let m = Model(engine: Engine())
         _model = State(initialValue: m)
+        try? FileManager.default.removeItem(at: .temporaryDirectory.appending(path: "Brought")) // what was let go here before the last start
         m.follow()
         m.engine.background.register(m)
         m.engine.notices.start(m)
@@ -17,8 +18,8 @@ struct NetsplineApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            Root()
+        WindowGroup(id: "main", for: Spot.self) { $spot in
+            Root(start: spot)
                 .environment(\.model, model)
                 .onOpenURL { model.came($0) }
         }

@@ -87,7 +87,8 @@
                 Task { @MainActor in self?.around(c) }
             }
             // by itself it opens a picture without its bars, and nobody sees how to leave
-            let n = UINavigationController(rootViewController: c)
+            let n = Keyed(rootViewController: c)
+            n.leave = { [weak self, weak n] in n?.dismiss(animated: true) { self?.end() } }
             n.modalPresentationStyle = .fullScreen
             if Self.pad { // a page is white in the dark too, and what is in the bar is white then
                 let bar = UINavigationBarAppearance()
@@ -275,6 +276,19 @@
             }
             top.present(c, animated: true)
         }
+    }
+
+    /// Escape and Space close what Space has opened.
+    private final class Keyed: UINavigationController {
+        var leave: () -> Void = {}
+        override var keyCommands: [UIKeyCommand]? {
+            [UIKeyCommand.inputEscape, " "].map { k in
+                let c = UIKeyCommand(input: k, modifierFlags: [], action: #selector(left))
+                c.wantsPriorityOverSystemBehavior = true
+                return c
+            }
+        }
+        @objc private func left() { leave() }
     }
 
     /// Tells Show where its window is touched, and takes nothing from anyone.

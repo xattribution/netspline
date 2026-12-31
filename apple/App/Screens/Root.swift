@@ -15,6 +15,9 @@ struct Root: View {
         _desk = State(initialValue: desk ?? Desk())
     }
 
+    /// Of several windows only one says what went wrong and goes where a notification leads.
+    private var front: Bool { Desk.front == nil || Desk.front === desk }
+
     var body: some View {
         @Bindable var model = model
         Group {
@@ -27,6 +30,9 @@ struct Root: View {
             }
         }
         .environment(\.desk, desk)
+        #if os(iOS)
+            .modifier(Windowed(desk: desk, start: start))
+        #endif
         #if DEBUG && os(iOS)
             .onAppear { // a task of the view's would end when something covers it
                 guard let o = ProcessInfo.processInfo.environment["SEE"], !See.begun else { return }
@@ -42,9 +48,9 @@ struct Root: View {
             .onChange(of: active) { if active { Desk.front = desk } }
             .onAppear { if let start, desk.trail.before.isEmpty { desk.trail.begin(start) } }
         #endif
-        .alert(model.trouble ?? "", isPresented: Binding { model.trouble != nil } set: { if !$0 { model.trouble = nil } }) {}
+        .alert(model.trouble ?? "", isPresented: Binding { model.trouble != nil && front } set: { if !$0 { model.trouble = nil } }) {}
         .onChange(of: model.wanted, initial: true) {
-            guard let w = model.wanted, model.state?.phase == .ready else { return }
+            guard front, let w = model.wanted, model.state?.phase == .ready else { return }
             desk.go(w)
             model.wanted = nil
         }
@@ -87,6 +93,8 @@ struct Main: View {
                     ForEach(model.others) { d in
                         Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { FolderView(spot: Spot(device: d.id, path: "")) } }
                             .tabPlacement(.sidebarOnly)
+                            .dropDestination(for: Brought.self) { desk.put($0, on: d.id, model) }
+                            .springLoadingBehavior(.enabled)
                     }
                 }
                 .tabPlacement(.sidebarOnly)
@@ -133,6 +141,10 @@ struct SheetView: View {
         case .copy(let d, let es): CopySheet(device: d, entries: es)
         case .send(let u): SendSheet(files: u)
         case .info(let d, let e): InfoSheet(device: d, entry: e)
+        case .put(let d, let all):
+            #if os(iOS)
+                PutSheet(device: d, what: all)
+            #endif
         }
     }
 }
