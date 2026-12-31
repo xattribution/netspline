@@ -164,6 +164,7 @@ struct Telling: ViewModifier {
     func body(content: Content) -> some View {
         content.popover(isPresented: Binding { told == entry.id } set: { if !$0, told == entry.id { told = nil } }) {
             InfoSheet(device: device, entry: entry, popped: true).frame(minWidth: min(across, 520), minHeight: min(high, 720))
+                .presentationBackground(Color(.systemGroupedBackground)) // over a photo, blue on glass can't be read
         }
     }
 }

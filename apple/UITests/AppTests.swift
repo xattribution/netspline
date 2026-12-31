@@ -58,6 +58,16 @@ import XCTest
         sleep(1)
     }
 
+    /// Typing fails while no field has the keys, and on a slow Mac one gets them a moment after it was tapped.
+    private func keys(_ f: XCUIElement, _ seconds: Double = 5) -> Bool {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while (f.value(forKey: "hasKeyboardFocus") as? Bool) != true {
+            guard Date() < end else { return false }
+            usleep(300_000)
+        }
+        return true
+    }
+
     /// The page may be slower than the test. What is typed then lands in the other field, or keys get
     /// lost. So each field is looked at after typing, and typed again from the start if it isn't right.
     private func fill(_ name: XCUIElement, _ pass: XCUIElement) {
@@ -77,13 +87,15 @@ import XCTest
         for _ in 0..<5 {
             if !named() {
                 name.tap()
-                sleep(1)
+                guard keys(name) else { continue }
                 type("mara", name)
             }
             if soon(named), !passed() {
-                name.tap()
+                if !keys(name, 1) { name.tap() }
+                guard keys(name) else { continue }
                 app.typeText("\t") // the keyboard may cover the next field
-                sleep(1)
+                if !keys(pass, 3) { pass.tap() }
+                guard keys(pass) else { continue }
                 type(password, pass)
             }
             if soon({ named() && passed() }) { return }
@@ -98,7 +110,7 @@ import XCTest
         picture("1 sign in")
         tap(app.buttons["Use my own server"].firstMatch)
         let f = see(app.textFields["Server address"])
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 10) { f.tap() } // it has the keys by itself, a moment later on a slow Mac
+        for _ in 0..<3 where !keys(f, 10) { f.tap() } // it has the keys by itself, a moment later on a slow Mac
         f.typeText("127.0.0.1:1\n") // nobody there
         _ = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No server found at 127.0.0.1:1.'")).firstMatch, 10)
         XCTAssertFalse(app.webViews.firstMatch.exists)
