@@ -622,6 +622,12 @@ await test('devices: removing one takes its name typed', { hash: '#/devices/d-la
   await btn('Remove device').click();
   await until(() => !w.ds.some(d => d.id === 'd-lap'), 'it is gone');
 });
+await test('devices: an iPad is known by its name', { hash: '#/devices/d-pad', before: w => w.ds.push({ ...w.ds.find(d => d.id === 'd-phone'), id: 'd-pad', name: 'Ann\u2019s iPad', kind: 'ios' }) }, async ({ p, text }) => {
+  await text('iPad').waitFor();
+  const said = await p.evaluate(async () => { const { kindOf } = await import('/app/util.js'); return [['ios', 'iPad'], ['ios', 'kitchen-ipad'], ['ios', 'iPhone'], ['ios', 'iPhone or iPad'], ['ios', ''], ['ios'], ['mac', 'Next to the iPad']].map(a => { const k = kindOf(...a); return k.word + ' ' + k.icon; }); });
+  assert.deepEqual(said, ['iPad tablet', 'iPad tablet', 'iPhone or iPad phone', 'iPhone or iPad phone', 'iPhone or iPad phone', 'iPhone or iPad phone', 'Mac laptop']);
+});
+
 await test('devices: each says in words how it is connected', { hash: '#/devices' }, async ({ p }) => {
   await p.locator('.twig').first().waitFor();
   assert.deepEqual((await p.locator('.twig .row-text > .note').allInnerTexts()).map(x => x.split(' since')[0]), ['This device', 'Home network', 'Direct', 'Through Netspline Connect', 'Offline']);

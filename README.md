@@ -99,7 +99,7 @@ The apps need an address for your server that also works outside your home, and 
 
 Once you have the address, do this on each phone and computer:
 
-1. Install the app from the [releases page](https://github.com/xattribution/netspline/releases). It needs Windows 10, macOS 26 or Android 10, or later. On an iPhone, open the address in the browser instead.
+1. Install the app from the [releases page](https://github.com/xattribution/netspline/releases). It needs Windows 10, macOS 26 or Android 10, or later. On an iPhone or iPad, open the address in the browser instead.
 2. Open the app, choose **Use my own server** and type the address.
 3. Sign in and choose **Add this device**.
 

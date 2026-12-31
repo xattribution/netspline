@@ -74,12 +74,13 @@ On a server someone chose, signing in and **Add this device** on its page is all
 ```
 apple/test.sh                       # NetsplineKit against a real server on this Mac, both ways
 apple/simulator.sh "iPhone 18 Pro"  # the app itself: sign in, open, send, be suspended and come back, a link for certain people
+apple/simulator.sh "iPad Pro 11-inch (M5)"  # on an iPad: sign in, open, share a link, turn it, settings
 go test -tags applib -run TestLib ./server # the library alone, on any system
 ```
 
 `linkForTwoPeople` and `nobodyElseGetsIn` try the doors: a stranger with a link that is for two others, a browser that was left signed in, an answer meant for another device, another person of the same server, and a device that was taken off the list. `mail.py` is the mail server for the codes people get.
 
-`simulator.sh` leaves a picture of each step in `apple/build/pictures-of-tests`. It puts the certificate of its test server on that simulator, and nothing on the Mac.
+`simulator.sh` runs `PhoneTests` on an iPhone and `PadTests` on an iPad. Both begin with `AppTests`, which signs in. It leaves a picture of each step in `apple/build/pictures-of-tests`. It puts the certificate of its test server on that simulator, and nothing on the Mac.
 
 To look at the screens rather than test them:
 
@@ -91,7 +92,7 @@ apple/more.sh "iPhone 18 Pro" photos share approve "iPad Pro 11-inch (M5)"
 
 `tour.sh "iPhone 18 Pro" many jump audit away` runs `LookTests`: a folder with 5000 files and how long it takes, Show in Folder for a link and for one of those files, the system's own check of contrast and type, and the app with devices that stop answering and a start without them. `knock.sh` is a Mac that asks to join, for the pictures of that.
 
-`apple/pad.sh "iPad Pro 11-inch (M5)" portrait across across-dark portrait-large window` does it for an iPad (`PadTests`): held upright or across, in the dark, with large type, and with a window as narrow as an iPhone's over another app. `PAD_ONLY="Folder Share"` takes only some screens. `welcome` and `empty` are the screens before signing in and those with nothing on them, and `apple` takes the same of Apple's own Files, to compare. On GitHub's Macs one of these takes about 40 minutes, so give each a run of its own.
+`apple/pad.sh "iPad Pro 11-inch (M5)" portrait across across-dark portrait-large window` does it for an iPad (`PadTour`): held upright or across, in the dark, with large type, and with a window as narrow as an iPhone's over another app. `PAD_ONLY="Folder Share"` takes only some screens. `welcome` and `empty` are the screens before signing in and those with nothing on them, and `apple` takes the same of Apple's own Files, to compare. On GitHub's Macs one of these takes about 40 minutes, so give each a run of its own.
 
 `apple/hands.sh "iPad Pro 11-inch (M5)" across portrait-dark` runs `HandsTests`, which click, drag and press keys on an iPad and then look at the files on the server. `PAD_ONLY="Band Menus"` takes only some of them.
 

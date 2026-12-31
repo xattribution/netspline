@@ -4,7 +4,7 @@
 # Each word is the way it is held, with -dark, -large or -solid after it. "window" makes the
 # window as narrow as an iPhone, "apple" takes Apple's own Files to compare with, and "empty",
 # only before the others, signs in to a server with nothing on it.
-# PAD_ONLY="Folder ViewPhoto" does only these tests of PadTests.
+# PAD_ONLY="Folder ViewPhoto" does only these tests of PadTour.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 PAD=$1; shift
@@ -54,20 +54,20 @@ for M in "$@"; do
   case $L in dark|large|solid) ;; *) L=light ;; esac
   look "$L"
   case $W in
-    welcome) xcrun simctl uninstall "$PAD" com.netspline.app || true; run PadTests/testWelcome TEST_RUNNER_PAD="$M"; continue ;;
-    empty) signin both; run PadTests/testEmpty TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY=portrait; "$HERE/test-server.sh" stop; rm -f "$D/in"; continue ;;
+    welcome) xcrun simctl uninstall "$PAD" com.netspline.app || true; run PadTour/testWelcome TEST_RUNNER_PAD="$M"; continue ;;
+    empty) signin both; run PadTour/testEmpty TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY=portrait; "$HERE/test-server.sh" stop; rm -f "$D/in"; continue ;;
   esac
   [ -f "$D/in" ] || { signin scene; touch "$D/in"; }
   if [ $W = apple ]; then
     G=$(xcrun simctl get_app_container "$PAD" com.apple.DocumentsApp groups | awk '/LocalStorage/{print $2}')
     mkdir -p "$G/File Provider Storage/Canada 2026"; cp "$HERE/build/pictures/"* "$G/File Provider Storage/Canada 2026/"
-    run PadTests/testApple TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$([ "$L" = large ] && echo portrait || echo across)"
+    run PadTour/testApple TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$([ "$L" = large ] && echo portrait || echo across)"
     continue
   fi
   "$HERE/knock.sh" > /dev/null & K=$!
   ALL=${PAD_ONLY:-Home Folder Many Documents ViewPhoto ViewFilm ViewSmallFilm ViewPDF ViewDocument ViewTable ViewText ViewArchive ViewSound ViewNothing EmptyFolder Share SystemShare Links Link Places Approve Activity AIs Deleted Settings $([ "$W" = window ] || echo Sidebar Wide Turned Resize) Search} # a narrow window has none
-  T=$(for X in $ALL; do echo "PadTests/test$X"; done)
-  H=$W; [ "$W" != window ] || { H=${PAD_WAY:-portrait}; for X in Shrink Beside; do run PadTests/test$X TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"; done; }
+  T=$(for X in $ALL; do echo "PadTour/test$X"; done)
+  H=$W; [ "$W" != window ] || { H=${PAD_WAY:-portrait}; for X in Shrink Beside; do run PadTour/test$X TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"; done; }
   run "$T" TEST_RUNNER_PAD="$M" TEST_RUNNER_PAD_WAY="$H"
   kill $K 2>/dev/null || true; wait $K || true
 done

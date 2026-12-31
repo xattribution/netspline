@@ -101,6 +101,12 @@ fun kindName(kind: String): String = when (kind) {
     else -> "device"
 }
 
+/**
+ * An iPad has the kind of an iPhone, since devices refuse a list with a kind they don't know. So
+ * its name says what it is. One without a name is called "iPhone or iPad", which isn't an iPad's.
+ */
+fun isIpad(kind: String, name: String): Boolean = kind == "ios" && name.contains("ipad", ignoreCase = true) && !name.contains("iphone", ignoreCase = true)
+
 /** Someone's new device asking to be let in. */
 data class PendingJoin(val id: String, val kind: String, val created: Long, val ip: String)
 

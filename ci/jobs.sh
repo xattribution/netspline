@@ -6,7 +6,7 @@
 #   ci/jobs.sh FILE...            the jobs for these files (for the test)
 #   WORKFLOW=x.yml BRANCH=y ci/jobs.sh     in a run, writes jobs=[...] for $GITHUB_OUTPUT
 set -u
-ALL="linux web upgrade container windows mac mac-app mac-finder server preview native test android android-device"
+ALL="linux web upgrade container windows mac mac-app mac-finder iphone ipad server preview native test android android-device"
 
 files() { # one path a line -> jobs
   while IFS= read -r f; do
@@ -15,7 +15,7 @@ files() { # one path a line -> jobs
       internal/drive/*_windows*.go|internal/drive/cloudfiles/*) echo windows linux ;;
       internal/drive/*_darwin*.go|desktop/package/*mac*.sh) echo mac mac-finder linux ;;
       apple/*.md) echo server ;;
-      apple/*) echo mac mac-app mac-finder ;;
+      apple/*) echo mac mac-app mac-finder iphone ipad ;;
       desktop/*) echo linux windows mac ;;
       server/web/*|internal/help/*) echo web server container preview native test ;;
       docs/*|README.md|LICENSE|.github/*.md|.github/ISSUE_TEMPLATE/*|deploy/*.md|deploy/netspline-image|.github/workflows/channel.yml) echo server ;;
