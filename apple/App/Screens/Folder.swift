@@ -92,7 +92,8 @@ struct FolderView: View {
                 .searchable(text: $part, isPresented: $seeking, placement: wide ? .toolbar : .navigationBarDrawer, prompt: "In \(model.title(spot))")
                 .searchToolbarBehavior(wide ? .minimize : .automatic)
                 .autocorrectionDisabled()
-                .refreshable { await read() }
+                // in a task of its own: the system cancels the one it starts when the list is drawn anew meanwhile
+                .refreshable { await Task { await read() }.value }
                 .onAppear { if listing == nil, let l = now { arrange(l) } }
                 .task(id: model.news) { await read() }
                 .task { await patience() }
