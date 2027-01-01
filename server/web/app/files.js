@@ -217,7 +217,7 @@ function folder(head, body, d, path, first) {
     bar.classList.toggle('selecting', n > 0 || list.picking);
     if (n || list.picking) {
       const es = list.chosen;
-      put(bar, iconBtn('x', 'Clear selection', () => list.clear(), { cls: 'plain', 'data-k': 'clear' }), h('b', { class: 'num', role: 'status' }, `${n.toLocaleString('en-US')} selected`), h('span', { class: 'grow' }),
+      put(bar, iconBtn('x', 'Clear selection', () => list.clear(), { cls: 'plain', 'data-k': 'clear' }), h('b', { class: 'num', role: 'status' }, n.toLocaleString('en-US'), h('span', {}, ' selected')), h('span', { class: 'grow' }),
         n < data.entries.length && btn('Select all', () => list.all(), { cls: 'plain only-wide', 'data-k': 'all' }),
         on && n === 1 && btn('Share', () => shareSheet(dev, es[0]), { ic: 'link', 'data-k': 'share' }),
         on && n > 0 && btn('Download', () => download(dev, es), { ic: 'download', 'data-k': 'dl' }),
