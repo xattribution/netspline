@@ -314,4 +314,118 @@ import XCTest
         XCTAssertFalse(app.navigationBars.buttons["BackButton"].firstMatch.exists, "they opened under Files")
         wait("another place is chosen") { self.side("Settings").isSelected }
     }
+
+    // MARK: what changes meanwhile, and other windows
+
+    private func text(_ s: String) -> XCUIElement { app.textViews.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", s, s)).firstMatch }
+    private func refresh() {
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+        a.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))
+    }
+    /// Of several windows the one in front.
+    private func front(_ name: String) -> XCUIElement {
+        let all = app.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS %@", name))
+        return all.allElementsBoundByIndex.first { $0.exists && $0.isHittable } ?? all.firstMatch
+    }
+
+    /// With Command. The simulator sometimes loses the first such key after the app started or another
+    /// window came, and then it is pressed again.
+    private func press(_ key: String, until done: () -> Bool) {
+        for _ in 0..<3 {
+            app.typeKey(key, modifierFlags: .command)
+            let end = Date(timeIntervalSinceNow: 8)
+            while Date() < end { if done() { return }; usleep(300_000) }
+        }
+    }
+
+    func testChangedMeanwhile() throws {
+        try begin("Changing")
+        _ = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '4 items, '")).firstMatch)
+        row("Bravo.csv").press(forDuration: 1.2)
+        see(app.buttons["Delete"].firstMatch).tap()
+        _ = see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '3 items, '")).firstMatch)
+        row("Alpha.txt").tap()
+        _ = see(text("a line, 9"), 40)
+        try "written anew\n".write(to: data.appending(path: "Family/Changing/Alpha.txt"), atomically: true, encoding: .utf8)
+        refresh()
+        _ = see(text("written anew"), 40)
+        picture("D0 written anew")
+        // and the folder itself goes
+        try FileManager.default.removeItem(at: data.appending(path: "Family/Changing"))
+        refresh()
+        _ = see(app.staticTexts["It was moved, renamed or deleted."].firstMatch)
+        XCTAssertFalse(row("Alpha.txt").exists, "what is gone is still in the list")
+        picture("D1 the folder is gone")
+    }
+
+    /// Keys of the menu bar do nothing behind a sheet, which would be gone with all that was set in it.
+    func testKeysBehindASheet() throws {
+        try begin("Behind")
+        row("Alpha.txt").tap()
+        choice(["Alpha.txt"])
+        app.typeKey("l", modifierFlags: [.command, .shift])
+        _ = see(app.navigationBars["Share Link"].firstMatch)
+        sleep(2)
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 4), "it asks for a name behind the sheet")
+        XCTAssertTrue(app.navigationBars["Share Link"].exists, "the sheet is gone")
+        app.navigationBars["Share Link"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Share Link"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars[here].exists, "another place came behind it")
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        see(app.alerts["New Folder"].buttons["Cancel"]).tap()
+    }
+
+    /// What another app has copied keeps its name.
+    func testPasteFromAnotherApp() throws {
+        try begin("Pasting")
+        let u = URL.temporaryDirectory.appending(path: "From another app.txt")
+        try "from elsewhere\n".write(to: u, atomically: true, encoding: .utf8)
+        UIPasteboard.general.setItemProviders([try XCTUnwrap(NSItemProvider(contentsOf: u))], localOnly: false, expirationDate: nil)
+        row("Box").click()
+        choice(["Box"])
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"].firstMatch
+        press("v") {
+            if ask.exists { ask.tap() }
+            return self.there("From another app.txt")
+        }
+        wait("it isn't there under its name") { self.there("From another app.txt") }
+    }
+
+    func testSameFolderInTwoWindows() throws {
+        try begin("Both")
+        row("Box").press(forDuration: 1.2)
+        see(app.buttons["Open in New Window"].firstMatch).tap()
+        wait("no window with the folder") { self.app.navigationBars["Box"].firstMatch.isHittable }
+        sleep(1)
+        press(XCUIKeyboardKey.upArrow.rawValue) { self.front("Bravo.csv").isHittable }
+        wait("the second window isn't in the folder") { self.front("Bravo.csv").isHittable }
+        let all = app.collectionViews.cells.containing(NSPredicate(format: "label CONTAINS 'Bravo.csv'"))
+        front("Bravo.csv").press(forDuration: 1.2)
+        see(app.buttons["Delete"].firstMatch).tap()
+        wait("it isn't deleted") { !self.there("Bravo.csv") }
+        wait("the other window still has it") { all.count == 0 }
+    }
+
+    /// Comes last, because nobody is signed in afterwards.
+    func testZSignOut() throws {
+        try begin("Leaving")
+        open("Alpha.txt")
+        app.typeKey("n", modifierFlags: .command)
+        wait("no new window") { !self.bar("Alpha").isHittable }
+        sleep(2)
+        app.typeKey(",", modifierFlags: .command)
+        _ = see(app.navigationBars["Settings"].firstMatch)
+        let out = app.buttons["Sign Out"].firstMatch
+        for _ in 0..<5 where !(out.exists && out.isHittable) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2))) }
+        out.tap()
+        let sure = app.popovers.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign Out'")).firstMatch
+        wait("nobody asks") { sure.exists && sure.isHittable } // not while the question is still coming
+        sure.tap()
+        _ = see(app.buttons["Change server"].firstMatch, 60)
+        sleep(2)
+        picture("E0 signed out")
+        XCTAssertFalse(bar("Alpha").exists, "the file is still open in the other window")
+    }
 }
