@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 extension UTType { nonisolated static let entry = UTType(exportedAs: "com.netspline.entry") }
 
 /// A file or folder of a device on its way with the pointer or a finger, or copied.
-nonisolated struct Carried: Codable, Identifiable, Hashable {
+nonisolated struct Carried: Codable, Identifiable, Hashable, Sendable {
     var device: String
     var entry: Entry
     /// The file itself, where this Mac has it.
