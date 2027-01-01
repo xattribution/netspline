@@ -100,7 +100,7 @@ func (f *foldFS) Create(ctx context.Context, p string, r io.Reader, n int64, m t
 
 func TestMovedToADeviceThatFoldsNames(t *testing.T) {
 	w := newWorld(t, map[string]string{"Study/Docs/In/a.txt": "one", "Study/Docs/In/A.txt": "two", "Study/Docs/In/a (2).txt": "three"})
-	if w.onDisk("Study/Docs/In/a.txt") != "one" {
+	if w.onDisk("Study/Docs/In/a.txt") != "one" || w.onDisk("Study/Docs/In/A.txt") != "two" { // either may have been written last
 		t.Skip("this disk folds names itself")
 	}
 	f := &foldFS{FS: w.fs}
