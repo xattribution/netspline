@@ -64,7 +64,8 @@
             CommandGroup(replacing: .appSettings) { item("Settings…", desk.map { d in { if d.sidebar { d.tab = .settings } else { d.go(Wanted(tab: .files, stop: .settings)) } } }).keyboardShortcut(",") }
         }
 
-        private func item(_ title: String, _ f: (() -> Void)?) -> some View { Button(title) { f?() }.disabled(f == nil) }
+        /// Nothing happens behind a sheet, a question or a file that covers the window.
+        private func item(_ title: String, _ f: (() -> Void)?) -> some View { Button(title) { if (desk ?? Desk.front)?.show.free != false { f?() } }.disabled(f == nil || desk?.sheet != nil) }
     }
 
     extension Spot {
