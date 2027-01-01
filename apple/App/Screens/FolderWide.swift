@@ -32,7 +32,7 @@ extension FolderView {
                 narrowBody.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if showing {
                     Divider().ignoresSafeArea(edges: .bottom)
-                    Beside(picked: Picked(device: spot.device, entries: picked, folder: spot)) { e in desk.open(model, spot.device, e, among: entries) }
+                    Beside(picked: Picked(device: spot.device, entries: picked, folder: spot, weight: (now?.entries ?? []).reduce(turn) { $0 + $1.size + 1 })) { e in desk.open(model, spot.device, e, among: entries) }
                         .frame(width: side)
                 }
             }

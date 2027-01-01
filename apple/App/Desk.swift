@@ -210,6 +210,8 @@ struct Picked: Equatable {
     var entries: [Entry] = []
     /// The folder they are in, shown when nothing is chosen.
     var folder: Spot?
+    /// How many things and bytes are in that folder itself, so that it is noticed when they change.
+    var weight: Int64 = 0
 }
 
 #if os(iOS)

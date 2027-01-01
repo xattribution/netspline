@@ -37,6 +37,8 @@ struct FolderView: View {
     @State var width = 0.0
     @State var seeking = false
     @State var hands = Hands()
+    /// Counts up when something was deleted, as the device counts what is left only then.
+    @State var turn: Int64 = 0
     /// What is told about next to it.
     @State var told: String?
 
@@ -54,7 +56,7 @@ struct FolderView: View {
 
     var entries: [Entry] { sorted.all }
     private var known: Bool { sorted.known }
-    private var now: Listing? { listing ?? model.seen[spot] ?? (spot.path.isEmpty ? model.tops[spot.device] : nil) }
+    var now: Listing? { listing ?? model.seen[spot] ?? (spot.path.isEmpty ? model.tops[spot.device] : nil) }
     var writable: Bool { now?.canWrite ?? false }
     var links: Bool { now?.canShare ?? false }
 
@@ -63,6 +65,7 @@ struct FolderView: View {
             .onChange(of: chosen) { tell() }
             .onChange(of: entries) {
                 if wide, !choosing, known { chosen.formIntersection(entries.map(\.id)) }
+                if wide, choosing, let now { chosen.formIntersection(now.entries.map(\.id)) } // also those that a search leaves out stay chosen
                 tell()
             }
             .onAppear {
@@ -256,7 +259,14 @@ struct FolderView: View {
             listing = l
             model.saw(spot, l)
             arrange(l)
-        } catch is CancellationError {} catch { if !known { why = error.localizedDescription } else if let s = landing.old(model.name(spot.device)) { model.trouble = s } }
+        } catch is CancellationError {} catch {
+            if onPad, known, (error as? NetsplineError)?.status == 404, var gone = now { // deleted or renamed, perhaps in another window
+                (gone.entries, gone.canWrite, gone.canShare) = ([], false, false)
+                (listing, model.seen[spot], why) = (gone, nil, "It was moved, renamed or deleted.")
+                return arrange(gone)
+            }
+            if !known { why = error.localizedDescription } else if let s = landing.old(model.name(spot.device)) { model.trouble = s }
+        }
     }
 
     /// Says so when a device takes long, and goes on waiting for it.
@@ -282,25 +292,33 @@ struct FolderView: View {
         let e = renamed, to = spot.into(named.trimmingCharacters(in: .whitespaces)).path, d = spot.device
         Task {
             await model.run { n in if let e { try await n.move(d, from: e.path, to: to) } else { try await n.makeFolder(d, to) } }
-            await read()
+            model.changed() // another window may show the folder too
         }
     }
 
     func delete(_ es: [Entry]) {
-        let d = spot.device, ids = Set(es.map(\.id))
+        let d = spot.device, ids = Set(es.map(\.id)), before = listing
         listing?.entries.removeAll { ids.contains($0.id) }
         sorted.drop(ids)
         (choosing, chosen) = (false, [])
         Task {
-            await model.run { n in
+            let ok = await model.run { n in
                 let r = try await n.delete(d, es.map(\.path)), gone = r.filter(\.ok).map(\.trashId).filter { !$0.isEmpty }
                 if !gone.isEmpty {
-                    undo?.registerUndo(withTarget: model) { m in m.act { n in for g in gone { try await n.restore(d, g) } } }
+                    undo?.registerUndo(withTarget: model) { m in m.act { n in
+                        defer { m.changed() }
+                        for g in gone { try await n.restore(d, g) }
+                    } }
                     undo?.setActionName("Delete")
                 }
                 if let bad = r.first(where: { !$0.ok }) { throw NetsplineError(bad.error) }
             }
-            await read()
+            if onPad, !ok, let before { // what is still there is shown again, also when the device doesn't say so
+                listing = before
+                arrange(before)
+            }
+            turn += 1
+            model.changed()
         }
     }
 

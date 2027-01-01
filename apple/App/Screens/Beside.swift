@@ -19,10 +19,10 @@ struct Beside: View {
 
     var body: some View {
         Group {
-            if picked.entries.count == 1 { one(picked.device, picked.entries[0]).id(picked.device + picked.entries[0].id) } else if picked.entries.count > 1 {
+            if picked.entries.count == 1 { one(picked.device, picked.entries[0]).id(Shape(picked)) } else if picked.entries.count > 1 {
                 Several(entries: picked.entries)
             } else if let f = picked.folder {
-                if f.path.isEmpty { Whole(device: f.device) } else { one(f.device, Entry(path: f.path, dir: true, mtime: .distantPast)).id(f) }
+                if f.path.isEmpty { Whole(device: f.device) } else { one(f.device, Entry(path: f.path, dir: true, mtime: .distantPast), picked.weight).id(f) }
             } else { Color.clear }
         }
         // what is in it never says how small the window's part may get: with a name that wraps at
@@ -30,11 +30,17 @@ struct Beside: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    private func one(_ d: String, _ e: Entry) -> some View {
+    /// One that was written anew on its device is another one to show.
+    private struct Shape: Hashable {
+        let device: String, path: String, mtime: Date, size: Int64
+        init(_ p: Picked) { (device, path, mtime, size) = (p.device, p.entries[0].path, p.entries[0].mtime, p.entries[0].size) }
+    }
+
+    private func one(_ d: String, _ e: Entry, _ weight: Int64 = 0) -> some View {
         #if os(iOS)
-            One(device: d, entry: e, full: full)
+            One(device: d, entry: e, weight: weight, full: full)
         #else
-            One(device: d, entry: e)
+            One(device: d, entry: e, weight: weight)
         #endif
     }
 }
@@ -95,6 +101,8 @@ private struct Several: View {
 private struct One: View {
     let device: String
     let entry: Entry
+    /// Another one when what the folder holds has to be added up again.
+    let weight: Int64
     #if os(iOS)
         let full: (Entry) -> Void
     #endif
@@ -114,6 +122,7 @@ private struct One: View {
                     image.resizable().scaledToFit().clipShape(.rect(cornerRadius: 10))
                     #if os(iOS)
                         .onTapGesture { full(entry) }
+                        .accessibilityHidden(true) // the button does that, and the name follows
                     #endif
                 } else if let film {
                     #if os(iOS)
@@ -148,7 +157,7 @@ private struct One: View {
             if file == nil || image != nil { Spacer(minLength: 0) }
         }
         .padding(16)
-        .task {
+        .task(id: weight) {
             if entry.dir { return holds = try? await model.calls.holds(device, entry.path) }
             try? await Task.sleep(for: .milliseconds(200)) // not for everything one passes with the arrow keys
             guard !Task.isCancelled else { return }
@@ -244,17 +253,45 @@ extension Entry {
         /// The system shows the page of a text document as large as on paper, also where only half
         /// of it has room. So it gets the width of a page, and what it shows is made smaller.
         final class Holder: UIViewController {
-            let look = QLPreviewController()
+            private(set) var look = QLPreviewController()
             var page = 0.0
+            /// How far down the window it was when it was made.
+            private var top: Double?
+            private var anew: Task<Void, Never>?
             override func viewDidLoad() {
                 super.viewDidLoad()
                 view.clipsToBounds = true
+                add()
+            }
+            private func add() {
                 addChild(look)
                 view.addSubview(look.view)
                 look.didMove(toParent: self)
             }
+            /// The system blurs what scrolls below a bar, in a process of its own that doesn't notice
+            /// when the bar is another one. After the iPad was turned the first lines stayed
+            /// blurred, so what shows them is made again.
+            private func settle() {
+                guard view.window != nil, case let now = view.convert(CGPoint.zero, to: nil).y, now != top else { return }
+                anew?.cancel()
+                guard top != nil else { return top = now }
+                anew = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled, let self, view.window != nil else { return }
+                    top = view.convert(CGPoint.zero, to: nil).y
+                    let old = look
+                    look = QLPreviewController()
+                    look.dataSource = old.dataSource
+                    old.willMove(toParent: nil)
+                    old.view.removeFromSuperview()
+                    old.removeFromParent()
+                    add()
+                    view.setNeedsLayout()
+                }
+            }
             override func viewDidLayoutSubviews() {
                 super.viewDidLayoutSubviews()
+                settle()
                 let b = view.bounds, k = min(1, b.width / max(page, 1))
                 guard k > 0 else { return }
                 look.view.transform = CGAffineTransform(scaleX: k, y: k)
