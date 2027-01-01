@@ -32,8 +32,6 @@
         public var kind: [UInt32]?
         /// The person wants it on this Mac always.
         public var keep: Bool?
-        /// How often the system had to be told of that again. It makes this another version of the file.
-        public var told: Int?
 
         public init() {}
         public init?(_ text: String?) {

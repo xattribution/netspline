@@ -84,6 +84,18 @@ menu "$F/Alone" "Remove" 07-menu-here; until_ 20 "Remove Download" dataless "$F/
 menu "$F/Alone" "Download" 07-menu-there; until_ 20 "Download Now" here "$F/Alone/One.txt"
 sleep 5; menu "$F/Alone" "Remove"; until_ 20 "Remove Download again" dataless "$F/Alone/One.txt"
 menu "$F/Alone" "Keep" 07-menu-keep; until_ 30 "Keep Downloaded fetches it" here "$F/Alone/One.txt"; menu "$F/Alone" "Nothing" 07-menu-kept; osa 'tell application "System Events" to key code 53'
+# The system's scheduler can let what waits for it wait for minutes. Here it is stopped meanwhile, so that it does so every time.
+trap 'sudo -n pkill -CONT -x dasd; finish' EXIT
+if sudo -n pkill -STOP -x dasd; then
+  sleep 1; ps -axo stat,comm | grep '^T.*/dasd' > /dev/null || bad "the scheduler wasn't stopped"
+  killall fileproviderd; sleep 8; until_ 60 "the system's part began again" t 10 ls "$F/Alone"
+  for i in 1 2 3; do
+    t 60 mkdir "$F/Alone$i"; put "one $i\n" "$F/Alone$i/One.txt"; until_ 30 "$i: a file" same "$F/Alone$i/One.txt" "$OF/Alone$i/One.txt"
+    menu "$F/Alone$i" "Remove"; until_ 20 "Remove Download" dataless "$F/Alone$i/One.txt"
+    menu "$F/Alone$i" "Keep"; until_ 30 "Keep Downloaded doesn't wait for the scheduler" here "$F/Alone$i/One.txt"
+  done
+  sudo -n pkill -CONT -x dasd
+else say "       (the scheduler can't be stopped here, so that isn't tried)"; fi
 
 # ---------- the other device is off
 
