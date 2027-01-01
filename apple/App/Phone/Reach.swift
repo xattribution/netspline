@@ -158,7 +158,11 @@
         func paste() {
             guard let f = folder, let model else { return }
             let ps = UIPasteboard.general.itemProviders, s = f.spot
-            Task { model.paste(await ps.brought(), into: s) }
+            Task {
+                var all: [Brought] = []
+                for p in ps { await model.run { _ in if let b = try await p.brought() { all.append(b) } } }
+                model.paste(all, into: s)
+            }
         }
     }
 
@@ -755,6 +759,11 @@
             init(_ f: @escaping (URL?, Bool, (any Error)?) -> Void) { self.f = f }
         }
 
+        private static func name(_ said: String?, of u: URL) -> String {
+            guard let s = said?.replacing("/", with: ":"), !s.isEmpty else { return u.lastPathComponent }
+            return u.pathExtension.isEmpty || (s as NSString).pathExtension.lowercased() == u.pathExtension.lowercased() ? s : s + "." + u.pathExtension
+        }
+
         /// What it holds: something of ours, or a copy of a file in a folder of its own.
         nonisolated(nonsending) func brought() async throws -> Brought? {
             if hasItemConformingToTypeIdentifier(UTType.entry.identifier) {
@@ -762,31 +771,36 @@
                 if let d, let c = try? JSONDecoder().decode(Carried.self, from: d) { return .entry(c) }
             }
             guard let t = registeredTypeIdentifiers.first(where: { i in UTType(i).map { !$0.conforms(to: .livePhoto) && ($0.conforms(to: .item) || $0.conforms(to: .folder)) } ?? false }) else { return nil }
+            // what was copied in another app comes as a file called by a number
+            var said = suggestedName
+            if said == nil, hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                let u: URL? = await withCheckedContinuation { c in _ = loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } }
+                said = u?.lastPathComponent
+            }
+            let name = said
             return try await withCheckedThrowingContinuation { c in
                 _ = loadFileRepresentation(forTypeIdentifier: t) { u, bad in // it is gone when this ends
                     guard let u else { return c.resume(throwing: bad ?? NetsplineError("The file didn’t come")) }
-                    c.resume(with: Result { .file(try u.kept()) })
+                    c.resume(with: Result { .file(try u.kept(Self.name(name, of: u))) })
                 }
             }
         }
     }
 
-    nonisolated extension [NSItemProvider] {
-        nonisolated(nonsending) func brought() async -> [Brought] {
-            var all: [Brought] = []
-            for p in self { if let b = try? await p.brought() { all.append(b) } }
-            return all
-        }
-    }
-
     nonisolated extension URL {
         /// A copy that stays until it is deleted, in a folder of its own.
-        func kept() throws -> URL {
-            let dir = URL.temporaryDirectory.appending(path: "Brought").appending(path: UUID().uuidString)
+        func kept(_ name: String? = nil) throws -> URL {
+            let dir = Self.brought.appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let to = dir.appending(path: lastPathComponent)
+            let to = dir.appending(path: name ?? lastPathComponent)
             try FileManager.default.copyItem(at: self, to: to)
             return to
+        }
+        private static let brought = URL.temporaryDirectory.appending(path: "Brought")
+        /// Deletes such a copy, and nothing else.
+        func drop() {
+            let dir = deletingLastPathComponent()
+            if dir.deletingLastPathComponent().standardizedFileURL.path == Self.brought.standardizedFileURL.path { try? FileManager.default.removeItem(at: dir) }
         }
     }
 
@@ -798,7 +812,6 @@
                 await run { _ in
                     guard case .file(let u)? = try await c.value else { return }
                     await self.send([u], to: s)
-                    try? FileManager.default.removeItem(at: u.deletingLastPathComponent())
                 }
             }
         }

@@ -263,6 +263,9 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
             let mine = u.startAccessingSecurityScopedResource()
             await run { try await $0.send(u, to: s.device, folder: s.path) }
             if mine { u.stopAccessingSecurityScopedResource() }
+            #if os(iOS)
+                u.drop() // the program has its own copy
+            #endif
         }
         await refresh()
         engine.sending(self)
