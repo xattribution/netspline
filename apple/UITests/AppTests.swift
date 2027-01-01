@@ -125,7 +125,7 @@ import XCTest
         tap(XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Continue"])
         let web = see(app.webViews.firstMatch, 120), add = web.buttons["Add this device"] // long on a simulator that was just started
         if !add.waitForExistence(timeout: 8) { // else the page still knows her
-            _ = see(web.textFields.firstMatch, 40)
+            _ = see(web.textFields.firstMatch, 120) // its first page took 50 seconds once
             fill(web.textFields.firstMatch, web.secureTextFields.firstMatch)
             app.typeText("\n")
             let offer = app.buttons["Not Now"] // the system offers to save the password, over the page

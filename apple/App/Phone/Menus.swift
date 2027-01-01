@@ -61,7 +61,14 @@
                     item(t.0, desk.map { d in { d.tab = t.1 } }).keyboardShortcut(KeyEquivalent(t.2.first!))
                 }
             }
-            CommandGroup(replacing: .appSettings) { item("Settings…", desk.map { d in { if d.sidebar { d.tab = .settings } else { d.go(Wanted(tab: .files, stop: .settings)) } } }).keyboardShortcut(",") }
+            CommandGroup(replacing: .appSettings) {
+                // never gray, also not for the moment in which another place comes: the system would open its own Settings then
+                Button("Settings…") {
+                    guard let d = desk ?? Desk.front, d.sheet == nil, d.show.free else { return }
+                    if d.sidebar { d.tab = .settings } else { d.go(Wanted(tab: .files, stop: .settings)) }
+                }
+                .keyboardShortcut(",")
+            }
         }
 
         /// Nothing happens behind a sheet, a question or a file that covers the window.
