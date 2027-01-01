@@ -206,7 +206,7 @@ function check(s) {
   screen('check:' + wrong + others.map(d => d.id + d.name).join(), others.length === 1 ? 'Is this device still yours?' : 'Are these devices all still yours?',
     h('p', {}, 'Your recovery code worked. The list of devices can be out of date, so look through it. Remove any that was lost, stolen or sold, or that you don\u2019t recognize. Nothing is shared with them until you answer.'),
     wrong && h('p', { class: 'err' }, icon('warn'), h('span', {}, wrong)),
-    h('div', { class: 'left section' }, others.map(d => { const k = kindOf(d.kind); return h('div', { class: 'row' }, icon(k.icon, 'lead'),
+    h('div', { class: 'left section' }, others.map(d => { const k = kindOf(d.kind, d.name); return h('div', { class: 'row' }, icon(k.icon, 'lead'),
       h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, d.name), h('span', { class: 'note' }, d.online ? `${k.word}, on now` : d.last_seen ? `${k.word}, last seen ${when(d.last_seen)}` : k.word)),
       btn('Remove', () => remove(d), { cls: 'danger', 'aria-label': `Remove ${d.name}` })); })),
     err, h('div', { class: 'actions mid' }, btn('Sign out', signOut, { cls: 'plain' }), mine));

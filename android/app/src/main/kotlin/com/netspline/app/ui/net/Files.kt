@@ -145,7 +145,7 @@ val edge: Dp @Composable get() = if (LocalRoom.current.rail) 24.dp else 16.dp
 val lineEdge: Dp @Composable get() = edge - 10.dp
 
 fun placeIcon(p: Place): ImageVector = when (p) {
-    is Place.Device -> Ic.device(p.device.kind)
+    is Place.Device -> Ic.device(p.device.kind, p.device.name)
     is Place.Phone -> if (p.removable) Ic.drive else Ic.phone
     is Place.Folder -> Ic.files
     else -> Ic.nas
@@ -487,7 +487,7 @@ private fun FolderList(vm: FilesViewModel, placeId: String, active: Boolean, bes
                     val d = (place as? Place.Device)?.device
                     when {
                         needsAccess -> Empty("Netspline can’t open this phone’s files yet", null, "Allow", Ic.phone) { allow() }
-                        d?.asleep == true -> Empty("${d.name} is offline", if (d.lastSeen > 0) "Last seen ${whenAt(ctx, d.lastSeen)}." else null, "Try again", Ic.device(d.kind)) { vm.refresh() }
+                        d?.asleep == true -> Empty("${d.name} is offline", if (d.lastSeen > 0) "Last seen ${whenAt(ctx, d.lastSeen)}." else null, "Try again", Ic.device(d.kind, d.name)) { vm.refresh() }
                         else -> Empty("This folder couldn’t be opened", shown.error?.replace('\'', '’'), "Try again") { vm.refresh() }
                     }
                 }

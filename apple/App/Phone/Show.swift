@@ -3,6 +3,7 @@
     import NetsplineKit
     import QuickLook
     import SwiftUI
+    import UIKit.UIGestureRecognizerSubclass
 
     /// What the system itself shows over the window: Quick Look, its player and its share sheet.
     @MainActor final class Show: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate, @preconcurrency AVPlayerViewControllerDelegate {
@@ -32,6 +33,47 @@
             return v
         }
 
+        /// Whether nothing covers the window.
+        var free: Bool { root?.presentedViewController.map { $0 is UISearchController } ?? true }
+
+        /// What it shows over the window.
+        private weak var shown: UIViewController?
+        private func put(_ c: UIViewController) {
+            shown = c
+            top?.present(c, animated: true)
+        }
+
+        /// Takes it away, as after signing out in another window.
+        func close() {
+            over()
+            end()
+            shown?.presentingViewController?.dismiss(animated: false)
+        }
+
+        fileprivate static let pad = UIDevice.current.userInterfaceIdiom == .pad
+        /// Where the window was touched last, and where that was when something to share was asked for.
+        private var touched: CGPoint?
+        private var from: CGPoint?
+        func mark() { from = touched }
+        /// What is touched in a menu doesn't count: of a file with a menu it is the file.
+        fileprivate func touch(_ t: UITouch) { if let v = t.view, let top, v.isDescendant(of: top.view) { touched = t.location(in: nil) } }
+
+        /// Sometimes the system finds no room beside the places in the bar when the app starts, and
+        /// puts the buttons of each page in a line below them. It looks again when the bar comes anew.
+        func settleBar() {
+            guard Self.pad, let root, root.traitCollection.horizontalSizeClass == .regular else { return }
+            var all = [root]
+            while let c = all.popLast() {
+                if let t = c as? UITabBarController, t.sidebar.isHidden {
+                    for hidden in [true, false] {
+                        t.setTabBarHidden(hidden, animated: false)
+                        t.view.layoutIfNeeded()
+                    }
+                }
+                all += c.children
+            }
+        }
+
         // MARK: photos
 
         func album(_ model: Model, _ device: String, _ files: [Entry], _ first: Entry) {
@@ -42,7 +84,7 @@
             n.modalPresentationStyle = .overFullScreen // what is behind it shows while it is pulled down
             n.modalTransitionStyle = .crossDissolve
             n.modalPresentationCapturesStatusBarAppearance = true
-            top?.present(n, animated: true)
+            put(n)
         }
 
         // MARK: Quick Look
@@ -62,10 +104,16 @@
                 Task { @MainActor in self?.around(c) }
             }
             // by itself it opens a picture without its bars, and nobody sees how to leave
-            let n = UINavigationController(rootViewController: c)
+            let n = Keyed(rootViewController: c)
+            n.leave = { [weak self, weak n] in n?.dismiss(animated: true) { self?.end() } }
             n.modalPresentationStyle = .fullScreen
+            if Self.pad { // a page is white in the dark too, and what is in the bar is white then
+                let bar = UINavigationBarAppearance()
+                bar.configureWithOpaqueBackground()
+                (c.navigationItem.standardAppearance, c.navigationItem.scrollEdgeAppearance) = (bar, bar)
+            }
             c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self, weak n] _ in n?.dismiss(animated: true) { self?.end() } })
-            top?.present(n, animated: true)
+            put(n)
         }
 
         private func around(_ c: QLPreviewController) {
@@ -122,7 +170,7 @@
             c.allowsPictureInPicturePlayback = true
             c.canStartPictureInPictureAutomaticallyFromInline = true
             try? AVAudioSession.sharedInstance().setCategory(.playback)
-            top?.present(c, animated: true)
+            put(c)
             playing?.cancel()
             playing = Task { [weak self, weak c] in
                 do {
@@ -232,16 +280,61 @@
 
         // MARK: sharing
 
-        func share(_ urls: [URL]) {
+        func share(_ urls: [URL], at item: (any UIPopoverPresentationControllerSourceItem)? = nil) {
             guard let top else { return }
             #if DEBUG
                 if let f = See.handed { return f(urls.first, "another app") }
             #endif
             let c = UIActivityViewController(activityItems: urls, applicationActivities: nil)
             if let p = c.popoverPresentationController { // an iPad wants to know from where
-                (p.sourceView, p.sourceRect, p.permittedArrowDirections) = (top.view, CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1), [])
+                if let item { p.sourceItem = item } else if let from, let window {
+                    (p.sourceView, p.sourceRect) = (top.view, CGRect(origin: top.view.convert(from, from: window), size: .zero).insetBy(dx: -12, dy: -12))
+                } else { (p.sourceView, p.sourceRect, p.permittedArrowDirections) = (top.view, CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1), []) }
             }
             top.present(c, animated: true)
+        }
+    }
+
+    /// Escape and Space close what Space has opened.
+    private final class Keyed: UINavigationController {
+        var leave: () -> Void = {}
+        override var keyCommands: [UIKeyCommand]? {
+            [UIKeyCommand.inputEscape, " "].map { k in
+                let c = UIKeyCommand(input: k, modifierFlags: [], action: #selector(left))
+                c.wantsPriorityOverSystemBehavior = true
+                return c
+            }
+        }
+        @objc private func left() { leave() }
+    }
+
+    /// Tells Show where its window is touched, and takes nothing from anyone.
+    private final class Watch: UIView {
+        private weak var show: Show?
+        private lazy var touch = Touch(show)
+        init(_ s: Show) {
+            show = s
+            super.init(frame: .zero)
+        }
+        @available(*, unavailable) required init?(coder _: NSCoder) { fatalError() }
+        override func willMove(toWindow w: UIWindow?) {
+            super.willMove(toWindow: w)
+            guard let w, touch.view !== w else { return } // it stays while something covers the view
+            touch.view?.removeGestureRecognizer(touch)
+            w.addGestureRecognizer(touch)
+        }
+
+        private final class Touch: UIGestureRecognizer {
+            private weak var show: Show?
+            init(_ s: Show?) {
+                show = s
+                super.init(target: nil, action: nil)
+                (cancelsTouchesInView, delaysTouchesEnded) = (false, false)
+            }
+            override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
+                if let t = touches.first { show?.touch(t) }
+                state = .failed
+            }
         }
     }
 
@@ -250,6 +343,7 @@
         let show: Show
         func makeUIViewController(context _: Context) -> UIViewController {
             let c = UIViewController()
+            if Show.pad { c.view = Watch(show) }
             c.view.isUserInteractionEnabled = false
             show.under = c
             return c

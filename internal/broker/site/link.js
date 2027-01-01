@@ -3,7 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const domain = $("main").dataset.linksDomain.toLowerCase();
-  const KINDS = { windows: "The Windows PC", mac: "The Mac", linux: "The Linux computer", nas: "The NAS", android: "The phone", ios: "The iPhone" };
+  const KINDS = { windows: "The Windows PC", mac: "The Mac", linux: "The Linux computer", nas: "The NAS", android: "The phone", ios: "The iPhone or iPad" };
   let timer, tries;
 
   // One name under the links domain and a plain id, or nothing. Anything looser would

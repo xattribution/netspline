@@ -36,10 +36,10 @@ if [ "$ON" = mac ]; then
   SEE="$SEE" "$HERE/mac-tour.sh" fresh see
   cp "$HERE/build/mac-tour/"* "$OUT/"
 else
+  xcrun simctl bootstatus "$ON" -b > /dev/null # before the server, whose sign-in is only good for a code while it is new
   "$HERE/test-server.sh" scene
   D="$HERE/build/server" S=https://localhost:48824
   cp -R "$SEE" "$D/data/Photos/See"
-  xcrun simctl bootstatus "$ON" -b > /dev/null
   xcrun simctl uninstall "$ON" com.netspline.app || true
   xcrun simctl keychain "$ON" add-root-cert "$D/cert.pem"
   xcrun simctl install "$ON" "$HERE/build/dd/Build/Products/Debug-iphonesimulator/Netspline.app"

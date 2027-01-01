@@ -235,7 +235,7 @@ var funcs = template.FuncMap{
 	},
 	"platform": func(p string) string {
 		return map[string]string{"windows": "Windows", "mac": "Mac", "linux": "Linux",
-			"android": "Android", "nas": "NAS or server", "iphone": "iPhone"}[p]
+			"android": "Android", "nas": "NAS or server", "iphone": "iPhone and iPad"}[p]
 	},
 	"provider": func(p string) string {
 		return map[string]string{"google": "Google", "apple": "Apple", "password": "a password"}[p]

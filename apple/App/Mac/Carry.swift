@@ -4,26 +4,17 @@
     import Synchronization
     import UniformTypeIdentifiers
 
-    extension UTType { nonisolated static let entry = UTType(exportedAs: "com.netspline.entry") }
-
-    /// A file or folder of a device on its way with the pointer. Finder and other apps get
-    /// it as a file, which is fetched once it is let go there.
-    nonisolated struct Carried: Codable, Transferable, Identifiable, Hashable {
-        var device: String
-        var entry: Entry
-        /// The file itself, where this Mac has it.
-        var here: URL?
-        var id: String { entry.id }
-
-        private static let kept = Mutex<Netspline?>(nil)
+    /// Finder and other apps get what is carried as a file, which is fetched once it is let go there.
+    extension Carried: Transferable {
+        nonisolated private static let kept = Mutex<Netspline?>(nil)
         /// Set once, at the start. What is carried is asked for on any thread.
-        static var calls: Netspline? {
+        nonisolated static var calls: Netspline? {
             get { kept.withLock { $0 } }
             set { kept.withLock { $0 = newValue } }
         }
 
         /// Finder takes the first of these, so what only Netspline itself reads comes last.
-        static var transferRepresentation: some TransferRepresentation {
+        nonisolated static var transferRepresentation: some TransferRepresentation {
             file(.folder) { $0.entry.dir }
             file(.data) { !$0.entry.dir } // with a type of its own c.jpg would become c.jpg.jpeg
             file(.jpeg) { ["jpg", "jpeg"].contains($0.entry.ext) }
@@ -35,21 +26,18 @@
             CodableRepresentation(contentType: .entry).visibility(.ownProcess)
         }
 
-        private static func file(_ t: UTType, _ fits: @escaping @Sendable (Carried) -> Bool) -> some TransferRepresentation<Carried> {
+        nonisolated private static func file(_ t: UTType, _ fits: @escaping @Sendable (Carried) -> Bool) -> some TransferRepresentation<Carried> {
             FileRepresentation(exportedContentType: t) { SentTransferredFile(try await $0.file()) }
                 .exportingCondition(fits)
                 .suggestedFileName { $0.entry.name }
         }
 
-        private func file() async throws -> URL {
+        nonisolated private func file() async throws -> URL {
             if let here { return here }
             guard let calls = Self.calls else { throw NetsplineError("Netspline isn’t running") }
             return try await Opened.whole(calls, device, entry)
         }
     }
-
-    /// What is let go over a folder: files from Finder, or some of another folder here.
-    nonisolated enum Brought: Sendable { case file(URL), entry(Carried) }
 
     extension View {
         /// Takes what is let go over it.
@@ -224,46 +212,6 @@
     }
 
     extension Model {
-        /// As Finder does it: within a device things are moved, to another one they are copied.
-        func put(_ all: [Brought], into s: Spot, undo: UndoManager?) {
-            let urls = all.compactMap { if case .file(let u) = $0 { u } else { nil } }
-            let es = all.compactMap { if case .entry(let c) = $0 { c } else { nil } }.filter { $0.device != s.device || Spot(device: $0.device, path: $0.entry.path).above != s && !s.within(Spot(device: $0.device, path: $0.entry.path)) }
-            if !urls.isEmpty { Task { await send(urls, to: s) } }
-            guard !es.isEmpty else { return }
-            act { n in
-                var moved: [(String, String)] = []
-                for c in es {
-                    let to = s.into(c.entry.name).path
-                    if c.device == s.device {
-                        try await n.move(c.device, from: c.entry.path, to: to)
-                        moved.append((c.entry.path, to))
-                    } else { try await n.copy(from: c.device, c.entry.path, to: s.device, to) }
-                }
-                guard !moved.isEmpty else { return }
-                undo?.registerUndo(withTarget: self) { m in m.act { n in for (a, b) in moved { try await n.move(s.device, from: b, to: a) } } }
-                undo?.setActionName("Move")
-            }
-        }
-
-        /// What was copied is copied, also within a device. A name that is taken gets a number.
-        func paste(_ all: [Brought], into s: Spot) {
-            let urls = all.compactMap { if case .file(let u) = $0 { u } else { nil } }
-            Task {
-                for case .entry(let c) in all {
-                    await run { n in
-                        let name = c.entry.name as NSString, ext = c.entry.dir ? "" : name.pathExtension, stem = ext.isEmpty ? c.entry.name : name.deletingPathExtension
-                        for i in 1...100 {
-                            do {
-                                try await n.copy(from: c.device, c.entry.path, to: s.device, s.into(i == 1 ? c.entry.name : "\(stem) \(i)" + (ext.isEmpty ? "" : ".\(ext)")).path)
-                                return
-                            } catch let e as NetsplineError where e.exists && i < 100 {}
-                        }
-                    }
-                }
-                await send(urls, to: s)
-            }
-        }
-
         /// To this Mac's Downloads folder, with another name where there is one already.
         func download(_ desk: Desk, _ device: String, _ es: [Entry]) {
             Task {

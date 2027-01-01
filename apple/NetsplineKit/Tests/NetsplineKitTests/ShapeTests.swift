@@ -38,6 +38,12 @@ final class Canned: Wire, @unchecked Sendable {
         #expect(try await state(own: false).through == "Through Netspline Connect")
     }
 
+    @Test(arguments: [
+        ("ios", "iPad", true), ("ios", "Ann’s iPad Pro", true), ("ios", "kitchen-ipad", true), ("ios", "iPhone", false), ("ios", "Ann’s phone", false), ("ios", "", false),
+        ("ios", "iPhone or iPad", false), // what one without a name is called
+        ("mac", "Next to the iPad", false),
+    ]) func anIPadIsKnownByItsName(_ kind: String, _ name: String, _ pad: Bool) { #expect(Device.pad(kind, name) == pad) }
+
     @Test func signingInIsSetOnTheServer() async throws {
         func state(_ manager: Bool, own: Bool = true) async throws -> AppState {
             try await Netspline(Canned([(200, #"{"phase":"ready","device":{},"server":{"own":\#(own)},"approve":{},"account":{"url":"https://nas.example/account"},"devices":[{"id":"b","name":"Atlas","kind":"nas","manager":\#(manager),"link":"home"}]}"#)])).state()

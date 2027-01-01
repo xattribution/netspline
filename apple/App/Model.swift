@@ -104,7 +104,13 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
     func refresh() async {
         do {
             let s = named(try await calls.state())
+            #if os(iOS)
+                let left = state?.phase == .ready && s.phase != .ready
+            #endif
             if s != state { state = s }
+            #if os(iOS)
+                if left { NotificationCenter.default.post(name: Desk.left, object: nil) }
+            #endif
             problem = ""
             if s.phase == .ready {
                 let c = (try? await calls.copies()) ?? copies
@@ -252,6 +258,9 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
         }
     }
 
+    /// Something here was changed, so the lists read themselves again without waiting to be told.
+    func changed() { news += 1 }
+
     func act(_ f: @escaping @MainActor (Netspline) async throws -> Void) { Task { await run(f); await refresh() } }
 
     /// Sends files of this device into a folder of another, and stays awake for it.
@@ -260,6 +269,9 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
             let mine = u.startAccessingSecurityScopedResource()
             await run { try await $0.send(u, to: s.device, folder: s.path) }
             if mine { u.stopAccessingSecurityScopedResource() }
+            #if os(iOS)
+                u.drop() // the program has its own copy
+            #endif
         }
         await refresh()
         engine.sending(self)

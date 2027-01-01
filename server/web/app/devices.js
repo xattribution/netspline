@@ -27,7 +27,7 @@ export function devicesScreen(main) {
     if (key !== drawn) {
       drawn = key;
       put(head, h('h1', {}, 'Devices'), (manager() || alone && S.state.host.admin) && btn('Add device', () => addDevice(), { ic: 'plus', cls: joins.length ? '' : 'primary' }));
-      const one = d => h('a', { class: 'row twig' + (reachable(d) ? '' : ' off'), href: href('devices', [d.id]), 'data-id': d.id }, h('span', { class: 'dev-ic' }, icon(kindOf(d.kind).icon)),
+      const one = d => h('a', { class: 'row twig' + (reachable(d) ? '' : ' off'), href: href('devices', [d.id]), 'data-id': d.id }, h('span', { class: 'dev-ic' }, icon(kindOf(d.kind, d.name).icon)),
         h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, d.name), h('span', { class: 'note' }, linkWords(d))),
         d.total > 0 && reachable(d) && h('span', { class: 'visits num' }, `${size(d.free)} free`), icon('chevron', 'go'));
       sp.list(
@@ -70,7 +70,7 @@ export function devicesScreen(main) {
     return b;
   }
   function detail(d) {
-    const k = kindOf(d.kind), on = reachable(d);
+    const k = kindOf(d.kind, d.name), on = reachable(d);
     const fact = (t, v) => h('div', { class: 'row' }, h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, t)), h('span', { class: 'value num' }, v));
     const list = h('div', { class: 'section folders' });
     const rows = v => put(list, v.entries.map(e => plainRow(d.id, e, { href: fileHref(d.id, e.path), open: () => go(fileHref(d.id, e.path)) })));

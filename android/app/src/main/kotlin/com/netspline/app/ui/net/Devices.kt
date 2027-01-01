@@ -129,7 +129,7 @@ fun DevicesPage() {
             item {
                 Lines(s.devices, 58.dp) { d ->
                     val off = d.asleep || !d.online && !d.isThis
-                    Line(d.name, note = linkOf(d), lead = { Tile(Ic.device(d.kind), dim = off) }, value = if (d.presence.free > 0 && !off) "${size(d.presence.free)} free" else null, go = true, dim = off, min = 76.dp, lines = 1, chosen = chosen == d.id) { shell.open(DevicePane(d.id, d.name)) }
+                    Line(d.name, note = linkOf(d), lead = { Tile(Ic.device(d.kind, d.name), dim = off) }, value = if (d.presence.free > 0 && !off) "${size(d.presence.free)} free" else null, go = true, dim = off, min = 76.dp, lines = 1, chosen = chosen == d.id) { shell.open(DevicePane(d.id, d.name)) }
                 }
             }
             if (!s.online) item { Note("No connection to Netspline. Devices on this network still work.", Modifier.padding(horizontal = 10.dp, vertical = 20.dp)) }
@@ -160,7 +160,7 @@ class DevicePane(val id: String, name: String) : Pane(name) {
         Form {
             Column(Modifier.outsetLines()) {
                 val facts = buildList {
-                    add("Kind" to kindWord(d.kind))
+                    add("Kind" to kindWord(d.kind, d.name))
                     if (!d.isThis) add("Connection" to linkOf(d).let { if (it.startsWith("Offline")) "Offline" else it })
                     if (!d.isThis && !d.online) add("Last seen" to if (d.lastSeen > 0) whenAt(ctx, d.lastSeen).cap() else "Not yet")
                     if (d.presence.total > 0) add("Space" to "${size(d.presence.free)} free of ${size(d.presence.total)}")

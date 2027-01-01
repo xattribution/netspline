@@ -7,10 +7,20 @@ enum Kind: String, CaseIterable {
 }
 
 #if os(iOS)
+/// The kinds below the field. A wide window has them in the list.
+private struct KindsOfField: ViewModifier {
+    @Binding var kind: Kind
+    let wide: Bool
+    func body(content: Content) -> some View {
+        if wide { content } else { content.searchScopes($kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word).tag($0) } } }
+    }
+}
+
 struct SearchPlace: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.go) private var go
+    @Environment(\.wide) private var wide
     @State private var text = ""
     @State private var kind = Kind.all
     @State private var got: SearchResults?
@@ -19,6 +29,10 @@ struct SearchPlace: View {
 
     var body: some View {
         List {
+            if wide, !text.isEmpty { // those of the field would be wider than the field
+                Picker("Kind", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word) } }
+                    .pickerStyle(.segmented).labelsHidden().switchWidth().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+            }
             if text.isEmpty { Latest() }
             ForEach(model.others) { d in
                 let mine = got?.results.filter { $0.device == d.id } ?? []
@@ -37,12 +51,12 @@ struct SearchPlace: View {
             let away = model.others.filter { !$0.online || got?.missing.contains($0.id) == true }.map(\.name)
             if got != nil, !away.isEmpty { Section { Text("\(away.formatted(.list(type: .and))) \(away.count == 1 ? "is" : "are") offline and not searched.").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear) } }
         }
-        .overlay { if let got, got.results.isEmpty, text.count > 1 { ContentUnavailableView.search(text: text) } }
+        .overlay { if let got, got.results.isEmpty, text.count > 1 { ContentUnavailableView.search(text: text).padding(.top, wide ? 60 : 0) } } // below the kinds
         .navigationTitle("Search")
         .searchable(text: $text, isPresented: $typing, placement: pad ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: "All devices")
         .searchPresentationToolbarBehavior(pad ? .avoidHidingContent : .automatic) // on an iPad the way to the other places stays there
         .onAppear { if pad, text.isEmpty { typing = true } } // an iPhone's bar becomes the field by itself
-        .searchScopes($kind) { ForEach(Kind.allCases, id: \.self) { Text($0.word).tag($0) } }
+        .modifier(KindsOfField(kind: $kind, wide: wide))
         .task(id: text + kind.rawValue) {
             guard text.count > 1 else { return got = nil }
             try? await Task.sleep(for: .milliseconds(250))
