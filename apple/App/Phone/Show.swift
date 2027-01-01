@@ -33,6 +33,23 @@
             return v
         }
 
+        /// Whether nothing covers the window.
+        var free: Bool { root?.presentedViewController.map { $0 is UISearchController } ?? true }
+
+        /// What it shows over the window.
+        private weak var shown: UIViewController?
+        private func put(_ c: UIViewController) {
+            shown = c
+            top?.present(c, animated: true)
+        }
+
+        /// Takes it away, as after signing out in another window.
+        func close() {
+            over()
+            end()
+            shown?.presentingViewController?.dismiss(animated: false)
+        }
+
         fileprivate static let pad = UIDevice.current.userInterfaceIdiom == .pad
         /// Where the window was touched last, and where that was when something to share was asked for.
         private var touched: CGPoint?
@@ -67,7 +84,7 @@
             n.modalPresentationStyle = .overFullScreen // what is behind it shows while it is pulled down
             n.modalTransitionStyle = .crossDissolve
             n.modalPresentationCapturesStatusBarAppearance = true
-            top?.present(n, animated: true)
+            put(n)
         }
 
         // MARK: Quick Look
@@ -96,7 +113,7 @@
                 (c.navigationItem.standardAppearance, c.navigationItem.scrollEdgeAppearance) = (bar, bar)
             }
             c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self, weak n] _ in n?.dismiss(animated: true) { self?.end() } })
-            top?.present(n, animated: true)
+            put(n)
         }
 
         private func around(_ c: QLPreviewController) {
@@ -153,7 +170,7 @@
             c.allowsPictureInPicturePlayback = true
             c.canStartPictureInPictureAutomaticallyFromInline = true
             try? AVAudioSession.sharedInstance().setCategory(.playback)
-            top?.present(c, animated: true)
+            put(c)
             playing?.cancel()
             playing = Task { [weak self, weak c] in
                 do {

@@ -104,7 +104,13 @@ let sourceCode = URL(string: "https://github.com/xattribution/netspline")!
     func refresh() async {
         do {
             let s = named(try await calls.state())
+            #if os(iOS)
+                let left = state?.phase == .ready && s.phase != .ready
+            #endif
             if s != state { state = s }
+            #if os(iOS)
+                if left { NotificationCenter.default.post(name: Desk.left, object: nil) }
+            #endif
             problem = ""
             if s.phase == .ready {
                 let c = (try? await calls.copies()) ?? copies

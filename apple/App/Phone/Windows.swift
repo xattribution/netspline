@@ -47,6 +47,17 @@
         }
     }
 
+    extension Desk {
+        /// Said when nobody is signed in any more. SwiftUI would tell a window that is covered only once it is seen again.
+        static let left = Notification.Name("left")
+        /// After signing out, in whichever window: nothing of that account is left here.
+        func startOver() {
+            show.close()
+            stop()
+            (tab, paths, next, jump, sheet, picked) = (.files, [:], nil, nil, nil, Picked())
+        }
+    }
+
     private struct InFront: UIViewRepresentable {
         let desk: Desk
         func makeUIView(context _: Context) -> Look { Look(desk) }
@@ -59,6 +70,7 @@
                 super.init(frame: .zero)
                 isUserInteractionEnabled = false
                 NotificationCenter.default.addObserver(self, selector: #selector(came), name: UIWindow.didBecomeKeyNotification, object: nil)
+                NotificationCenter.default.addObserver(self, selector: #selector(left), name: Desk.left, object: nil)
                 for n in [UIScene.didEnterBackgroundNotification, UIScene.didDisconnectNotification] { NotificationCenter.default.addObserver(self, selector: #selector(went), name: n, object: nil) }
             }
             @available(*, unavailable) required init?(coder _: NSCoder) { fatalError() }
@@ -66,6 +78,7 @@
                 super.didMoveToWindow()
                 if window?.isKeyWindow == true { Desk.front = desk }
             }
+            @objc private func left() { desk?.startOver() }
             @objc private func came(_ n: Notification) { if let w = window, n.object as? UIWindow === w { Desk.front = desk } }
             @objc private func went(_ n: Notification) { if let s = window?.windowScene, n.object as? UIScene === s, Desk.front === desk { Desk.front = nil } }
         }
