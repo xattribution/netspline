@@ -354,6 +354,24 @@ await test('files: a name can\u2019t turn itself around, or run', { hash: '#/fil
   await p.getByRole('heading', { name: 'photo_gpj.exe' }).waitFor();
   assert.equal(await p.locator('main img[src="x"]').count(), 0);
 });
+await test('files: what can be done with chosen files fits on one line at every width', { hash: norway, size: [1280, 850] }, async ({ p }) => {
+  const ticks = p.locator('.file input[type=checkbox], .file .tick');
+  for (const see of [false, true]) {
+    await p.setViewportSize({ width: 1280, height: 850 }); await p.reload(); await p.locator('.file').first().waitFor();
+    if (see) { await p.locator('.file').nth(4).click(); await p.locator('.has-side').waitFor(); }
+    await ticks.first().click({ force: true }); await p.locator('.toolbar.selecting').waitFor(); // one file has the most actions
+    for (let width = 340; width <= 1700; width += 40) {
+      await p.setViewportSize({ width, height: 850 });
+      const bad = await p.evaluate(() => {
+        const bar = document.querySelector('.toolbar.selecting'), b = bar.getBoundingClientRect();
+        const wrong = [...bar.children].filter(x => x.getClientRects().length && !x.matches('.grow')).filter(x => { const r = x.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1; }).map(x => x.textContent || 'the cross');
+        return b.height > 80 || b.right > innerWidth + 1 || wrong.length ? `${Math.round(b.height)} high, outside: ${wrong}` : '';
+      });
+      assert.equal(bad, '', `${width} wide${see ? ' with a file beside the list' : ''}`);
+    }
+  }
+});
+
 await test('files: sort, keyboard selection, delete and undo', { hash: '#/files/d-desk/Documents' }, async ({ p, w, btn, names }) => {
   await p.getByRole('link', { name: 'Budget.xlsx' }).waitFor();
   await p.getByRole('button', { name: /^Sort by size/ }).click();
@@ -622,6 +640,12 @@ await test('devices: removing one takes its name typed', { hash: '#/devices/d-la
   await btn('Remove device').click();
   await until(() => !w.ds.some(d => d.id === 'd-lap'), 'it is gone');
 });
+await test('devices: an iPad is known by its name', { hash: '#/devices/d-pad', before: w => w.ds.push({ ...w.ds.find(d => d.id === 'd-phone'), id: 'd-pad', name: 'Ann\u2019s iPad', kind: 'ios' }) }, async ({ p, text }) => {
+  await text('iPad').waitFor();
+  const said = await p.evaluate(async () => { const { kindOf } = await import('/app/util.js'); return [['ios', 'iPad'], ['ios', 'kitchen-ipad'], ['ios', 'iPhone'], ['ios', 'iPhone or iPad'], ['ios', ''], ['ios'], ['mac', 'Next to the iPad']].map(a => { const k = kindOf(...a); return k.word + ' ' + k.icon; }); });
+  assert.deepEqual(said, ['iPad tablet', 'iPad tablet', 'iPhone or iPad phone', 'iPhone or iPad phone', 'iPhone or iPad phone', 'iPhone or iPad phone', 'Mac laptop']);
+});
+
 await test('devices: each says in words how it is connected', { hash: '#/devices' }, async ({ p }) => {
   await p.locator('.twig').first().waitFor();
   assert.deepEqual((await p.locator('.twig .row-text > .note').allInnerTexts()).map(x => x.split(' since')[0]), ['This device', 'Home network', 'Direct', 'Through Netspline Connect', 'Offline']);

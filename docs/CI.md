@@ -6,9 +6,11 @@ For developers. `.github/workflows/connect.yml` builds and tests the apps, the p
 
 ## What runs on a pull request
 
-`ci/jobs.sh` picks the jobs whose part of the program changed since the last run that passed. So a fix in the phone app doesn't start Windows and Mac, and what a failed or canceled run left untested is made up for by the next one. When it can't tell, everything runs, and so it does on main and for tags.
+`ci/jobs.sh` picks the jobs whose part of the program changed since the last run that passed. So a fix in the Android app doesn't start Windows and Mac, and what a failed or canceled run left untested is made up for by the next one. When it can't tell, everything runs, and so it does on main and for tags.
 
 Put `[full]` in the first line of the commit message to run everything. Do that before an image goes into `deploy/netspline-image` and before an app is released: `preview` builds that image from the same commit.
+
+A change in `apple/` runs the Mac's jobs and also `iphone` and `ipad`, which use the app on a simulator as a person does (`apple/simulator.sh`). The pictures of their steps are in the artifacts `iphone` and `ipad`. When one of these jobs fails, look at the last picture first. They need Xcode 27.3, which isn't the one `xcode-27` starts with, so they set `DEVELOPER_DIR`.
 
 Artifacts are for trying things out and are deleted after a day or two. What people get is on the releases page and in the container registry.
 

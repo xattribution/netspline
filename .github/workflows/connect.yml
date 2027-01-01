@@ -305,6 +305,40 @@ jobs:
         if: always()
         with: { name: finder, path: "${{ runner.temp }}/finder", if-no-files-found: ignore, retention-days: 2 }
 
+  # the app on a simulator against a real server, as a person uses it: PhoneTests
+  iphone:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'iphone')
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer } # the runner's own can't run tests on a simulator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - run: apple/build-go.sh sim
+      - run: apple/simulator.sh "iPhone 18 Pro"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: apple/build/pictures-of-tests, if-no-files-found: ignore, retention-days: 2 }
+
+  # the same on an iPad: PadTests
+  ipad:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'ipad')
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer } # the runner's own can't run tests on a simulator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod, cache-dependency-path: '**/go.sum' }
+      - run: apple/build-go.sh sim
+      - run: apple/simulator.sh "iPad Pro 11-inch (M5)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ipad, path: apple/build/pictures-of-tests, if-no-files-found: ignore, retention-days: 2 }
+
   server:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'server')

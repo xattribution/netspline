@@ -29,7 +29,7 @@ const route0 = () => location.hash.split(/[/?]/)[1] || 'files';
 let back = '#/files'; // where search was started from
 
 const sleeping = (d, retry) => h('div', { class: 'empty' },
-  h('span', { class: 'dev-big' }, icon(kindOf(d.kind).icon)),
+  h('span', { class: 'dev-big' }, icon(kindOf(d.kind, d.name).icon)),
   h('h2', {}, d.online ? `${d.name} can\u2019t be reached from here` : `${d.name} is offline`),
   h('p', {}, d.online ? 'It\u2019s on, but no connection got through.' : lastSeen(d)),
   h('div', { class: 'actions' }, btn('Try again', async e => { e.currentTarget.setAttribute('aria-disabled', 'true'); await refresh(); retry(); }, { ic: 'retry' })));
@@ -111,7 +111,7 @@ function home(head, body) {
   const unwatch = onChange((dev, path) => path === '' && parts.get(dev)?.fill());
   function part(d) {
     const list = h('div', { class: 'section folders' });
-    const name = h('h2', {}, icon(kindOf(d.kind).icon), h('a', { href: fileHref(d.id) }, d.name), h('span', { class: 'link-words num' }, d.free ? `${size(d.free)} free` : linkWords(d)));
+    const name = h('h2', {}, icon(kindOf(d.kind, d.name).icon), h('a', { href: fileHref(d.id) }, d.name), h('span', { class: 'link-words num' }, d.free ? `${size(d.free)} free` : linkWords(d)));
     const rows = v => {
       if (!v.entries.length) {
         put(list, h('div', { class: 'row' }, h('span', { class: 'row-text' }, h('span', { class: 'note' }, d.this ? 'No folders chosen yet' : `No folders are shared on ${d.name}`)), d.this && btn('Choose a folder', () => addFolder(), { cls: 'primary' })));
@@ -217,7 +217,7 @@ function folder(head, body, d, path, first) {
     bar.classList.toggle('selecting', n > 0 || list.picking);
     if (n || list.picking) {
       const es = list.chosen;
-      put(bar, iconBtn('x', 'Clear selection', () => list.clear(), { cls: 'plain', 'data-k': 'clear' }), h('b', { class: 'num', role: 'status' }, `${n.toLocaleString('en-US')} selected`), h('span', { class: 'grow' }),
+      put(bar, iconBtn('x', 'Clear selection', () => list.clear(), { cls: 'plain', 'data-k': 'clear' }), h('b', { class: 'num', role: 'status' }, n.toLocaleString('en-US'), h('span', {}, ' selected')), h('span', { class: 'grow' }),
         n < data.entries.length && btn('Select all', () => list.all(), { cls: 'plain only-wide', 'data-k': 'all' }),
         on && n === 1 && btn('Share', () => shareSheet(dev, es[0]), { ic: 'link', 'data-k': 'share' }),
         on && n > 0 && btn('Download', () => download(dev, es), { ic: 'download', 'data-k': 'dl' }),
@@ -343,7 +343,7 @@ export function searchScreen(main) {
     say(n ? `${plural(n, 'result')}` : 'Nothing found');
     put(body, filters(),
       !n && empty(`Nothing found for \u201c${q}\u201d`, 'Search looks at file and folder names, not inside files.'),
-      [...groups].map(([dev, es]) => h('section', { class: 'group' }, h('h2', {}, icon(kindOf(device(dev)?.kind).icon), nameOf(dev), h('span', { class: 'link-words num' }, plural(es.length, 'result') + (es.length >= 100 ? ' shown' : ''))),
+      [...groups].map(([dev, es]) => h('section', { class: 'group' }, h('h2', {}, icon(kindOf(device(dev)?.kind, nameOf(dev)).icon), nameOf(dev), h('span', { class: 'link-words num' }, plural(es.length, 'result') + (es.length >= 100 ? ' shown' : ''))),
         h('div', { class: 'section found' }, es.map(e => { const el = plainRow(dev, e, { label: mark(e.name, q),
           href: e.dir ? fileHref(dev, e.path) : fileHref(dev, parent(e.path), { open: e.name }), note: parent(e.path).replaceAll('/', ' / '), right: e.dir ? '' : size(e.size),
           open: () => (e.dir ? go(fileHref(dev, e.path)) : wide() ? look(el, dev, e, () => view(files, files.indexOf(e), q)) : view(files, files.indexOf(e), q)),
@@ -403,7 +403,7 @@ export function trashScreen(main) {
     clearTimeout(t);
     const full = got.filter(g => g.x && only || g.items?.length);
     put(body, !full.length && empty('Nothing here', 'Deleted files wait here for 30 days.'), full.map(({ d, items, x }) => x ? empty(x.away ? `${d.name} can\u2019t be reached right now` : 'This list couldn\u2019t be opened', x.away ? '' : x.message, btn('Try again', () => show(r), { cls: 'primary' }))
-      : h('section', { class: 'group' }, !only && h('h2', {}, icon(kindOf(d.kind).icon), d.name), h('div', { class: 'section' }, items.map(x => item(d.id, x, () => show(r)))))));
+      : h('section', { class: 'group' }, !only && h('h2', {}, icon(kindOf(d.kind, d.name).icon), d.name), h('div', { class: 'section' }, items.map(x => item(d.id, x, () => show(r)))))));
   }
   const item = (dev, x, again) => h('div', { class: 'row' }, icon(x.dir ? 'folder' : 'file', 'lead'),
     h('span', { class: 'row-text' }, h('span', { class: 'row-label' }, x.name), h('span', { class: 'note' }, `${parent(x.path).replaceAll('/', ' / ')}. Goes for good ${when(x.deleted + 30 * 86400).split(',')[0]}`)),

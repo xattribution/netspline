@@ -20,7 +20,7 @@ struct LinksPlace: View {
         List {
             if all?.contains(where: \.share.takes) == true {
                 Picker("Show", selection: $only) { ForEach(Only.allCases, id: \.self) { Text($0.rawValue) } }
-                    .pickerStyle(.segmented).labelsHidden().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                    .pickerStyle(.segmented).labelsHidden().switchWidth().listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
             }
             if all == nil { ForEach(0..<6, id: \.self) { _ in Row("link", "The name of a link", "From a folder on a device").redacted(reason: .placeholder) } }
             if !on.isEmpty { Section(over.isEmpty ? "" : "On") { ForEach(on) { line($0) } } }

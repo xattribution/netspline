@@ -18,7 +18,7 @@ struct Wanted: Equatable {
 @MainActor @Observable final class Desk {
     enum Sheet: Identifiable, Equatable {
         case share(String, Entry), receive(Spot?), approve(AppState.Join), addDevice
-        case move(String, [Entry]), copy(String, [Entry]), send([URL]), info(String, Entry)
+        case move(String, [Entry]), copy(String, [Entry]), send([URL]), info(String, Entry), put(String, [Brought])
         var id: String {
             switch self {
             case .share(let d, let e): "share \(d) \(e.path)"
@@ -29,6 +29,7 @@ struct Wanted: Equatable {
             case .copy: "copy"
             case .send: "send"
             case .info(let d, let e): "info \(d) \(e.path)"
+            case .put(let d, _): "put \(d)"
             }
         }
     }
@@ -38,11 +39,15 @@ struct Wanted: Equatable {
 
     #if os(iOS)
         var tab = Tabs.files
+        /// The way one went in each place.
+        var paths: [Tabs: [Stop]] = [:]
+        /// Whether the sidebar stands beside what is on screen. Held upright it only comes over it.
+        var sidebar = false
+        /// Whether the system shows the places as a sidebar just now, in either way.
+        var atSide = false
     #else
         let trail = Trail()
         let look = Look()
-        /// What is chosen in the list, for the preview beside it.
-        var picked = Picked()
         /// A search over all devices, in place of what is on screen.
         var query = ""
         var finding = false
@@ -55,8 +60,14 @@ struct Wanted: Equatable {
             set { trail.visit(newValue) }
         }
     #endif
+    /// What is chosen in the list, for the preview beside it.
+    var picked = Picked()
     /// Taken by the place of the tab, once it is on screen.
-    var next: Stop?
+    #if os(iOS)
+        var next: [Stop]?
+    #else
+        var next: Stop?
+    #endif
     var sheet: Sheet?
     /// What the folder that comes on screen points at.
     var jump: Jump?
@@ -70,7 +81,27 @@ struct Wanted: Equatable {
     #if os(iOS)
         func go(_ w: Wanted) {
             aim(w)
-            (tab, next, sheet) = (w.tab, w.stop, w.sheet)
+            (tab, next, sheet) = (w.tab, w.stop.map { [$0] }, w.sheet)
+        }
+
+        /// What only the sidebar has is a step from Files while there is a bar, with all that one
+        /// went from there, and has its own place again when the sidebar is back.
+        func settle() {
+            if sidebar {
+                guard tab == .files, let s = paths[.files]?.first, let t = s.place else { return }
+                (tab, next) = (t, Array(paths[.files]!.dropFirst()))
+                paths[.files] = []
+            } else if let s = tab.stop {
+                let was = tab
+                (tab, next) = (.files, [s] + (paths[tab] ?? []))
+                paths[was] = []
+            }
+        }
+
+        /// Goes up to a folder, back along the way one came if it is on it.
+        func up(_ s: Spot) {
+            let way = paths[tab] ?? []
+            if let i = way.lastIndex(of: .folder(s)) { paths[tab] = Array(way[...i]) } else if tab == .device(s.device), s.path.isEmpty { paths[tab] = [] } else { paths[tab] = way + [.folder(s)] }
         }
     #else
         init() {
@@ -132,6 +163,9 @@ struct Wanted: Equatable {
 
     /// Fetches files and hands them to the system's share sheet.
     func export(_ model: Model, _ device: String, _ es: [Entry]) {
+        #if os(iOS)
+            show.mark()
+        #endif
         get(model, device, es) { [weak self] urls in
             #if os(iOS)
                 self?.show.share(urls)
@@ -170,6 +204,46 @@ struct Wanted: Equatable {
     }
 }
 
+/// What is chosen in a list.
+struct Picked: Equatable {
+    var device = ""
+    var entries: [Entry] = []
+    /// The folder they are in, shown when nothing is chosen.
+    var folder: Spot?
+    /// How many things and bytes are in that folder itself, so that it is noticed when they change.
+    var weight: Int64 = 0
+}
+
+#if os(iOS)
+extension Tabs {
+    /// How one gets there from Files.
+    var stop: Stop? {
+        switch self {
+        case .activity: .activity
+        case .ais: .ais
+        case .deleted: .deleted
+        case .settings: .settings
+        case .device(let id): .folder(Spot(device: id, path: ""))
+        default: nil
+        }
+    }
+}
+
+extension Stop {
+    /// The place in the sidebar that is the same.
+    var place: Tabs? {
+        switch self {
+        case .activity: .activity
+        case .ais: .ais
+        case .deleted: .deleted
+        case .settings: .settings
+        case .folder(let s) where s.path.isEmpty: .device(s.device)
+        default: nil
+        }
+    }
+}
+#endif
+
 /// Goes to a screen from wherever one is.
 struct Go: Equatable {
     var id = UUID()
@@ -178,30 +252,63 @@ struct Go: Equatable {
     static func == (a: Go, b: Go) -> Bool { a.id == b.id }
 }
 
-extension EnvironmentValues { @Entry var go = Go() }
+extension EnvironmentValues {
+    @Entry var go = Go()
+    /// A window of an iPad with room for more than an iPhone shows.
+    @Entry var wide = false
+}
 
 #if os(iOS)
 /// One of the places, with the way one went from it.
 struct Place<Root: View>: View {
     let tab: Tabs
     @ViewBuilder let root: Root
-    @State private var path: [Stop] = []
     @State private var id = UUID()
     @Environment(\.desk) private var desk
+    @Environment(\.wide) private var wide
+    @Environment(\.tabBarPlacement) private var bar
+    /// Something stands at the side of it.
+    @State private var inset = false
+
+    private var path: [Stop] {
+        get { desk.paths[tab] ?? [] }
+        nonmutating set { if newValue != path { desk.paths[tab] = newValue } } // the stack says it again each time it is drawn, and all of them are drawn for a new one
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: Binding { path } set: { path = $0 }) {
             root.navigationDestination(for: Stop.self) { StopView(stop: $0) }
         }
+        // That of the sidebar is only for the sidebar. As a tint it would color the switches too.
+        .tint(nil as Color?).accentColor(desk.atSide ? Color("AccentColor") : nil)
         .environment(\.go, Go(id: id) { path.append($0) })
         .focusedSceneValue(\.back, path.isEmpty ? nil : Back(depth: path.count) { path.removeLast() })
         .onChange(of: desk.next, initial: true) { take() }
         .onChange(of: desk.tab) { take() }
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.leading + $0.frame(in: .global).minX > 150 } action: { inset = $0 }
+        .onChange(of: [wide && bar == .sidebar, inset, desk.tab == tab, bar == .topBar], initial: true) { _, now in
+            // The system may name neither for a while. The search is left alone, because its field
+            // loses the keys when places come or go.
+            if now[2], tab != .search, now[0] || now[3] { (desk.atSide, desk.sidebar) = (now[0], now[0] && now[1]) }
+        }
     }
 
     private func take() {
         guard desk.tab == tab, let n = desk.next else { return }
-        (path, desk.next) = ([n], nil)
+        desk.next = nil
+        guard n.count > 1 else {
+            path = n
+            return desk.settle()
+        }
+        Task { // several at once leave the screen empty while an iPad is being turned
+            for i in n.indices where i == 0 || path == Array(n[..<i]) {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { path = Array(n[...i]) }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            desk.settle()
+        }
     }
 }
 

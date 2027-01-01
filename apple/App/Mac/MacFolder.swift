@@ -479,11 +479,6 @@
         }
     }
 
-    extension Entry {
-        /// JPEG image, Folder, and so on, in the system's words.
-        var word: String { dir ? "Folder" : (UTType(filenameExtension: ext)?.localizedDescription ?? (ext.isEmpty ? "Document" : ext.uppercased() + " file")).capped }
-    }
-
     extension NSItemProvider {
         func url() async -> URL? { await withCheckedContinuation { c in _ = loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } } }
     }

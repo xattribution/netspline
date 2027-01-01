@@ -13,11 +13,13 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.TabletMac
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.netspline.app.core.isIpad
 import com.netspline.app.data.Place
 
-fun deviceIcon(kind: String): ImageVector = when (kind) {
+fun deviceIcon(kind: String, name: String = ""): ImageVector = if (isIpad(kind, name)) Icons.Outlined.TabletMac else when (kind) {
     "mac" -> Icons.Outlined.LaptopMac
     "nas" -> Icons.Outlined.Dns
     "android" -> Icons.Outlined.PhoneAndroid
@@ -30,7 +32,7 @@ fun placeIcon(p: Place) = when (p) {
     is Place.Peer -> Icons.Outlined.Dns
     is Place.Phone -> if (!p.removable) Icons.Outlined.PhoneAndroid else if (p.name.contains("usb", ignoreCase = true)) Icons.Outlined.Usb else Icons.Outlined.SdCard
     is Place.Folder -> Icons.Outlined.FolderShared
-    is Place.Device -> deviceIcon(p.device.kind)
+    is Place.Device -> deviceIcon(p.device.kind, p.device.name)
     is Place.All -> Icons.Outlined.Devices
     else -> Icons.Outlined.Storage
 }

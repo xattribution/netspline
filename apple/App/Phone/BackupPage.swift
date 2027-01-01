@@ -6,6 +6,7 @@
     struct BackupPage: View {
         @Environment(\.model) private var model
         @Environment(\.openURL) private var open
+        @Environment(\.wide) private var wide
         @State private var choosing = false
 
         private var backup: Backup { model.engine.backup }
@@ -33,7 +34,9 @@
                     }
                 }
             }
+            .readable()
             .navigationTitle("Photo Backup")
+            .barTitle(wide)
             .sheet(isPresented: $choosing) {
                 ChooseSheet(choice: Choice(title: "Save In", action: "Save Here") { s in
                     Task { if p.on { backup.change { $0.to = s } } else { await backup.turn(on: true, to: s) } }

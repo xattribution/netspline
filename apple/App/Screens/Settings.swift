@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsPage: View {
     @Environment(\.model) private var model
     @Environment(\.openURL) private var open
+    @Environment(\.wide) private var wide
     @State private var naming = false
     @State private var named = ""
     @State private var kept: Int64 = 0
@@ -58,7 +59,9 @@ struct SettingsPage: View {
                 }
             }
         }
+        .readable()
         .navigationTitle("Settings")
+        .barTitle(wide)
         .task { kept = await Task.detached { await Opened.size() }.value }
         #if os(iOS)
             .task(id: scene) { notes = await model.engine.notices.allowed() }
@@ -145,6 +148,7 @@ struct SignOut: View {
 struct RecoveryPage: View {
     @Environment(\.model) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.wide) private var wide
     @State private var code = ""
     @State private var busy = false
     @State private var sure = false
@@ -167,6 +171,9 @@ struct RecoveryPage: View {
             }
         }
         .navigationTitle("Recovery Code")
+        #if os(iOS)
+            .barTitle(wide)
+        #endif
         .privacySensitive()
         .confirmationDialog("The code you saved before stops working.", isPresented: $sure, titleVisibility: .visible) { Button("Make New Code") { make() } }
     }

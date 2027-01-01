@@ -15,6 +15,9 @@ struct Root: View {
         _desk = State(initialValue: desk ?? Desk())
     }
 
+    /// Of several windows only one says what went wrong and goes where a notification leads.
+    private var front: Bool { Desk.front == nil || Desk.front === desk }
+
     var body: some View {
         @Bindable var model = model
         Group {
@@ -27,6 +30,9 @@ struct Root: View {
             }
         }
         .environment(\.desk, desk)
+        #if os(iOS)
+            .modifier(Windowed(desk: desk, start: start))
+        #endif
         #if DEBUG && os(iOS)
             .onAppear { // a task of the view's would end when something covers it
                 guard let o = ProcessInfo.processInfo.environment["SEE"], !See.begun else { return }
@@ -42,9 +48,9 @@ struct Root: View {
             .onChange(of: active) { if active { Desk.front = desk } }
             .onAppear { if let start, desk.trail.before.isEmpty { desk.trail.begin(start) } }
         #endif
-        .alert(model.trouble ?? "", isPresented: Binding { model.trouble != nil } set: { if !$0 { model.trouble = nil } }) {}
+        .alert(model.trouble ?? "", isPresented: Binding { model.trouble != nil && front } set: { if !$0 { model.trouble = nil } }) {}
         .onChange(of: model.wanted, initial: true) {
-            guard let w = model.wanted, model.state?.phase == .ready else { return }
+            guard front, let w = model.wanted, model.state?.phase == .ready else { return }
             desk.go(w)
             model.wanted = nil
         }
@@ -58,6 +64,9 @@ struct Main: View {
     @Environment(\.model) private var model
     @Environment(\.desk) private var desk
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.colorScheme) private var scheme
+    /// Whether the places that only the sidebar has are there.
+    @State private var all = false
     /// An open iPhone Duo is wide too, but its bar stands at the side and there is no sidebar.
     private var wide: Bool { width == .regular && UIDevice.current.userInterfaceIdiom == .pad }
 
@@ -71,41 +80,52 @@ struct Main: View {
                 .badge(model.moving)
             Tab("Devices", systemImage: "laptopcomputer.and.iphone", value: Tabs.devices) { Place(tab: .devices) { DevicesPlace() } }
                 .badge(model.state?.joins.count ?? 0)
+            if all { // in a bar the menu of Files leads to them, and one that was chosen would stay in it
+                Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
+                Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
+                Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
+                Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
+            }
+            // After the four above. With them after it the app hung as soon as the field had the keys,
+            // because the system put the tabs in order again and again.
             Tab(value: Tabs.search, role: .search) { Place(tab: .search) { SearchPlace() } }
-            if wide { // in a bar the menu of Files leads to them, so they need no room in it, nor a More
-                TabSection("Devices") {
+            if all {
+                TabSection("Locations") {
                     ForEach(model.others) { d in
-                        Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { DeviceFiles(device: d) } }
+                        Tab(d.name, systemImage: d.symbol, value: Tabs.device(d.id)) { Place(tab: .device(d.id)) { FolderView(spot: Spot(device: d.id, path: "")) } }
                             .tabPlacement(.sidebarOnly)
+                            .dropDestination(for: Brought.self) { desk.put($0, on: d.id, model) }
+                            .springLoadingBehavior(.enabled)
                     }
-                }
-                .tabPlacement(.sidebarOnly)
-                TabSection("More") {
-                    Tab("Activity", systemImage: "clock", value: Tabs.activity) { Place(tab: .activity) { ActivityPage() } }.tabPlacement(.sidebarOnly)
-                    Tab("AIs", systemImage: "sparkles", value: Tabs.ais) { Place(tab: .ais) { AIsPage() } }.badge(model.asks.count).tabPlacement(.sidebarOnly)
-                    Tab("Recently Deleted", systemImage: "trash", value: Tabs.deleted) { Place(tab: .deleted) { DeletedPage() } }.tabPlacement(.sidebarOnly)
-                    Tab("Settings", systemImage: "gear", value: Tabs.settings) { Place(tab: .settings) { SettingsPage() } }.tabPlacement(.sidebarOnly)
                 }
                 .tabPlacement(.sidebarOnly)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(desk.atSide && scheme == .dark ? Color(.main) : nil as Color?) // white on what is chosen in the sidebar can be read then
         .background(Anchor(show: desk.show))
             .sheet(item: $desk.sheet) { SheetView(sheet: $0).closed { desk.sheet = nil } }
             .focusedSceneValue(\.desk, desk)
+            .environment(\.wide, wide)
             .onChange(of: wide) {
-                // what only the sidebar has is reached another way in a narrow window
-                guard !wide else { return }
-                switch desk.tab {
-                case .activity: desk.go(Wanted(tab: .files, stop: .activity))
-                case .ais: desk.go(Wanted(tab: .files, stop: .ais))
-                case .deleted: desk.go(Wanted(tab: .files, stop: .deleted))
-                case .settings: desk.go(Wanted(tab: .files, stop: .settings))
-                case .device: desk.tab = .files
-                default: break
+                if !wide { (desk.atSide, desk.sidebar) = (false, false) }
+                desk.settle()
+            }
+            .onChange(of: desk.atSide, initial: true) {
+                if desk.atSide { return all = true }
+                desk.settle()
+                Task { // the one on screen can't go before another one is there
+                    try? await Task.sleep(for: .milliseconds(300))
+                    all = desk.atSide
                 }
             }
+            .onChange(of: desk.sidebar) { desk.settle() }
+            .task {
+                try? await Task.sleep(for: .milliseconds(500))
+                desk.show.settleBar()
+            }
+            .onChange(of: desk.tab) { desk.settle() }
     }
 }
 
@@ -123,13 +143,17 @@ struct SheetView: View {
         case .copy(let d, let es): CopySheet(device: d, entries: es)
         case .send(let u): SendSheet(files: u)
         case .info(let d, let e): InfoSheet(device: d, entry: e)
+        case .put(let d, let all):
+            #if os(iOS)
+                PutSheet(device: d, what: all)
+            #endif
         }
     }
 }
 
 extension Device {
-    var symbol: String { kindSymbol(kind.rawValue) }
-    var word: String { kindWord(kind.rawValue) }
+    var symbol: String { kindSymbol(kind.rawValue, name) }
+    var word: String { kindWord(kind.rawValue, name) }
 }
 
 extension Model {
@@ -145,8 +169,9 @@ extension Model {
     }
 }
 
-nonisolated func kindSymbol(_ k: String) -> String {
-    switch k {
+nonisolated func kindSymbol(_ k: String, _ name: String = "") -> String {
+    if Device.pad(k, name) { return "ipad" }
+    return switch k {
     case "mac": "macbook"
     case "nas": "xserve"
     case "android": "smartphone"
@@ -156,8 +181,9 @@ nonisolated func kindSymbol(_ k: String) -> String {
     }
 }
 
-nonisolated func kindWord(_ k: String) -> String {
-    switch k {
+nonisolated func kindWord(_ k: String, _ name: String = "") -> String {
+    if Device.pad(k, name) { return "iPad" }
+    return switch k {
     case "windows": "Windows PC"
     case "linux": "Linux computer"
     case "mac": "Mac"

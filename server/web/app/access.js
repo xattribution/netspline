@@ -131,7 +131,7 @@ export function access({ scope, drop, files = true, all = false, only = false, n
   };
   function deviceItem(d) {
     const kept = () => below(d.id, '').map(p => ({ dev: d.id, path: p, label: base(p), note: p.includes('/') ? p : '', depth: 1, change: get(d.id, p) === CHANGE }));
-    const o = { dev: d.id, path: '', label: d.name, ic: kindOf(d.kind).icon, depth: 0, tick: d.this && all, change: true, note: d.this ? '' : reachable(d) ? '' : linkWords(d), open: async () => {
+    const o = { dev: d.id, path: '', label: d.name, ic: kindOf(d.kind, d.name).icon, depth: 0, tick: d.this && all, change: true, note: d.this ? '' : reachable(d) ? '' : linkWords(d), open: async () => {
       if (!reachable(d)) { const k = kept(); if (!k.length) throw new Error(`${linkWords(d)}. Its folders can be ticked when it can be reached.`); return k; }
       const may = await mayChange(d.id);
       if (!may) o.fixed = 'Only reading, until changes are allowed on the device itself';
